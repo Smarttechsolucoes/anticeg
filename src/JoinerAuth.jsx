@@ -32,7 +32,7 @@ const TEXTO_SEM_CODIGO = {
 const DISPENSA = "anticeg_ativacao_dispensada";
 const DISPENSA_PERFIL = "anticeg_perfil_dispensado";   // X/Voltar na tela "Confira seus dados": vale só nesta aba, e o aviso "Concluir meus dados" a reabre
 const EVENTO_CONTA = "anticeg:conta-atualizada";
-const ROTAS_PUBLICAS = ["/cegs", "/calendario", "/regras", "/claim"];
+const ROTAS_PUBLICAS = ["/cegs", "/calendario", "/regras", "/claim", "/definir-senha"];
 // avisa as telas que o estado da conta mudou (ativou ou concluiu o perfil): cada uma relê o servidor, sem recarregar a página
 const avisarContaAtualizada = () => { try { window.dispatchEvent(new Event(EVENTO_CONTA)); } catch { /* sem window */ } };
 // com o teclado aberto no celular, traz o campo focado para o meio da área visível
@@ -580,6 +580,78 @@ export function RecuperacaoSenhaGate() {
             <Titulo cor={C.ok}>✓ Senha alterada</Titulo>
             <Texto>Pronto! Você já pode usar a nova senha.</Texto>
             <button style={botao} onClick={concluir}>Continuar</button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// Página /definir-senha: para quem JÁ RECEBEU o código de ativação por e-mail (sem refazer o formulário do Primeiro acesso).
+// Reaproveita api.confirmar: confere o código, grava a senha só depois de provar o e-mail e liga a conta ao cadastro pelo servidor (ativar_minha_conta).
+// Não envia código, não revela se o @ ou o e-mail existem e nunca afirma que algo foi enviado.
+export function DefinirSenhaPorCodigo() {
+  const params = (() => { try { return new URLSearchParams(window.location.search); } catch { return new URLSearchParams(); } })();
+  const [api] = useState(() => criarJoinerAuth());
+  const [cog, setCog] = useState(() => normalizarCog(params.get("cog") || ""));
+  const [email, setEmail] = useState(() => (params.get("email") || "").trim());
+  const [codigo, setCodigo] = useState("");
+  const [senha, setSenha] = useState("");
+  const [repetir, setRepetir] = useState("");
+  const [erro, setErro] = useState("");
+  const [ocupado, setOcupado] = useState(false);
+  const [resultado, setResultado] = useState("");   // "" | ok | aguardando | pendente
+
+  async function enviar(e) {
+    e.preventDefault(); setErro("");
+    if (!emailValido(email)) { setErro("Digite o e-mail em que o código chegou."); return; }
+    if (!/^\d{6,10}$/.test(String(codigo || "").replace(/\s+/g, ""))) { setErro("Digite o código numérico que chegou no e-mail."); return; }
+    const msgSenha = validarSenha(senha, repetir, { cog, email });
+    if (msgSenha) { setErro(msgSenha); return; }
+    setOcupado(true);
+    const r = await api.confirmar({ cog, email, codigo, senha });
+    setOcupado(false);
+    if (r.erro) { setErro(r.erro); return; }
+    if (r.resultado === "ok") { avisarContaAtualizada(); setResultado("ok"); return; }
+    setResultado(r.resultado === "aguardando" ? "aguardando" : "pendente");
+  }
+
+  return (
+    <div data-testid="definir-senha-pagina" style={{ ...sobreposicao, position: "relative", minHeight: "100vh" }}>
+      <div style={cartao}>
+        {resultado === "" && (
+          <form onSubmit={enviar} noValidate style={{ display: "grid", gap: 14 }}>
+            <Titulo>Definir minha senha</Titulo>
+            <Texto>Use o código que chegou no seu e-mail. Confira também Spam ou Lixo Eletrônico e use sempre o código mais recente.</Texto>
+            <Rotulo>E-mail em que o código chegou<input style={campo} type="email" inputMode="email" autoComplete="email" autoCapitalize="none" value={email} onChange={ev => setEmail(ev.target.value)} onFocus={rolarAoFocar} aria-label="E-mail" /></Rotulo>
+            <Rotulo>Seu @ (opcional)<input style={campo} autoCapitalize="none" autoCorrect="off" spellCheck={false} value={cog} onChange={ev => setCog(ev.target.value)} onFocus={rolarAoFocar} aria-label="Seu @" placeholder="@seuarroba" /></Rotulo>
+            <Rotulo>Código<input style={{ ...campo, letterSpacing: 6, textAlign: "center", fontSize: 22, fontFamily: mono }} inputMode="numeric" enterKeyHint="next" autoComplete="one-time-code" maxLength={10} value={codigo} onChange={ev => setCodigo(ev.target.value.replace(/[^\d\s]/g, ""))} onFocus={rolarAoFocar} aria-label="Código" /></Rotulo>
+            <Rotulo>Crie uma senha (mínimo {SENHA_MIN} caracteres)<CampoSenha style={campo} value={senha} onChange={ev => setSenha(ev.target.value)} onFocus={rolarAoFocar} aria-label="Crie sua senha" autoComplete="new-password" /></Rotulo>
+            <Rotulo>Repita a senha<CampoSenha style={campo} value={repetir} onChange={ev => setRepetir(ev.target.value)} onFocus={rolarAoFocar} aria-label="Repita a senha" autoComplete="new-password" /></Rotulo>
+            <Aviso texto={erro} />
+            <button style={botao} type="submit" disabled={ocupado}>{ocupado ? "Conferindo…" : "Salvar senha e ativar"}</button>
+            <Texto pequeno>Ainda não recebeu o código? <a href="/" style={{ color: C.destaque }}>Volte ao início e use “Primeiro acesso? Ative sua conta”</a>.</Texto>
+          </form>
+        )}
+        {resultado === "ok" && (
+          <div data-testid="definir-senha-ok" style={{ display: "grid", gap: 14 }}>
+            <Titulo cor={C.ok}>✓ Senha definida e conta ativada</Titulo>
+            <Texto>Pronto! Você já pode entrar com o seu @ ou e-mail e a senha que acabou de criar.</Texto>
+            <button style={botao} onClick={() => window.location.assign("/masterlist")}>Continuar</button>
+          </div>
+        )}
+        {resultado === "aguardando" && (
+          <div data-testid="definir-senha-aguardando" style={{ display: "grid", gap: 14 }}>
+            <Titulo>Senha salva, ativação aguardando</Titulo>
+            <Texto>{TEXTO_SEM_CODIGO.aguardando}</Texto>
+            <button style={botao} onClick={() => window.location.assign("/")}>Voltar ao início</button>
+          </div>
+        )}
+        {resultado === "pendente" && (
+          <div data-testid="definir-senha-pendente" style={{ display: "grid", gap: 14 }}>
+            <Titulo>Senha salva, falta a conferência da administração</Titulo>
+            <Texto>Seu e-mail foi confirmado e a senha foi salva, mas o seu cadastro precisa ser conferido pela administração antes de ser ligado à conta. Você será avisada quando for liberado.</Texto>
+            <button style={botao} onClick={() => window.location.assign("/")}>Voltar ao início</button>
           </div>
         )}
       </div>
