@@ -471,8 +471,9 @@ function fmtVenc(v) {
   return new Date(v + "T12:00:00").toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
 }
 
-// multas pagas contam para o badge Jiniret a partir desta data
-const BADGE_MULTAS_DESDE = "2026-09-01";
+// multas pagas contam para o badge Jiniret a partir desta data/hora (UTC). Reiniciado em 01/12/2026 16:12 UTC: todo mundo volta a 0 multas (Ouro).
+// O histórico em multas_pagas NÃO é apagado: para reiniciar de novo, basta mover esta data.
+const BADGE_MULTAS_DESDE = "2026-12-01T16:12:00Z";
 
 // regra de multa (dias de atraso, R$/dia) em src/multa.js
 
