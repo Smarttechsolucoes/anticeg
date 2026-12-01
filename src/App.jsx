@@ -28,7 +28,7 @@ import { smolmerchLinhas, SMOLMERCH_OPCOES, SMOLMERCH_CFG } from "./smolmerchDad
 import { PHOTOCARD_PRODUTOS, PHOTOCARD_PRODUTOS_ABERTOS, PHOTOCARD_CFG, fotoPc } from "./photocardDados.js";
 import { lerPlanilha } from "./csvSimples.js";
 import { diasAtraso, diasCobradosMulta, multaPorDia, multaAtraso, multaDoItem, isentoMulta, diasParaVencer } from "./multa.js";
-import { JoinerAtivacaoGate, AreaProtegida, ExigeContaAtiva, RecuperacaoSenhaGate, TrocarSenhaJoiner, AvisoAjudaPerfil, AtivacaoPorEmail } from "./JoinerAuth.jsx";
+import { JoinerAtivacaoGate, AreaProtegida, ExigeContaAtiva, RecuperacaoSenhaGate, DefinirSenhaPorCodigo, TrocarSenhaJoiner, AvisoAjudaPerfil, AtivacaoPorEmail } from "./JoinerAuth.jsx";
 import { enviarComprovante as enviarArquivoSeguro, abrirComprovante, resolverComprovantesNoHtml, useUrlComprovante } from "./comprovantes.js";
 import { JOINERS_AUTH_ATIVO, criarJoinerAuth, itensDoCeg, resumoDosCegs, vencimentosDosCegs, AREAS_PROTEGIDAS, buscarAcessoSimples, carregarDadosPrivados, listarJoinersPublicos, fotosDeJoiners, meusRecrutados as buscarMeusRecrutados, joinersOnline, gravarAssinaturaPush, consultarGrupoEnvio, quadroDeClaims, claimsVendidos, criarPedidoLoja, TABELA_FORMULARIO_PUBLICA } from "./joinerAuth.js";
 import { resolverRecrutador, contarRecrutados, buscarLinkComunidade } from "./recrutador.js";
@@ -28775,6 +28775,7 @@ function AppPrincipal() {
 
   if (window.location.pathname === "/tabela-stray-kids") return <TabelaStrayKids />;
   if (window.location.pathname === "/this-and-that") return <ThisAndThatGallery />;
+  if (window.location.pathname === "/definir-senha") return <DefinirSenhaPorCodigo />;
 
   if (!user && !JOINERS_AUTH_ATIVO && parseUrlParts().tab === "mercari") {
     return (
