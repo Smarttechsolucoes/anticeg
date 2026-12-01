@@ -6170,10 +6170,14 @@ ${compHTML}
           </button>
 
           {/* Notificações push */}
-          {"Notification" in window && (
+          {(PUSH_DESLIGADO || "Notification" in window) && (
             <div style={{ marginTop:20, padding:"14px 16px", background:"rgba(245,240,232,.03)", border:"1px solid rgba(245,240,232,.08)", borderRadius:10 }}>
               <div style={{ fontSize:10, fontFamily:"'DM Mono',monospace", letterSpacing:"1.2px", textTransform:"uppercase", color:"rgba(245,240,232,.28)", marginBottom:10 }}>Notificações push</div>
-              {pushPerm === "granted" ? (
+              {PUSH_DESLIGADO ? (
+                <div data-testid="push-desligado" style={{ fontSize:13, color:"rgba(245,240,232,.55)", lineHeight:1.6 }}>
+                  As notificações estão <strong style={{ color:"var(--offwhite)" }}>temporariamente desativadas</strong> para todo mundo. Você não precisa fazer nada: não há botão para ativar por enquanto.
+                </div>
+              ) : pushPerm === "granted" ? (
                 <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:12, flexWrap:"wrap" }}>
                   <span style={{ fontSize:12, color:"#BAFF39" }}>✓ Ativas neste dispositivo</span>
                   <button disabled={pushSaving} onClick={async () => {
@@ -6206,7 +6210,7 @@ ${compHTML}
                     setPushPerm("Notification" in window ? Notification.permission : "unsupported");
                     if (Notification.permission === "granted") localStorage.setItem("anticeg_push_asked", "1");
                     setPushSaving(false);
-                  }} style={{ background:"var(--laranja)", border:"none", borderRadius:6, padding:"7px 14px", fontSize:11, fontWeight:700, color:"#000", fontFamily:"'DM Mono',monospace", cursor:"pointer" }}>
+                  }} style={{ background:"var(--laranja)", border:"none", borderRadius:8, padding:"12px 20px", minHeight:44, fontSize:13, fontWeight:700, color:"#000", fontFamily:"'DM Mono',monospace", cursor:"pointer" }}>
                     {pushSaving ? "..." : "Ativar notificações"}
                   </button>
                 </div>
