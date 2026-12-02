@@ -15,7 +15,7 @@ const dir = mkdtempSync(join(tmpdir(), "sync-reconc-"));
 const ENV_WORKFLOW = { SYNC_SEM_EXCLUSAO: "1", SYNC_PROTEGER: "1", SYNC_REGISTRO: "1", SYNC_JOINERS: "somente-novos", SYNC_ENVIAR_PUSH: "" };
 const CAB = "ABA / CEG,NOME,@,EMAIL,NOME DO ITEM,ID,PREÇO ITEM,PREÇO FRETE,PREÇO RF,INFORMAÇÕES,ITEM,FRETE,RF,ITEM DATA,FRETE DATA,RF DATA,Chegou?,NACIONAL";
 const q = v => v == null ? "null" : `'${String(v).replace(/'/g, "''")}'`;
-const csv = linhas => [CAB, ...linhas.map(l => [l.ceg, l.nome ?? l.cog, l.tw ?? "@" + l.cog, l.email ?? "", l.item, l.id ?? "", l.preco ?? "10", "", "", "", l.pago ? "TRUE" : "FALSE", "FALSE", "FALSE", "", "", "", "FALSE", "FALSE"].join(","))].join("\n");
+const csv = linhas => [CAB, ...linhas.map(l => [l.ceg, l.nome ?? l.cog, l.tw ?? "@" + l.cog, l.email ?? "", l.item, l.id ?? "", l.preco ?? "10", l.frete ?? "", l.rf ?? "", "", l.pago ? "TRUE" : "FALSE", "FALSE", "FALSE", l.venc ?? "", "", "", "FALSE", "FALSE"].join(","))].join("\n");
 const sqlBanco = b => `insert into public.masterlist (id, ceg, cog, nome, nome_do_item, id_linha, valor_item, frete_inter, taxa_rf, status, pago_item, pago_frete, pago_rf) values (${b.id}, ${q(b.ceg)}, ${q(b.cog)}, ${q(b.nome)}, ${q(b.item ?? b.nome_do_item)}, ${q(b.idl ?? b.id_linha)}, ${b.valor ?? b.valor_item ?? 10}, 0, 0, ${q(b.status ?? "Comprado")}, ${!!(b.pago ?? b.pago_item)}, ${!!b.pago_frete}, ${!!b.pago_rf});`;
 const sqlJoiner = j => `insert into public.joiners (cog, nome, email, twitter, confirmado) values (${q(j.cog)}, ${q(j.nome ?? j.cog)}, ${q(j.email ?? `${j.cog}@exemplo.com`)}, ${q("@" + j.cog)}, true);`;
 let n = 0;
@@ -294,6 +294,41 @@ test("Dani: item com dono 'disponível' no banco e a compradora já na planilha 
   assert.doesNotMatch(o.log, /compradora|Dani/, "o log público não pode trazer @ nem nome");
   const o2 = rodar({ ...entrada, banco: proximoBanco(o) });
   assert.match(o2.log, /0 ADOTADA\(S\)/); assert.equal(por(o2, 18300).cog, "compradora"); assert.equal(o2.masterlist.length, o.masterlist.length);
+});
+
+test("REGRA: adoção que também mudaria VALOR ou CEG vai para revisão manual (nada é alterado); as demais seguem e o plano mostra os VENCIMENTOS antes -> depois", () => {
+  const entrada = {
+    joiners: [{ cog: "ana" }, { cog: "bia" }, { cog: "carla" }, ...joinersFill],
+    banco: [
+      { id: 7001, ceg: "CEG V", cog: null, nome: "#N/A", item: "Item V", idl: "VAL-1", valor: 0 },          // a planilha traz R$ 250: adotar mudaria o valor
+      { id: 7002, ceg: "CEG Antigo", cog: null, nome: "#N/A", item: "Item C", idl: "CEG-1", valor: 15 },     // a planilha está em outro CEG: adotar mudaria o CEG
+      { id: 7003, ceg: "CEG O", cog: null, nome: "#N/A", item: "Item O", idl: "OK-1", valor: 20 },           // igual: adota, passa a paga e ganha vencimento
+      { id: 7004, ceg: "CEG O", cog: "disponível", nome: "disponível", item: "Item P", idl: "OK-2", valor: 30 },   // dono marcador, igual: adota, sem pagamento nem vencimento
+      ...fill,
+    ],
+    planilha: [
+      { ceg: "CEG V", cog: "ana", nome: "Ana", item: "Item V", id: "VAL-1", preco: "250", pago: true, venc: "20/12/2026" },
+      { ceg: "CEG Novo", cog: "bia", nome: "Bia", item: "Item C", id: "CEG-1", preco: "15", pago: true },
+      { ceg: "CEG O", cog: "carla", nome: "Carla", item: "Item O", id: "OK-1", preco: "20", pago: true, venc: "20/12/2026" },
+      { ceg: "CEG O", cog: "ana", nome: "Ana", item: "Item P", id: "OK-2", preco: "30" },
+      ...planilhaDe(fill),
+    ],
+  };
+  const o = rodar(entrada);
+  assert.equal(o.exitCode, 0, o.log);
+  assert.match(o.log, /2 ADOTADA\(S\)/, "só as 2 que não mudam valor nem CEG");
+  assert.match(o.log, /"valor_mudaria":1/); assert.match(o.log, /"ceg_mudaria":1/);
+  assert.equal(por(o, 7001).cog, null); assert.equal(Number(por(o, 7001).valor_item), 0); assert.equal(por(o, 7001).pago_item, false, "valor: nada foi alterado");
+  assert.equal(por(o, 7002).cog, null); assert.equal(por(o, 7002).ceg, "CEG Antigo", "CEG: nada foi alterado");
+  assert.equal(por(o, 7003).cog, "carla"); assert.equal(por(o, 7003).pago_item, true); assert.equal(String(por(o, 7003).venc_item).slice(0, 10), "2026-12-20");
+  assert.equal(por(o, 7004).cog, "ana"); assert.equal(por(o, 7004).pago_item, false);
+  assert.equal(por(o, 7003).ceg, "CEG O"); assert.equal(Number(por(o, 7003).valor_item), 20, "a adotada não teve valor nem CEG mudados");
+  assert.match(o.log, /linhas em que o DONO mudaria: 2 · com VENCIMENTO novo\/alterado: 1 · com VALOR alterado: 0 · com CEG alterado: 0/);
+  assert.match(o.log, /atualizações \(id \| código \| campos \| pagamento \| status \| vencimento\):/);
+  assert.match(o.log, /#7003 \| OK-1 \| [^|]*venc_item[^|]*\| pago_item:false->true \| - \| venc_item:vazio->2026-12-20/, "o vencimento aparece com o antes e o depois");
+  assert.match(o.log, /#7004 \| OK-2 \| cog,nome \| - \| - \| -/, "sem vencimento quando a planilha não traz data");
+  assert.match(o.log, /retidas por classe:[^\n]*\[valor_mudaria\]/); assert.match(o.log, /retidas por classe:[^\n]*\[ceg_mudaria\]/);
+  assert.doesNotMatch(o.log, /"ana"|\bana\b.*@|bia@|carla@/i, "o log público não traz @ nem e-mail");
 });
 
 test("troca de @ feita direto na planilha (arrobavelho → _arrobanovo): NENHUM item muda de dono, o log mostra o par com contagens (origem tem os itens, destino está vazio) sem expor @", () => {

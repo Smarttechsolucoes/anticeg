@@ -60,9 +60,36 @@ test("preencher dono VAZIO só; linha do banco que já tem dono NUNCA é adotada
   assert.equal(r.adocoes.size, 0); assert.equal(r.revisao.length, 0); assert.equal(r.totalSemDono, 0);
 });
 
-test("nome do banco '#N/A' e preço zero no banco não impedem a adoção (evidência ausente não é contradição)", () => {
+test("nome do banco '#N/A' não impede a adoção, e preço zero no banco só passa quando a planilha NÃO traz valor (adotar não pode mudar o que é cobrado)", () => {
+  assert.equal(rodar(linha({ preco: 0 }), banco({ nome: "#N/A", cog: "#N/A", valor_item: 0 })).adocoes.size, 1, "banco 0 e planilha sem valor: nada muda no valor");
+  assert.equal(rodar(linha(), banco({ nome: "#N/A", cog: "#N/A", valor_item: 10 })).adocoes.size, 1, "mesmo valor dos dois lados");
   const r = rodar(linha(), banco({ nome: "#N/A", cog: "#N/A", valor_item: 0 }));
-  assert.equal(r.adocoes.size, 1);
+  assert.equal(r.adocoes.size, 0); assert.deepEqual(r.revisao.map(x => x.motivo), ["valor_mudaria"], "banco 0/desconhecido e planilha com preço: a adoção mudaria o valor");
+});
+
+test("REGRA: adoção que também mudaria o CEG ou um valor (item, frete, RF) vai para revisão manual, sem adotar nada", () => {
+  for (const [nome, l, b, motivo] of [
+    ["CEG diferente", linha({ ceg: "SUIATSU ALBUM" }), banco({ ceg: "Marie Claire Felix" }), "ceg_mudaria"],
+    ["CEG só com maiúsculas diferentes (o sync trocaria o texto)", linha({ ceg: "CEG" }), banco({ ceg: "ceg" }), "ceg_mudaria"],
+    ["CEG vazio no banco e preenchido na planilha", linha({ ceg: "CEG" }), banco({ ceg: null }), "ceg_mudaria"],
+    ["item: banco 0 e planilha com preço", linha({ preco: 250 }), banco({ valor_item: 0 }), "valor_mudaria"],
+    ["item: banco sem valor (null) e planilha com preço", linha({ preco: 6 }), banco({ valor_item: null }), "valor_mudaria"],
+    ["item: os dois conhecem e diferem", linha({ preco: 99 }), banco({ valor_item: 10 }), "preco_diferente"],
+    ["frete: banco 0 e planilha com frete", linha({ frete: 30 }), banco({ frete_inter: 0 }), "valor_mudaria"],
+    ["frete: os dois conhecem e diferem", linha({ frete: 30 }), banco({ frete_inter: 25 }), "valor_mudaria"],
+    ["RF: banco 0 e planilha com RF", linha({ rf: 12.5 }), banco({ taxa_rf: 0 }), "valor_mudaria"],
+  ]) {
+    const r = rodar(l, b);
+    assert.equal(r.adocoes.size, 0, nome); assert.equal(r.reivindicados.size, 0, nome); assert.deepEqual(r.revisao.map(x => x.motivo), [motivo], nome);
+  }
+});
+
+test("REGRA: sem mudança de CEG nem de valor a adoção segue (inclusive com frete/RF iguais, planilha sem frete/RF, marcador como dono)", () => {
+  assert.equal(rodar(linha({ frete: 30, rf: 12.5 }), banco({ frete_inter: 30, taxa_rf: 12.5 })).adocoes.size, 1, "frete e RF iguais");
+  assert.equal(rodar(linha({ frete: 0, rf: 0 }), banco({ frete_inter: 30, taxa_rf: 12.5 })).adocoes.size, 1, "planilha sem frete/RF não apaga nem muda");
+  assert.equal(rodar(linha({ preco: 15.004 }), banco({ valor_item: 15 })).adocoes.size, 1, "diferença menor que 1 centavo não conta");
+  assert.equal(rodar(linha({ cog: "compradora" }), banco({ cog: "disponível" })).adocoes.size, 1, "caso da Dani: marcador como dono, mesmo CEG e valor");
+  assert.equal(rodar(linha({ ceg: "  CEG " }), banco({ ceg: "CEG" })).adocoes.size, 1, "espaços nas pontas não contam como CEG diferente");
 });
 
 for (const [nome, l, b, opcoes, motivo] of [

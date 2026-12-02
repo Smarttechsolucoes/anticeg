@@ -7,8 +7,11 @@ marcado na planilha não chega ao banco) e a linha da planilha cai em inserção
 
 ## O que a correção faz (`scripts/reconciliar-dono.js`, chamada em `sync-masterlist.js`)
 Uma linha do banco **sem dono** é adotada pelo **código único** da linha da planilha quando todas as evidências batem: código único na planilha e em uma só linha do banco; dono = cadastro que já existe
-(por @, e-mail ou @ antigo registrado), sem conflito; mesmo item; preço igual quando os dois lados o conhecem; e-mail da linha não contradiz o do cadastro. **Só preenche dono vazio, nunca troca dono.**
-A linha adotada segue o fluxo normal (pagamento só liga, status não anda para trás, preço em branco não apaga). Em seguida a linha da planilha que estava retida é inserida pela regra de sempre.
+(por @, e-mail ou @ antigo registrado), sem conflito; mesmo item; **mesmo CEG e mesmos valores** (item, frete e RF); e-mail da linha não contradiz o do cadastro. **Só preenche dono vazio, nunca troca dono.**
+**Regra de 02/12/2026: se adotar também mudaria o CEG ou um valor da linha, NÃO adota: vai para revisão manual** (`ceg_mudaria`; `valor_mudaria` quando o banco tem 0/desconhecido e a planilha traz um valor; `preco_diferente` quando os dois conhecem o preço do item e diferem).
+O CEG é comparado como texto (só espaços nas pontas são ignorados); no valor, a diferença só conta a partir de 1 centavo e só quando a planilha traz valor (> 0): planilha sem valor nunca muda o banco.
+A linha adotada segue o fluxo normal (pagamento só liga, vencimento e nome vêm da planilha, status não anda para trás, preço em branco não apaga). Em seguida a linha da planilha que estava retida é inserida pela regra de sempre.
+O plano de atualizações do log mostra, por linha, o **vencimento antes -> depois** e conta quantas linhas ganham vencimento, mudam de valor ou mudam de CEG.
 **Marcadores contam como "sem comprador"** (medido em 02/12/2026 com dados reais): a planilha usa "disponível", "sem dono" e "claim com erro" no lugar do @, e o banco tem linhas e até cadastros com esses nomes.
 Uma linha do banco cujo dono é um marcador (ex.: o item da Dani, DICO-ITE-9101, estava com dono "disponível" e a planilha já mostrava a compradora) é tratada como linha sem dono, com as mesmas evidências.
 Já um marcador no lado da **planilha** nunca vira dono: vai para revisão manual (`dono_marcador_na_planilha`).

@@ -10,7 +10,7 @@ const cfg = JSON.parse(readFileSync(process.argv[2], "utf8"));
 const logs = [];
 for (const m of ["log", "error", "warn"]) console[m] = (...a) => logs.push(a.map(x => typeof x === "string" ? x : JSON.stringify(x)).join(" "));
 
-const db = new PGlite();
+const db = new PGlite({ parsers: { 1082: v => v } });   // colunas DATE voltam como "AAAA-MM-DD" (como no PostgREST do Supabase), não como objeto Date: a validação posterior compara texto
 await db.exec(`
   create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
   grant usage on schema public to anon, authenticated, service_role;

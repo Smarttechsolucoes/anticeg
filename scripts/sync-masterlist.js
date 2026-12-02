@@ -210,7 +210,7 @@ async function main() {
   const linhasParaReconciliar = rows.map((r, indice) => ({ indice, r })).filter(x => !casamento.porIndice.has(x.indice)).map(x => {
     const rs = resolDe(x.r);
     return { indice: x.indice, idLinha: col(x.r, colMap, 'ID').trim(), ceg: col(x.r, colMap, 'ABA / CEG', 'CEG', 'ABA/CEG').trim(), item: col(x.r, colMap, 'NOME DO ITEM', 'NOME_DO_ITEM', 'c').trim(),
-      cog: rs.cog, via: rs.via, conflito: !!rs.conflito, cadastroExiste: rs.via === 'novo' && !!rs.cog && !!joinerExistente(rs.cog, idxJoiners), email: emailLimpo(col(x.r, colMap, 'EMAIL')), preco: parseBRL(col(x.r, colMap, 'PREÇO ITEM', 'PRECO ITEM')) };
+      cog: rs.cog, via: rs.via, conflito: !!rs.conflito, cadastroExiste: rs.via === 'novo' && !!rs.cog && !!joinerExistente(rs.cog, idxJoiners), email: emailLimpo(col(x.r, colMap, 'EMAIL')), preco: parseBRL(col(x.r, colMap, 'PREÇO ITEM', 'PRECO ITEM')), frete: parseBRL(col(x.r, colMap, 'PREÇO FRETE', 'FRETE INTER', 'PRECO FRETE')), rf: parseBRL(col(x.r, colMap, 'PREÇO RF', 'PRECO RF')) };
   });
   // SYNC_RECONCILIAR_SEM_DONO=1 LIGA esta etapa (adoção de linha sem dono pelo código). DESLIGADA POR PADRÃO: sem a variável nada é adotado (comportamento de antes).
   // O workflow só a liga na SIMULAÇÃO manual (inputs.simulacao), para a prévia mostrar o que seria adotado; a execução agendada e a que grava seguem desligadas.
@@ -499,18 +499,23 @@ async function main() {
   }
   // ───── PLANO DE ATUALIZAÇÕES (só ids, códigos, nomes de campo e transições de pagamento/status; nunca @, e-mail ou nome de pessoa)
   const chavesPago = ['pago_item', 'pago_frete', 'pago_rf'];
+  const chavesVenc = ['venc_item', 'venc_frete', 'venc_rf'];
+  const fd = v => (v == null || v === '' ? 'vazio' : String(v).slice(0, 10));   // data para o log (sem hora)
   if (ADIAR_ESCRITA) {
-    const porCampos = {}, transPago = {}, transStatus = {}; let comDono = 0;
+    const porCampos = {}, transPago = {}, transStatus = {}; let comDono = 0, comVenc = 0, comValor = 0, comCeg = 0;
     for (const u of planoAtualizacoes) {
       const k = u.campos.join('+'); porCampos[k] = (porCampos[k] || 0) + 1;
       for (const c of chavesPago) if (u.campos.includes(c)) { const t = `${c}:${u.antes[c]}->${u.depois[c]}`; transPago[t] = (transPago[t] || 0) + 1; }
       if (u.campos.includes('status')) { const t = `${u.antes.status}->${u.depois.status}`; transStatus[t] = (transStatus[t] || 0) + 1; }
       if (u.campos.includes('cog')) comDono++;
+      if (u.campos.some(c => chavesVenc.includes(c))) comVenc++;
+      if (u.campos.some(c => ['valor_item', 'frete_inter', 'taxa_rf'].includes(c))) comValor++;
+      if (u.campos.includes('ceg')) comCeg++;
     }
     console.log(`PLANO DE ATUALIZAÇÕES: ${planoAtualizacoes.length} linha(s). Conjuntos de campos que mudam: ${JSON.stringify(porCampos)}`);
-    console.log(`  pagamento: ${JSON.stringify(transPago)} · status: ${JSON.stringify(transStatus)} · linhas em que o DONO mudaria: ${comDono}`);
-    console.log('  atualizações (id | código | campos | pagamento | status):');
-    planoAtualizacoes.slice(0, 400).forEach(u => console.log(`    #${u.id} | ${u.cod || '-'} | ${u.campos.join(',')} | ${chavesPago.filter(c => u.campos.includes(c)).map(c => `${c}:${u.antes[c]}->${u.depois[c]}`).join(' ') || '-'} | ${u.campos.includes('status') ? `${u.antes.status}->${u.depois.status}` : '-'}`));
+    console.log(`  pagamento: ${JSON.stringify(transPago)} · status: ${JSON.stringify(transStatus)} · linhas em que o DONO mudaria: ${comDono} · com VENCIMENTO novo/alterado: ${comVenc} · com VALOR alterado: ${comValor} · com CEG alterado: ${comCeg}`);
+    console.log('  atualizações (id | código | campos | pagamento | status | vencimento):');
+    planoAtualizacoes.slice(0, 400).forEach(u => console.log(`    #${u.id} | ${u.cod || '-'} | ${u.campos.join(',')} | ${chavesPago.filter(c => u.campos.includes(c)).map(c => `${c}:${u.antes[c]}->${u.depois[c]}`).join(' ') || '-'} | ${u.campos.includes('status') ? `${u.antes.status}->${u.depois.status}` : '-'} | ${chavesVenc.filter(c => u.campos.includes(c)).map(c => `${c}:${fd(u.antes[c])}->${fd(u.depois[c])}`).join(' ') || '-'}`));
     if (planoAtualizacoes.length > 400) console.log(`    ... e mais ${planoAtualizacoes.length - 400}`);
   }
   { const semPreco = inserirAgora.filter(q => q.precoBranco); console.log(`PREÇO EM BRANCO (desconhecido, gravado como 0 = NÃO cobrado até a planilha trazer o preço): ${semPreco.length} de ${inserirAgora.length} inserção(ões)${semPreco.length ? ' (' + semPreco.slice(0, 40).map(q => q.idLinha || q.nomeItem).join(', ') + ')' : ''}.`); }

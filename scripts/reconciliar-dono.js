@@ -7,9 +7,10 @@
 // Regra (só preenche dono VAZIO; nunca troca dono existente). Uma linha do banco sem dono é adotada pela linha da planilha quando TODAS as evidências batem:
 //   1. o código é ÚNICO na planilha e exatamente UMA linha do banco o tem (e ela está sem dono);
 //   2. o dono da linha da planilha é um cadastro que JÁ EXISTE (resolvido pelo @, pelo e-mail ou por @ antigo registrado), sem conflito de cadastros;
-//   3. mesmo ITEM (nome do item igual, ignorando maiúsculas e espaços); se o CEG mudou, vale o mesmo item, como no pareamento por código;
-//   4. preço do item igual quando os dois lados o conhecem (> 0);
+//   3. mesmo ITEM (nome do item igual, ignorando maiúsculas e espaços) e MESMO CEG (CEG diferente = revisão manual: a adoção não muda o CEG);
+//   4. valores iguais: se a planilha traz preço do item, frete ou RF (> 0), o banco já tem exatamente esse valor (banco 0/desconhecido ou outro valor = revisão manual: a adoção não muda o que é cobrado);
 //   5. o e-mail da linha da planilha, se houver, não contradiz o e-mail do cadastro.
+// Pagamento (só liga), vencimento e nome seguem o fluxo normal de atualização da linha adotada.
 // Qualquer outra situação NÃO é adotada e vai para REVISÃO MANUAL com o motivo. Nada é decidido pela ordem das linhas.
 // A linha adotada segue o fluxo normal de atualização (pagamento só liga, status não anda para trás, preço em branco não apaga), sem regra nova de pagamento.
 
@@ -41,6 +42,8 @@ export const MOTIVOS_REVISAO = {
   dono_sem_cadastro: 'o @ da planilha não é de nenhum cadastro existente (ou não é um @: ex. "sem dono")',
   item_diferente: 'o nome do item na planilha não é o mesmo da linha do banco',
   preco_diferente: 'o preço do item na planilha difere do banco',
+  ceg_mudaria: 'adotar também mudaria o CEG da linha (o CEG da planilha difere do banco)',
+  valor_mudaria: 'adotar também mudaria um valor da linha (item, frete ou RF: o banco tem 0/desconhecido ou outro valor e a planilha traz um valor)',
   email_diferente_do_cadastro: 'o e-mail da linha da planilha contradiz o e-mail do cadastro',
 };
 
@@ -82,8 +85,12 @@ export function reconciliarSemDono(linhas, existentes, { codigosPlanilha = new M
     // dono resolvido por @/e-mail/@ antigo, ou "novo" mas já com cadastro de mesmo cog (o twitter do cadastro está escrito diferente do @ da planilha)
     if (!(['twitter', 'email', 'arroba_antigo'].includes(l.via) || (l.via === 'novo' && l.cadastroExiste))) { rev('dono_sem_cadastro'); continue; }
     if (txt(e.nome_do_item) !== txt(l.item)) { rev('item_diferente'); continue; }
-    const pb = Number(e.valor_item || 0), pp = Number(l.preco || 0);
-    if (pb > 0 && pp > 0 && Math.round(pb * 100) !== Math.round(pp * 100)) { rev('preco_diferente'); continue; }
+    // A adoção só vale se for SÓ dono (e o que o fluxo normal faz com pagamento, vencimento e nome): se ela também mudaria o CEG ou um VALOR da linha, vai para revisão manual.
+    if (norm(e.ceg) !== norm(l.ceg)) { rev('ceg_mudaria'); continue; }
+    // valor (item, frete, RF): a planilha traz um valor conhecido (> 0) e o banco tem outro, inclusive "desconhecido" (0): adotar mudaria o que é cobrado
+    const difere = (noBanco, naPlanilha) => Number(naPlanilha || 0) > 0 && Math.round(Number(noBanco || 0) * 100) !== Math.round(Number(naPlanilha) * 100);
+    if (difere(e.valor_item, l.preco)) { rev(Number(e.valor_item || 0) > 0 ? 'preco_diferente' : 'valor_mudaria'); continue; }
+    if (difere(e.frete_inter, l.frete) || difere(e.taxa_rf, l.rf)) { rev('valor_mudaria'); continue; }
     const emCadastro = txt(emailDoCog.get(norm(l.cog).toLowerCase()) || ''), emLinha = txt(l.email);
     if (emCadastro && emLinha && emCadastro !== emLinha) { rev('email_diferente_do_cadastro'); continue; }
     adocoes.set(l.indice, e);
