@@ -58,6 +58,7 @@ import badgeQuokkaOuro     from "./assets/badges/quokka_ouro.jpg.png";
 import badgeLeebit         from "./assets/badges/leebit_bronze.jpg.png";
 import badgeLeebitPrata    from "./assets/badges/leebit_prata.jpg.png";
 import badgeLeebitOuro     from "./assets/badges/leebit_ouro.jpg.png";
+import { termosDaBusca as pagTermosDaBusca, casa as pagCasa, demandaCasa as pagDemandaCasa, itemCasaSozinho as pagItemCasaSozinho, buscaTemItem as pagBuscaTemItem, textoDoItem as pagTextoDoItem } from "./pagamentosBusca.js";
 
 const VAPID_PUBLIC_KEY = "BMjVVcd389vauJzDpbAR5obTCX2UZtmRnVnsDJoE9T0Bc4Biyb7AGWSyNxyvxTySrr6HpXBf5yLCPWHGCOQx4lY";
 
@@ -7601,9 +7602,10 @@ const PAGAMENTOS_SUSPENSO = false;
 const PAGAMENTOS_SUSPENSO_MSG = "Confirmar, Reabrir e Rejeitar estão suspensos temporariamente por manutenção de segurança.";
 const PAGAMENTOS_MANUAL_SUSPENSO_MSG = "Marcar pagamentos como pagos (item, frete e taxa RF) está suspenso temporariamente por manutenção de segurança.";
 
-function AdminCardDemanda({ d, joinersData, rejeitarId, setRejeitarId, rejeitarMotivo, setRejeitarMotivo, onConfirmar, onReabrir, onRejeitar }) {
+function AdminCardDemanda({ d, joinersData, rejeitarId, setRejeitarId, rejeitarMotivo, setRejeitarMotivo, onConfirmar, onReabrir, onRejeitar, termos = [] }) {
   const isPend = d.status === "em_analise";
   const nome = (joinersData || []).find(j => j.cog === d.joiner_cog)?.nome || null;
+  const destacarItens = pagBuscaTemItem(termos) && (d.itens || []).some(it => pagItemCasaSozinho(termos, it));   // há busca por item: realça o(s) item(ns) achado(s) e atenua o resto
   const fmtV = v => Number(v) > 0 ? `R$${Number(v).toFixed(2).replace(".",",")}` : null;
   const temMulta = d.itens.some(it => Number(it.multa) > 0);
   const gridCols = `1fr 72px 72px 56px${temMulta ? " 66px" : ""} 80px`;
@@ -7643,7 +7645,7 @@ function AdminCardDemanda({ d, joinersData, rejeitarId, setRejeitarId, rejeitarM
         {d.itens.map((it, i) => {
           const total = Number(it.valor_item||0)+Number(it.frete_inter||0)+Number(it.taxa_rf||0)+Number(it.multa||0);
           return (
-            <div key={i} style={{ display:"grid", gridTemplateColumns:gridCols, gap:"0 8px", alignItems:"center", padding:"8px 0", borderBottom:"1px solid rgba(245,240,232,.04)", minWidth:380 }}>
+            <div key={i} style={{ display:"grid", gridTemplateColumns:gridCols, gap:"0 8px", alignItems:"center", padding:"8px 0", borderBottom:"1px solid rgba(245,240,232,.04)", minWidth:380, ...(destacarItens ? (pagItemCasaSozinho(termos, it) ? { background:"rgba(255,209,102,.08)", boxShadow:"inset 3px 0 0 var(--laranja)", paddingLeft:6 } : { opacity:.4 }) : {}) }}>
               <div style={{ minWidth:0 }}>
                 <div style={{ fontSize:11, fontWeight:700, color:"#F5F0E8", fontFamily:"'DM Mono',monospace", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{it.nome_do_item}</div>
                 <div style={{ fontSize:9, color:"rgba(245,240,232,.3)", fontFamily:"'DM Mono',monospace" }}>{it.ceg}{it.id_linha != null && it.id_linha !== '' && <span style={{ marginLeft:6, color:"rgba(186,255,57,.4)" }}>{it.id_linha}</span>}</div>
@@ -8648,6 +8650,7 @@ function AdminTab({ owner = false, userCog = "", resetSignal = 0, calEventos, se
   const [adminRepasseOpenJoiner, setAdminRepasseOpenJoiner] = useState(null);
   const [adminPagSubTab,         setAdminPagSubTab]         = useState("formulario");
   const [formularioFiltro,       setFormularioFiltro]       = useState("analise");
+  const [pagBusca, setPagBusca] = useState("");   // busca da aba Pagamentos (@ da joiner / nome do item)
   const [fbRespostaAberta, setFbRespostaAberta] = useState(null);
   const [fbRespostaTexto,  setFbRespostaTexto]  = useState("");
   const [fbRespostaEnv,    setFbRespostaEnv]    = useState(false);
@@ -9201,7 +9204,7 @@ function AdminTab({ owner = false, userCog = "", resetSignal = 0, calEventos, se
   }
 
   async function fetchPendentesData() {
-    const sel = "id, cog, nome, ceg, nome_do_item, status, valor_item, frete_inter, taxa_rf, pago_item, pago_frete, pago_rf, venc_item, venc_frete, venc_rf, info_adicionais";
+    const sel = "id, id_linha, cog, nome, ceg, nome_do_item, status, valor_item, frete_inter, taxa_rf, pago_item, pago_frete, pago_rf, venc_item, venc_frete, venc_rf, info_adicionais";
     setPendentesData(null);
     let all = [], from = 0;
     while (true) {
@@ -9931,6 +9934,23 @@ function AdminTab({ owner = false, userCog = "", resetSignal = 0, calEventos, se
 
         const loading = pendentesData === null || joinersData === null;
 
+        // ── BUSCA (@ da joiner / nome do item): vale no Formulário, Em aberto, Atrasados e Status ──
+        const termosBusca = pagTermosDaBusca(pagBusca);
+        const buscaAtiva = termosBusca.length > 0;
+        const buscaAplica = ["formulario", "em_aberto", "atrasados", "status_itens"].includes(adminPagSubTab);
+        const nomeDaJoinerBusca = Object.fromEntries((joinersData || []).map(j => [j.cog, j.nome || ""]));
+        const demandasBusca = buscaAtiva ? pagDemandas.filter(d => pagDemandaCasa(termosBusca, d, nomeDaJoinerBusca[d.joiner_cog])) : pagDemandas;
+        const pendBusca = buscaAtiva && pendentesData && joinersData ? agruparPendenciasPagamentos(pendentesData, joinersData, termosBusca) : null;
+        const itensDe = grupos => grupos.reduce((s, j) => s + j.itens.length, 0);
+        const chipsBusca = !buscaAtiva ? [] : [
+          temAcesso("demandas") && { sub:"formulario", filtro:"analise",     label:"Formulário · em análise",  n: demandasBusca.filter(d => d.status === "em_analise").length },
+          temAcesso("demandas") && { sub:"formulario", filtro:"confirmados", label:"Formulário · confirmados", n: demandasBusca.filter(d => d.status === "pago").length },
+          temAcesso("demandas") && { sub:"formulario", filtro:"rejeitados",  label:"Formulário · rejeitados",  n: demandasBusca.filter(d => d.status === "rejeitado").length },
+          temAcesso("pagamentos") && pendBusca && { sub:"em_aberto",  label:"Em aberto",  n: itensDe(pendBusca.emAberto),  extra: pendBusca.emAberto.length + " joiner(s)" },
+          temAcesso("pagamentos") && pendBusca && { sub:"atrasados",  label:"Atrasados",  n: itensDe(pendBusca.atrasados), extra: pendBusca.atrasados.length + " joiner(s)" },
+          owner && pendentesData && joinersData && { sub:"status_itens", label:"Status", n: pendentesData.filter(i => pagCasa(termosBusca, { cog: i.cog, nome: (i.nome || "") + " " + (nomeDaJoinerBusca[i.cog] || ""), item: pagTextoDoItem(i) })).length },
+        ].filter(Boolean);
+
         return (
           <div>
             <AdminPixBar copiado={adminPixCopiado} setCopiado={setAdminPixCopiado} />
@@ -9947,10 +9967,46 @@ function AdminTab({ owner = false, userCog = "", resetSignal = 0, calEventos, se
               </button>
             </div>
 
+            {buscaAplica && (
+              <div style={{ marginBottom:14 }}>
+                <div style={{ display:"flex", gap:8, alignItems:"center" }}>
+                  <input
+                    value={pagBusca}
+                    onChange={e => setPagBusca(e.target.value)}
+                    onKeyDown={e => { if (e.key === "Escape") setPagBusca(""); }}
+                    placeholder="Buscar por @ da joiner ou nome do item (ex.: @ana lucky draw)"
+                    aria-label="Buscar nos pagamentos por @ da joiner ou nome do item"
+                    style={{ flex:1, minWidth:0, background:"rgba(245,240,232,.04)", border:"1px solid " + (buscaAtiva ? "rgba(255,92,26,.5)" : "rgba(245,240,232,.12)"), borderRadius:8, padding:"9px 12px", color:"var(--offwhite)", fontFamily:"'DM Mono',monospace", fontSize:12, outline:"none" }}
+                  />
+                  {pagBusca && (
+                    <button onClick={() => setPagBusca("")} style={{ flexShrink:0, background:"none", border:"1px solid rgba(245,240,232,.12)", color:"rgba(245,240,232,.5)", borderRadius:8, padding:"8px 12px", fontSize:11, fontFamily:"'DM Mono',monospace", cursor:"pointer" }}>✕ limpar</button>
+                  )}
+                </div>
+                {buscaAtiva && (
+                  <div style={{ display:"flex", gap:6, flexWrap:"wrap", alignItems:"center", marginTop:8 }}>
+                    <span style={{ fontSize:10, color:"rgba(245,240,232,.4)", fontFamily:"'DM Mono',monospace" }}>Onde aparece:</span>
+                    {chipsBusca.length === 0 && <span style={{ fontSize:10, color:"rgba(245,240,232,.3)", fontFamily:"'DM Mono',monospace" }}>{loading ? "carregando..." : "—"}</span>}
+                    {chipsBusca.map(c => {
+                      const ativo = adminPagSubTab === c.sub && (!c.filtro || formularioFiltro === c.filtro);
+                      return (
+                        <button key={c.sub + (c.filtro || "")} onClick={() => { setAdminPagSubTab(c.sub); if (c.filtro) setFormularioFiltro(c.filtro); }}
+                          style={{ display:"flex", alignItems:"center", gap:6, padding:"4px 10px", borderRadius:99, fontSize:10, fontFamily:"'DM Mono',monospace", cursor:"pointer", border:"1px solid " + (ativo ? "rgba(255,92,26,.5)" : "rgba(245,240,232,.1)"), background: ativo ? "rgba(255,92,26,.1)" : "transparent", color: c.n > 0 ? "rgba(245,240,232,.75)" : "rgba(245,240,232,.28)" }}>
+                          {c.label}
+                          <span style={{ background: c.n > 0 ? "rgba(255,92,26,.25)" : "rgba(245,240,232,.06)", color: c.n > 0 ? "var(--laranja)" : "rgba(245,240,232,.3)", borderRadius:99, fontSize:9, fontWeight:700, padding:"1px 6px" }}>{c.n}</span>
+                          {c.extra && c.n > 0 && <span style={{ color:"rgba(245,240,232,.3)" }}>{c.extra}</span>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
             {adminPagSubTab === "formulario" && (() => {
-              const pendentes  = pagDemandas.filter(d => d.status === "em_analise");
-              const resolvidas = pagDemandas.filter(d => d.status === "pago");
-              const rejeitados = pagDemandas.filter(d => d.status === "rejeitado");
+              const pendentes  = demandasBusca.filter(d => d.status === "em_analise");
+              const resolvidas = demandasBusca.filter(d => d.status === "pago");
+              const rejeitados = demandasBusca.filter(d => d.status === "rejeitado");
+              const resolvidasTodas = pagDemandas.filter(d => d.status === "pago");   // o CSV exporta todos os confirmados, com ou sem busca
 
               async function confirmar(id) {
                 if (PAGAMENTOS_SUSPENSO) { alert(PAGAMENTOS_SUSPENSO_MSG); return; }
@@ -10063,7 +10119,7 @@ Isso é um pagamento feito por terceiros? Confirme só se o comprovante cobrir e
                         onClick={() => {
                           const joinerNomeMap = Object.fromEntries((joinersData || []).map(j => [j.cog, j.nome || j.cog]));
                           const rows = [["#demanda","@joiner","nome","data","ceg","item","R$_item","R$_frete","R$_rf","R$_multa","R$_total_linha","R$_total_demanda","comprovante","obs"]];
-                          for (const d of resolvidas) {
+                          for (const d of resolvidasTodas) {
                             const data = new Date(d.created_at).toLocaleDateString("pt-BR");
                             const nome = joinerNomeMap[d.joiner_cog] || "";
                             for (const it of (d.itens || [])) {
@@ -10096,9 +10152,9 @@ Isso é um pagamento feito por terceiros? Confirme só se o comprovante cobrir e
 
                   {listaAtiva.length === 0
                     ? <div style={{ textAlign:"center", padding:"40px 0", fontSize:12, color:"rgba(245,240,232,.25)", fontFamily:"'DM Mono',monospace" }}>
-                        {formularioFiltro === "analise" ? "Nenhum formulário em análise." : formularioFiltro === "confirmados" ? "Nenhum pagamento confirmado ainda." : "Nenhum pagamento rejeitado."}
+                        {buscaAtiva ? "Nada encontrado neste filtro para esta busca. Veja \"Onde aparece\" acima." : formularioFiltro === "analise" ? "Nenhum formulário em análise." : formularioFiltro === "confirmados" ? "Nenhum pagamento confirmado ainda." : "Nenhum pagamento rejeitado."}
                       </div>
-                    : listaAtiva.map(d => <AdminCardDemanda key={d.id} d={d} joinersData={joinersData} rejeitarId={rejeitarId} setRejeitarId={setRejeitarId} rejeitarMotivo={rejeitarMotivo} setRejeitarMotivo={setRejeitarMotivo} onConfirmar={confirmar} onReabrir={reabrir} onRejeitar={rejeitar} />)
+                    : listaAtiva.map(d => <AdminCardDemanda key={d.id} d={d} termos={termosBusca} joinersData={joinersData} rejeitarId={rejeitarId} setRejeitarId={setRejeitarId} rejeitarMotivo={rejeitarMotivo} setRejeitarMotivo={setRejeitarMotivo} onConfirmar={confirmar} onReabrir={reabrir} onRejeitar={rejeitar} />)
                   }
                 </div>
               );
@@ -10107,7 +10163,7 @@ Isso é um pagamento feito por terceiros? Confirme só se o comprovante cobrir e
             {(adminPagSubTab === "em_aberto" || adminPagSubTab === "atrasados") && (
               loading
                 ? <div style={{ color:"rgba(245,240,232,.3)", fontFamily:"'DM Mono',monospace", fontSize:11, padding:"20px 0" }}>carregando...</div>
-                : <AdminPagamentos data={pendentesData} joiners={joinersData} subtab={adminPagSubTab} onUpdate={setPendentesData} />
+                : <AdminPagamentos data={pendentesData} joiners={joinersData} subtab={adminPagSubTab} onUpdate={setPendentesData} termos={termosBusca} />
             )}
 
             {adminPagSubTab === "blocklist" && (
@@ -10119,7 +10175,7 @@ Isso é um pagamento feito por terceiros? Confirme só se o comprovante cobrir e
             {adminPagSubTab === "status_itens" && (
               loading
                 ? <div style={{ color:"rgba(245,240,232,.3)", fontFamily:"'DM Mono',monospace", fontSize:11, padding:"20px 0" }}>carregando...</div>
-                : <AdminStatusItens data={pendentesData} onUpdate={setPendentesData} />
+                : <AdminStatusItens data={pendentesData} onUpdate={setPendentesData} termos={termosBusca} />
             )}
 
             {adminPagSubTab === "cashback" && (() => {
@@ -14544,7 +14600,7 @@ function AdminCadastros({ confirmacoes, onUpdate, preCadastros = [], onUpdatePre
 
 const STATUS_ITENS_OPTS = ["Escrito", ...STATUS_STEPS.map(s => s.id)];
 
-function AdminStatusItens({ data, onUpdate }) {
+function AdminStatusItens({ data, onUpdate, termos = [] }) {
   const [filtroStatus, setFiltroStatus] = useState("Escrito");
   const [saving, setSaving] = useState({});
   const mono = "'DM Mono',monospace";
@@ -14556,7 +14612,7 @@ function AdminStatusItens({ data, onUpdate }) {
     setSaving(prev => { const n = { ...prev }; delete n[itemId]; return n; });
   }
 
-  const todos = data || [];
+  const todos = (data || []).filter(i => pagCasa(termos, { cog: i.cog, nome: i.nome, item: pagTextoDoItem(i) }));   // a busca da aba Pagamentos também vale aqui
   const itensVisiveis = filtroStatus ? todos.filter(i => (i.status || "Escrito") === filtroStatus) : todos;
 
   const contadores = {};
@@ -14623,7 +14679,38 @@ function AdminStatusItens({ data, onUpdate }) {
   );
 }
 
-function AdminPagamentos({ data, joiners, subtab, onUpdate }) {
+// Agrupa o que está em aberto / atrasado por joiner. Com busca, só entram os itens que casam (o @ e o nome da joiner contam: "@ana" traz tudo da ana).
+// Usada pela lista (AdminPagamentos) e pelo resumo "Onde aparece" da busca, para as duas mostrarem sempre a mesma conta.
+function agruparPendenciasPagamentos(data, joiners, termos = []) {
+  const nomeDaJoiner = new Map((joiners || []).map(j => [j.cog, j.nome || ""]));
+
+  const byJoiner = {};
+  (data || []).filter(item => nomeDaJoiner.has(item.cog)).forEach(item => {
+    const cog = item.cog || "—";
+    if (!byJoiner[cog]) byJoiner[cog] = { nome: item.nome || cog, cog, itens: [] };
+    const pend = (isPendente(item.pago_item)  ? Number(item.valor_item||0)  : 0)
+               + (isPendente(item.pago_frete) ? Number(item.frete_inter||0) : 0)
+               + (isPendente(item.pago_rf)    ? Number(item.taxa_rf||0)     : 0);
+    const multa = (isPendente(item.pago_item)  ? multaDoItem(item, item.venc_item)  : 0)
+                + (isPendente(item.pago_frete) ? multaDoItem(item, item.venc_frete) : 0)
+                + (isPendente(item.pago_rf)    ? multaDoItem(item, item.venc_rf)    : 0);
+    if (pend > 0 && pagCasa(termos, { cog, nome: (item.nome || "") + " " + (nomeDaJoiner.get(cog) || ""), item: pagTextoDoItem(item) })) byJoiner[cog].itens.push({ ...item, pend, multa });
+  });
+  const sortPend = (a, b) => b.itens.reduce((s,i)=>s+i.pend,0) - a.itens.reduce((s,i)=>s+i.pend,0);
+  const allJoiners = Object.values(byJoiner).filter(j => j.itens.length > 0);
+
+  const atrasados = allJoiners
+    .map(j => ({ ...j, itens: j.itens.filter(i => i.multa > 0) }))
+    .filter(j => j.itens.length > 0)
+    .sort(sortPend);
+  const emAberto = allJoiners
+    .map(j => ({ ...j, itens: j.itens.filter(i => i.multa === 0) }))
+    .filter(j => j.itens.length > 0)
+    .sort(sortPend);
+  return { allJoiners, atrasados, emAberto };
+}
+
+function AdminPagamentos({ data, joiners, subtab, onUpdate, termos = [] }) {
   const [open, setOpen] = useState(null);
   const [filtroTipo, setFiltroTipo] = useState("todos");
   const [saving, setSaving] = useState({});
@@ -14666,31 +14753,7 @@ function AdminPagamentos({ data, joiners, subtab, onUpdate }) {
     setOpen(null);
   }
 
-  const cogValidos = new Set((joiners || []).map(j => j.cog));
-
-  const byJoiner = {};
-  data.filter(item => cogValidos.has(item.cog)).forEach(item => {
-    const cog = item.cog || "—";
-    if (!byJoiner[cog]) byJoiner[cog] = { nome: item.nome || cog, cog, itens: [] };
-    const pend = (isPendente(item.pago_item)  ? Number(item.valor_item||0)  : 0)
-               + (isPendente(item.pago_frete) ? Number(item.frete_inter||0) : 0)
-               + (isPendente(item.pago_rf)    ? Number(item.taxa_rf||0)     : 0);
-    const multa = (isPendente(item.pago_item)  ? multaDoItem(item, item.venc_item)  : 0)
-                + (isPendente(item.pago_frete) ? multaDoItem(item, item.venc_frete) : 0)
-                + (isPendente(item.pago_rf)    ? multaDoItem(item, item.venc_rf)    : 0);
-    if (pend > 0) byJoiner[cog].itens.push({ ...item, pend, multa });
-  });
-  const sortPend = (a, b) => b.itens.reduce((s,i)=>s+i.pend,0) - a.itens.reduce((s,i)=>s+i.pend,0);
-  const allJoiners = Object.values(byJoiner).filter(j => j.itens.length > 0);
-
-  const atrasados = allJoiners
-    .map(j => ({ ...j, itens: j.itens.filter(i => i.multa > 0) }))
-    .filter(j => j.itens.length > 0)
-    .sort(sortPend);
-  const emAberto = allJoiners
-    .map(j => ({ ...j, itens: j.itens.filter(i => i.multa === 0) }))
-    .filter(j => j.itens.length > 0)
-    .sort(sortPend);
+  const { atrasados, emAberto } = agruparPendenciasPagamentos(data, joiners, termos);
   const baseList  = subtab === "atrasados" ? atrasados : emAberto;
 
   // helpers de atraso por tipo
@@ -14741,14 +14804,14 @@ function AdminPagamentos({ data, joiners, subtab, onUpdate }) {
           })}
         </div>
       )}
-      {lista.length === 0 && <div style={{ fontSize:12, color:"rgba(245,240,232,.52)" }}>Nenhum aqui.</div>}
+      {lista.length === 0 && <div style={{ fontSize:12, color:"rgba(245,240,232,.52)" }}>{termos.length > 0 ? "Nada encontrado aqui para esta busca." : "Nenhum aqui."}</div>}
       {lista.map(j => {
         const total = j.itens.reduce((s,i) => s+i.pend, 0);
         const totalMulta = j.itens.reduce((s,i) => s+i.multa, 0);
-        const isOpen = open === j.cog;
+        const isOpen = open === j.cog || (termos.length > 0 && lista.length <= 3 && open !== "-" + j.cog);   // com busca e poucos resultados, já abre os itens
         return (
           <div key={j.cog} style={{ background:"var(--card-bg)", border:"1px solid rgba(245,240,232,.08)", borderRadius:10, marginBottom:6, overflow:"hidden" }}>
-            <div onClick={() => setOpen(isOpen ? null : j.cog)} style={{ display:"flex", alignItems:"center", gap:10, padding:"12px 16px", cursor:"pointer" }}>
+            <div onClick={() => setOpen(isOpen ? "-" + j.cog : j.cog)} style={{ display:"flex", alignItems:"center", gap:10, padding:"12px 16px", cursor:"pointer" }}>
               <div style={{ flex:1 }}>
                 <span style={{ fontSize:13, fontWeight:600, color:"var(--offwhite)" }}>{j.nome}</span>
                 <span className="cog-tip" data-nome={j.nome} style={{ fontSize:10, color:"rgba(245,240,232,.52)", marginLeft:8 }}>@{j.cog}</span>
