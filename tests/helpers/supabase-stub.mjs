@@ -6,7 +6,7 @@ const ident = n => { if (!/^[a-z_][a-z0-9_]*$/i.test(n)) throw new Error("identi
 
 class Consulta {
   constructor(tabela) { this.t = ident(tabela); this.op = "select"; this.cols = "*"; this.filtros = []; this.params = []; this.ord = ""; this.lim = ""; this.dados = null; this.conflito = null; }
-  select(c, opcoes) { if (this.op === "select") { this.cols = c; this.contar = opcoes?.count ? true : false; this.cabeca = opcoes?.head === true; } return this; }
+  select(c, opcoes) { if (this.op === "select") { this.cols = c; this.contar = opcoes?.count ? true : false; this.cabeca = opcoes?.head === true; } else if (this.op === "insert" || this.op === "upsert") { this.retornar = c; } return this; }   // insert(...).select('id') devolve as colunas gravadas, como o supabase-js
   update(o) { this.op = "update"; this.dados = o; return this; }
   insert(a) { this.op = "insert"; this.dados = a; return this; }
   upsert(o, { onConflict } = {}) { this.op = "upsert"; this.dados = [o]; this.conflito = onConflict; return this; }
@@ -26,13 +26,16 @@ class Consulta {
         await db.query(`update public.${this.t} set ${cs.map((c, i) => `${ident(c)} = $${i + 1}`).join(", ")}${w}`, ps); return { data: null, error: null };
       }
       if (this.op === "insert" || this.op === "upsert") {
+        const devolvidas = [];
         for (const o of this.dados) {
           const cs = Object.keys(o); const vs = cs.map(c => o[c]);
           let q = `insert into public.${this.t} (${cs.map(ident).join(", ")}) values (${cs.map((_, i) => "$" + (i + 1)).join(", ")})`;
           if (this.op === "upsert") q += ` on conflict (${ident(this.conflito)}) do update set ${cs.filter(c => c !== this.conflito).map(c => `${ident(c)} = excluded.${ident(c)}`).join(", ")}`;
-          await db.query(q, vs);
+          if (this.retornar) q += ` returning ${String(this.retornar).split(",").map(c => ident(c.trim())).join(", ")}`;
+          const r = await db.query(q, vs);
+          if (this.retornar) devolvidas.push(...r.rows);
         }
-        return { data: null, error: null };
+        return { data: this.retornar ? devolvidas : null, error: null };
       }
       if (this.op === "delete") { await db.query(`delete from public.${this.t}${where}`, this.params); return { data: null, error: null }; }
     } catch (e) { return { data: null, error: { message: e.message, code: e.code } }; }

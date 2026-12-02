@@ -29,3 +29,6 @@ dist-ssr
 .claude/settings.local.json
 
 .env*.local
+
+# gerado pelos testes do sync (tests/helpers/sync-filho.mjs): não versionar
+scripts/.sync-teste-copia.mjs
