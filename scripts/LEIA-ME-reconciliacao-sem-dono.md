@@ -1,0 +1,41 @@
+# Reconciliação de linhas sem dono no sync (laboratório, NÃO aplicada em produção)
+
+## O problema
+O sync insere a linha da planilha com `cog` = @ da linha, senão a parte local do e-mail, senão **nulo** (@ e e-mail em branco na hora), e copia o nome cru (inclusive `#N/A`).
+Depois a planilha ganha o @ certo, mas o pareamento por código (`casar-itens.js`) exige o **mesmo dono** nos dois lados: a linha sem dono nunca casa. Ela fica sem dono (a joiner não vê o item e o pagamento
+marcado na planilha não chega ao banco) e a linha da planilha cai em inserção e é **retida** junto com qualquer outra compra do mesmo CEG + item.
+
+## O que a correção faz (`scripts/reconciliar-dono.js`, chamada em `sync-masterlist.js`)
+Uma linha do banco **sem dono** é adotada pelo **código único** da linha da planilha quando todas as evidências batem: código único na planilha e em uma só linha do banco; dono = cadastro que já existe
+(por @, e-mail ou @ antigo registrado), sem conflito; mesmo item; preço igual quando os dois lados o conhecem; e-mail da linha não contradiz o do cadastro. **Só preenche dono vazio, nunca troca dono.**
+A linha adotada segue o fluxo normal (pagamento só liga, status não anda para trás, preço em branco não apaga). Em seguida a linha da planilha que estava retida é inserida pela regra de sempre.
+Todo o resto vai para **revisão manual**, sem alteração: código repetido na planilha ou no banco, código também em linha com dono, @ em conflito, planilha sem dono, @ sem cadastro (ex.: "sem dono"),
+item, preço ou e-mail divergentes. Linhas sem dono sem código ou cujo código não está na planilha aparecem como "sem correspondência".
+
+Também corrigido: a **validação posterior** conferia a linha inserida por CEG + item + dono e contava compras idênticas (códigos distintos) como "repetidas", derrubando o job (código 4) sem erro de gravação.
+Agora confere a linha pelo id que o INSERT devolveu e, quando há código, que ele aparece UMA vez no banco inteiro (duplicação real continua derrubando o job). O log separa "erros por linha" de "validação posterior".
+O log das retidas deixou de cortar em 80 (mostra até 400) e cada uma traz a classe de revisão.
+
+## Interruptor
+`SYNC_RECONCILIAR_SEM_DONO=0` desliga só a adoção (volta ao comportamento anterior). Ligado por padrão.
+
+## Prévia (nada é gravado)
+Rodar o workflow "Sync Masterlist" na branch com a opção **simulação** (`SYNC_DRY_RUN=1`). O log (público, sem @, e-mail ou nome) traz: `RECONCILIAÇÃO DE LINHAS SEM DONO` (quantas sem dono, adotadas com id | código | CEG | item,
+revisão manual por motivo, sem correspondência), `INSERÇÕES RETIDAS` completas com classe, `PLANO DE ATUALIZAÇÕES` (campos, pagamento, status e "linhas em que o DONO mudaria") e `Linhas que seriam INSERIDAS`.
+Essa execução precisa de pedido explícito (o CLAUDE.md não autoriza disparar o sync).
+
+## Validar depois de aplicar
+1. `✓ Masterlist: … 0 erros`, `VALIDAÇÃO POSTERIOR: … N de N inserções aparecem UMA única vez` e o job verde.
+2. 2ª execução seguida: `0 atualizados · 0 inseridos`, `0 ADOTADA(S)`.
+3. Consulta de leitura: linhas sem dono (`cog` nulo/vazio/`#…`) devem cair para só as de revisão manual; nenhum código com mais de uma linha.
+
+## Reverter
+O sync grava no registro **privado** (`sync/<carimbo>_plano.json` e `_resultado.json`) os valores anteriores de cada atualização e o id de cada linha inserida.
+`node scripts/reverter-sync.mjs <plano.json> <resultado.json> > reverter.sql` imprime um SQL (não executa nada): cópia de segurança em `backup_manual`, desfaz cada atualização só se a linha ainda tem os valores
+gravados pelo sync, remove só as linhas inseridas que continuam iguais e sem referência (claims, multas, demandas), e mostra uma conferência com o que não pôde ser revertido.
+Para desfazer só no futuro: `SYNC_RECONCILIAR_SEM_DONO=0`.
+
+## Testes
+`tests/reconciliar-dono.test.mjs` (regras puras) e `tests/sync-reconciliar-dono.test.mjs` (script real do sync contra Postgres local, com as proteções do workflow): caso da Cora, compras idênticas com códigos
+distintos, grupo de fantasmas, revisão manual, dono e pagamento que não andam para trás, simulação que não grava, duas execuções seguidas, duplicação real detectada, reversão.
+Precisam de `@electric-sql/pglite` e `csv-parse` (agora em devDependencies).

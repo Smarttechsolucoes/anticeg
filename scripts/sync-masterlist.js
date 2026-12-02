@@ -7,6 +7,7 @@ import { casarPorIdLinha, casarChavesRepetidas, adotarCodigoSemChave } from './c
 import { indexarJoiners, resolverLinha, cogDoUpsert, joinerExistente } from './resolver-joiner.js';
 import { carregarArrobasAntigos } from './arrobas-antigos.js';
 import { gravarRegistro } from './registro-privado.mjs';
+import { reconciliarSemDono, classeDaRetida, semDono, MOTIVOS_REVISAO } from './reconciliar-dono.js';
 
 const SHEET_ID = '1jMwVDT1AQBJpvZP6kVhDD0z8zZxBrHU3KuyRA-G4HBs';
 const CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=2116437995`;
@@ -200,6 +201,51 @@ async function main() {
     rows.map(r => ({ idLinha: col(r, colMap, 'ID').trim(), ceg: col(r, colMap, 'ABA / CEG', 'CEG', 'ABA/CEG').trim(), item: col(r, colMap, 'NOME DO ITEM', 'NOME_DO_ITEM', 'c').trim(), cog: cogDe(r) })),
     Object.values(existingMap).flat()
   );
+  // RECONCILIAÇÃO DE LINHAS SEM DONO (scripts/reconciliar-dono.js): uma linha do banco SEM DONO (cog nulo, vazio ou "#N/A") nunca casa pelo código acima (o dono tem que ser o mesmo) e travava a inserção da linha da
+  // planilha (impasse: "INSERÇÕES RETIDAS"). Aqui ela é ADOTADA pelo código único, só quando o item, o preço, o cadastro e o e-mail batem; senão vai para REVISÃO MANUAL. Só preenche dono VAZIO, nunca troca dono existente.
+  const codigosPlanilha = new Map();
+  for (const r of rows) { const c = col(r, colMap, 'ID').trim(); if (c) codigosPlanilha.set(c, (codigosPlanilha.get(c) || 0) + 1); }
+  const resolDe = r => resolverLinha({ twitter: col(r, colMap, '@'), email: emailLimpo(col(r, colMap, 'EMAIL')) }, idxJoiners);
+  const emailDoCog = new Map(joiners.filter(j => j.email).map(j => [String(j.cog).toLowerCase(), j.email]));
+  const linhasParaReconciliar = rows.map((r, indice) => ({ indice, r })).filter(x => !casamento.porIndice.has(x.indice)).map(x => {
+    const rs = resolDe(x.r);
+    return { indice: x.indice, idLinha: col(x.r, colMap, 'ID').trim(), ceg: col(x.r, colMap, 'ABA / CEG', 'CEG', 'ABA/CEG').trim(), item: col(x.r, colMap, 'NOME DO ITEM', 'NOME_DO_ITEM', 'c').trim(),
+      cog: rs.cog, via: rs.via, conflito: !!rs.conflito, email: emailLimpo(col(x.r, colMap, 'EMAIL')), preco: parseBRL(col(x.r, colMap, 'PREÇO ITEM', 'PRECO ITEM')) };
+  });
+  // SYNC_RECONCILIAR_SEM_DONO=0 desliga só esta etapa (volta ao comportamento anterior: linhas sem dono não são adotadas); ligada por padrão
+  const RECONCILIAR = process.env.SYNC_RECONCILIAR_SEM_DONO !== '0';
+  const reconc = RECONCILIAR
+    ? reconciliarSemDono(linhasParaReconciliar, Object.values(existingMap).flat().filter(x => !casamento.reivindicados.has(x.id)), { codigosPlanilha, emailDoCog })
+    : { adocoes: new Map(), reivindicados: new Set(), revisao: [], semCorrespondencia: [], totalSemDono: 0 };
+  if (!RECONCILIAR) console.log('RECONCILIAÇÃO DE LINHAS SEM DONO: desligada (SYNC_RECONCILIAR_SEM_DONO=0); nenhuma linha sem dono será adotada.');
+  const motivoRevisaoPorCodigo = new Map(reconc.revisao.map(r => [r.codigo, r.motivo]));   // para mostrar, em cada retida, por que a linha sem dono dela não foi adotada
+  const adocoesDono = new Set(reconc.reivindicados);   // ids do banco que recebem o dono por esta etapa (única exceção à proteção "não troca o dono")
+  for (const [i, e] of reconc.adocoes) casamento.porIndice.set(i, e);
+  reconc.reivindicados.forEach(id => casamento.reivindicados.add(id));
+  {
+    const donoDe = new Map(linhasParaReconciliar.map(l => [l.indice, l.cog])), linhaDe = new Map(todosBanco.map(x => [x.id, x]));
+    const donosAdotados = new Set([...reconc.adocoes.keys()].map(i => donoDe.get(i)));
+    console.log(`RECONCILIAÇÃO DE LINHAS SEM DONO (pelo código único da linha): ${reconc.totalSemDono} linha(s) do banco sem dono · ${reconc.adocoes.size} ADOTADA(S) (dono preenchido; ${donosAdotados.size} cadastro(s) distinto(s)) · ${reconc.revisao.length} para REVISÃO MANUAL · ${reconc.semCorrespondencia.length} sem correspondência na planilha.`);
+    if (reconc.adocoes.size) {
+      console.log('  adotadas (id | código | CEG | item | dono): o pagamento e o status seguem as regras de sempre, ver PLANO DE ATUALIZAÇÕES');
+      [...reconc.adocoes].slice(0, 400).forEach(([i, e]) => console.log(`    #${e.id} | ${e.id_linha} | ${e.ceg} | ${e.nome_do_item} | ${anon(donoDe.get(i))}`));
+      if (reconc.adocoes.size > 400) console.log(`    ... e mais ${reconc.adocoes.size - 400}`);
+    }
+    if (reconc.revisao.length) {
+      const porMotivo = {}; reconc.revisao.forEach(r => { porMotivo[r.motivo] = (porMotivo[r.motivo] || 0) + 1; });
+      console.log(`  REVISÃO MANUAL por motivo: ${JSON.stringify(porMotivo)}`);
+      console.log('  revisão manual (motivo | código | ids do banco | CEG | item) — nada foi alterado nessas linhas:');
+      reconc.revisao.slice(0, 400).forEach(r => { const b = linhaDe.get(r.ids[0]); console.log(`    ${r.motivo} | ${r.codigo} | ids ${r.ids.join(', ')} | ${b?.ceg ?? '-'} | ${b?.nome_do_item ?? '-'}`); });
+      if (reconc.revisao.length > 400) console.log(`    ... e mais ${reconc.revisao.length - 400}`);
+      console.log(`  (significado dos motivos: ${Object.entries(MOTIVOS_REVISAO).map(([k, v]) => `${k} = ${v}`).join('; ')})`);
+    }
+    if (reconc.semCorrespondencia.length) {
+      const porMotivo = {}; reconc.semCorrespondencia.forEach(r => { porMotivo[r.motivo] = (porMotivo[r.motivo] || 0) + 1; });
+      console.log(`  sem correspondência na planilha (continuam sem dono; não são apagadas): ${JSON.stringify(porMotivo)}`);
+      reconc.semCorrespondencia.slice(0, 200).forEach(r => { const b = linhaDe.get(r.id); console.log(`    #${r.id} | ${r.codigo ?? '-'} | ${r.motivo} | ${b?.ceg ?? '-'} | ${b?.nome_do_item ?? '-'} | pago ${b?.pago_item ? 'sim' : 'não'}`); });
+      if (reconc.semCorrespondencia.length > 200) console.log(`    ... e mais ${reconc.semCorrespondencia.length - 200}`);
+    }
+  }
   // as linhas já reivindicadas saem do casamento por chave/ordem (e, por consequência, nunca entram na exclusão)
   for (const k of Object.keys(existingMap)) existingMap[k] = existingMap[k].filter(x => !casamento.reivindicados.has(x.id));
   // Desempate pelo DONO entre linhas SEM código com a MESMA chave (ex.: duas joiners com o mesmo nome de exibição): evita que os donos TROQUEM de id quando a ordem da planilha muda.
@@ -211,8 +257,7 @@ async function main() {
   for (const k of Object.keys(existingMap)) existingMap[k] = existingMap[k].filter(x => !desempate.reivindicados.has(x.id));
   // ADOÇÃO DO CÓDIGO (casar-itens.js, etapa 3): linha da planilha com código NOVO e sem par pela chave (o NOME de exibição mudou junto com o código) adota a linha ANTIGA sem código do mesmo CEG/item/dono,
   // em vez de inserir uma cópia. Roda só nas linhas que ficariam sem par; compra repetida com par pela chave nunca é tocada.
-  const codigosPlanilha = new Map();
-  for (const r of rows) { const c = col(r, colMap, 'ID').trim(); if (c) codigosPlanilha.set(c, (codigosPlanilha.get(c) || 0) + 1); }
+  // (codigosPlanilha já foi calculado acima, para a reconciliação de linhas sem dono)
   const chaveDe = r => `${col(r, colMap, 'ABA / CEG', 'CEG', 'ABA/CEG').trim()}|${col(r, colMap, 'NOME DO ITEM', 'NOME_DO_ITEM', 'c').trim()}|${col(r, colMap, 'NOME').trim()}`.toLowerCase();
   const adocao = adotarCodigoSemChave(
     rows.map((r, indice) => ({ indice, r })).filter(x => !casamento.porIndice.has(x.indice) && !desempate.porIndice.has(x.indice))
@@ -230,7 +275,7 @@ async function main() {
   let desempatadasPeloDono = 0, adotadas = 0;
   let casadosPorCodigo = 0, renomeadosPorCodigo = 0;
 
-  let updated = 0, inserted = 0, erros = 0, comData = 0, semMudanca = 0;
+  let updated = 0, inserted = 0, erros = 0, errosValidacao = 0, comData = 0, semMudanca = 0;
   const atualizarTudo = process.env.SYNC_ATUALIZAR_TUDO === '1';
   const mudancasStatus = []; // { cog, nomeItem, ceg, statusNovo }
   const novosItens = [];     // { cog, nomeItem, ceg }
@@ -331,7 +376,8 @@ async function main() {
         let bloqueadoPorDono = false;
         if (PROTEGER) {
           // execução controlada: o sync não troca o dono de linha existente nem desmarca pagamento (a planilha pode estar atrasada em relação ao site)
-          if (String(existingItem.cog ?? '') !== String(novoReg.cog ?? '')) { bloqueadoPorDono = true; detalheProtecao.push(`#${existingItem.id} | ${existingItem.id_linha || '-'} | ${existingItem.ceg} | ${existingItem.nome_do_item} | o DONO mudaria: banco ${anon(existingItem.cog)} -> planilha ${anon(novoReg.cog)} (linha NÃO atualizada)`); }
+          // única exceção: linha do banco SEM dono adotada pelo código (reconciliar-dono.js) recebe o dono; preencher o vazio não é trocar de dono
+          if (String(existingItem.cog ?? '') !== String(novoReg.cog ?? '') && !(adocoesDono.has(existingItem.id) && semDono(existingItem.cog))) { bloqueadoPorDono = true; detalheProtecao.push(`#${existingItem.id} | ${existingItem.id_linha || '-'} | ${existingItem.ceg} | ${existingItem.nome_do_item} | o DONO mudaria: banco ${anon(existingItem.cog)} -> planilha ${anon(novoReg.cog)} (linha NÃO atualizada)`); }
           else if (STATUS_ORDEM[existingItem.status] != null && STATUS_ORDEM[novoReg.status] != null && STATUS_ORDEM[novoReg.status] < STATUS_ORDEM[existingItem.status]) {
             // a planilha atrasada não faz o item andar para trás (ex.: Envio Liberado → Comprado): o status do banco fica; o resto da atualização segue
             detalheProtecao.push(`#${existingItem.id} | ${existingItem.id_linha || '-'} | ${existingItem.ceg} | ${existingItem.nome_do_item} | o STATUS voltaria de "${existingItem.status}" para "${novoReg.status}" (status MANTIDO)`); statusMantidos.push(existingItem.id); novoReg.status = existingItem.status;
@@ -419,7 +465,8 @@ async function main() {
     const rel = new Map([...porCod, ...porItem].map(x => [x.id, x]));
     if (rel.size === 0) { inserirAgora.push(q); continue; }
     const mesmoDono = [...rel.values()].some(x => x.cog && q.cog && x.cog === q.cog) ? 'dono IGUAL ao de linha relacionada' : 'dono DIFERENTE das linhas relacionadas';
-    insercoesRetidas.push({ q, mesmoDono, motivo: porCod.length ? 'o código já existe em linha(s) do banco que a planilha não reconhece (dono diferente ou código repetido)' : 'há linha(s) do banco, sem par na planilha, com o mesmo CEG e item (troca de dono/nome ou compra nova: a ordem não prova qual)', ids: [...rel.keys()].sort((a, c) => a - c) });
+    insercoesRetidas.push({ q, mesmoDono, motivo: porCod.length ? 'o código já existe em linha(s) do banco que a planilha não reconhece (dono diferente ou código repetido)' : 'há linha(s) do banco, sem par na planilha, com o mesmo CEG e item (troca de dono/nome ou compra nova: a ordem não prova qual)', ids: [...rel.keys()].sort((a, c) => a - c),
+      classe: classeDaRetida({ codigo: q.idLinha, qtdCodigoNaPlanilha: codigosPlanilha.get(String(q.idLinha ?? '').trim()) || 0, relacionadas: [...rel.values()], donoDaLinha: q.cog }) + (motivoRevisaoPorCodigo.has(String(q.idLinha ?? '').trim()) ? ` [${motivoRevisaoPorCodigo.get(String(q.idLinha).trim())}]` : '') });
     rel.forEach((_, id) => blindadasPorRetencao.add(id));
   }
   if (copiasProvadas.size) console.log(`CÓPIAS PROVADAS: ${copiasProvadas.size} linha(s) do banco sem par são cópia de linha pareada e não impedem inserção no mesmo CEG + item (ids ${[...copiasProvadas].slice(0, 30).join(', ')}${copiasProvadas.size > 30 ? ', ...' : ''}); seguem as regras normais de exclusão (só livres, dentro do limite).`);
@@ -438,7 +485,7 @@ async function main() {
     console.log(`INSERÇÕES EXCEDENTES: ${excedentes.length} de ${inserirAgora.length} deixariam o dono com mais linhas no banco do que na planilha neste CEG + item${excedentes.length ? ' (' + excedentes.slice(0, 40).map(q => q.idLinha || q.nomeItem).join(', ') + ')' : ''}${PROTEGER && excedentes.length ? ' — RETIDAS pela proteção' : ''}.`);
     if (PROTEGER && excedentes.length) {
       inserirAgora.length = 0; inserirAgora.push(...mantidas);
-      excedentes.forEach(q => insercoesRetidas.push({ q, mesmoDono: 'dono IGUAL ao das linhas do grupo', motivo: 'inserir deixaria este dono com mais linhas no banco do que na planilha neste CEG + item (possível cópia com outro código ou nome)', ids: [] }));
+      excedentes.forEach(q => insercoesRetidas.push({ q, mesmoDono: 'dono IGUAL ao das linhas do grupo', motivo: 'inserir deixaria este dono com mais linhas no banco do que na planilha neste CEG + item (possível cópia com outro código ou nome)', ids: [], classe: 'revisão: inserção excedente (possível cópia)' }));
     }
   }
   // ───── PLANO DE ATUALIZAÇÕES (só ids, códigos, nomes de campo e transições de pagamento/status; nunca @, e-mail ou nome de pessoa)
@@ -470,7 +517,8 @@ async function main() {
         atualizacoes: planoAtualizacoes.map(({ payload, ...u }) => u),
         insercoes: inserirAgora.map(q => ({ codigo: q.idLinha, ceg: q.ceg, item: q.nomeItem, cog: q.cog, valores: q.baseFields, status: q.status })),
         bloqueadas_por_dono: bloqueadasPorDono, pagamentos_mantidos: pagamentosMantidos,
-        insercoes_retidas: insercoesRetidas.map(r => ({ codigo: r.q.idLinha, ceg: r.q.ceg, item: r.q.nomeItem, ids_do_banco: r.ids })),
+        insercoes_retidas: insercoesRetidas.map(r => ({ codigo: r.q.idLinha, ceg: r.q.ceg, item: r.q.nomeItem, ids_do_banco: r.ids, classe: r.classe || null })),
+        reconciliacao_sem_dono: { total_sem_dono: reconc.totalSemDono, adotadas: [...reconc.adocoes].map(([, e]) => ({ id: e.id, codigo: e.id_linha })), revisao_manual: reconc.revisao, sem_correspondencia: reconc.semCorrespondencia },
       });
       console.log(`REGISTRO PRIVADO do plano gravado e conferido: ${g.caminho} (${g.bytes} bytes; bucket ${g.bucket}).`);
     } catch (e) { console.error(`Registro privado indisponível — NADA foi gravado no banco: ${e.message}`); process.exitCode = 6; return; }
@@ -495,10 +543,10 @@ async function main() {
     try {
       if (inserted >= MAX_INSERCOES) { bloqueadasPorLimite++; continue; }
       if (SIMULACAO) planoInsercoes.push(`${q.idLinha || '-'} | ${q.ceg} | ${q.nomeItem}`);
-      const { error } = SIMULACAO ? { error: null } : await supabase.from('masterlist').insert([{ ...q.baseFields, status: q.status }]);
+      const { data: gravada, error } = SIMULACAO ? { data: null, error: null } : await supabase.from('masterlist').insert([{ ...q.baseFields, status: q.status }]).select('id');
       if (error) throw error;
       if (q.cog && q.cog.toLowerCase() !== 'disponivel') novosItens.push({ cog: q.cog, nomeItem: q.nomeItem, ceg: q.ceg });
-      inserted++; inseridasOk.push(q);
+      inserted++; inseridasOk.push({ ...q, novoId: Array.isArray(gravada) && gravada[0] ? gravada[0].id : null });
     } catch (err) {
       console.error(`Erro:`, err.message);
       erros++;
@@ -506,8 +554,10 @@ async function main() {
   }
   if (insercoesRetidas.length) {
     console.log(`INSERÇÕES RETIDAS (PENDÊNCIA): ${insercoesRetidas.length} linha(s) da planilha NÃO foram inseridas e ${blindadasPorRetencao.size} linha(s) do banco NÃO entram na exclusão — sem prova de que é a mesma compra, outra compra ou troca de dono (código | CEG | item | motivo | ids do banco):`);
-    insercoesRetidas.slice(0, 80).forEach(({ q, motivo, mesmoDono, ids }) => console.log(`  ${q.idLinha || '-'} | ${q.ceg} | ${q.nomeItem} | ${motivo} | ${mesmoDono} | ids ${ids.slice(0, 12).join(', ')}${ids.length > 12 ? ', ...' : ''}`));
-    if (insercoesRetidas.length > 80) console.log(`  ... e mais ${insercoesRetidas.length - 80}`);
+    { const porClasse = {}; insercoesRetidas.forEach(r => { porClasse[r.classe || 'sem classe'] = (porClasse[r.classe || 'sem classe'] || 0) + 1; }); console.log(`  retidas por classe: ${JSON.stringify(porClasse)}`); }
+    // o log mostra TODAS (até 400): antes só as 80 primeiras apareciam e o resto só existia no registro privado
+    insercoesRetidas.slice(0, 400).forEach(({ q, motivo, mesmoDono, ids, classe }) => console.log(`  ${q.idLinha || '-'} | ${q.ceg} | ${q.nomeItem} | ${motivo} | ${mesmoDono} | ids ${ids.slice(0, 12).join(', ')}${ids.length > 12 ? ', ...' : ''} | ${classe || 'sem classe'}`));
+    if (insercoesRetidas.length > 400) console.log(`  ... e mais ${insercoesRetidas.length - 400}`);
     console.log(`::warning title=Sync: ${insercoesRetidas.length} inserção(ões) retida(s)::Linha(s) da planilha colidem com linhas do banco sem par (mesmo código ou mesmo CEG+item). Nada foi inserido nem apagado por causa delas; veja "INSERÇÕES RETIDAS" no log.`);
   }
   // ───── VALIDAÇÃO POSTERIOR + REGISTRO PRIVADO DO RESULTADO (execução com SYNC_REGISTRO=1)
@@ -521,14 +571,25 @@ async function main() {
       if (ok) validacao.atualizacoes_conferidas++; else validacao.atualizacoes_divergentes.push(u.id);
     }
     for (const q of inseridasOk) {
-      let query = supabase.from('masterlist').select('id, id_linha').eq('ceg', q.ceg).eq('nome_do_item', q.nomeItem);
-      query = q.idLinha ? query.eq('id_linha', q.idLinha) : query.eq('cog', q.cog);
-      const { data: achadas } = await query;
-      validacao.insercoes.push({ codigo: q.idLinha || null, ceg: q.ceg, item: q.nomeItem, ids: (achadas || []).map(a => a.id), unica: (achadas || []).length === 1 });
+      // A conferência é pela LINHA QUE O INSERT DEVOLVEU (id), não por CEG + item + dono: compras idênticas do mesmo dono, com códigos distintos, são legítimas e a busca antiga as contava como "repetidas"
+      // (4 falhas do job entre 27/11 e 01/12/2026, sem nenhuma gravação errada). Duplicação REAL continua pega: um código que aparece mais de uma vez no banco inteiro.
+      let problema = null, ids = [];
+      if (q.novoId == null) problema = 'o banco não devolveu o id da linha inserida';
+      else {
+        const { data: lida, error: eLida } = await supabase.from('masterlist').select('id, id_linha, cog').eq('id', q.novoId);
+        if (eLida || !lida || lida.length !== 1) problema = 'a linha inserida não foi encontrada';
+        else if (String(lida[0].id_linha ?? '') !== String(q.idLinha ?? '') || String(lida[0].cog ?? '') !== String(q.cog ?? '')) problema = 'a linha gravada difere do que foi inserido (código ou dono)';
+        else if (q.idLinha) {
+          const { data: mesmoCodigo } = await supabase.from('masterlist').select('id').eq('id_linha', q.idLinha);
+          ids = (mesmoCodigo || []).map(a => a.id);
+          if (ids.length !== 1) problema = `o código aparece ${ids.length}x no banco (duplicação)`;
+        }
+      }
+      validacao.insercoes.push({ codigo: q.idLinha || null, ceg: q.ceg, item: q.nomeItem, id: q.novoId ?? null, ids, unica: !problema, problema });
     }
-    const repetidas = validacao.insercoes.filter(i => !i.unica);
-    console.log(`VALIDAÇÃO POSTERIOR: ${validacao.atualizacoes_conferidas} de ${resultadoAtualizacoes.filter(r => r.resultado === 'aplicado').length} atualizações conferidas (divergentes: ${validacao.atualizacoes_divergentes.length}) · ${validacao.insercoes.length - repetidas.length} de ${validacao.insercoes.length} inserções aparecem UMA única vez${repetidas.length ? ` (repetidas ou ausentes: ${repetidas.map(i => i.codigo || i.item).join(', ')})` : ''}.`);
-    if (validacao.atualizacoes_divergentes.length || repetidas.length) erros++;
+    const problemas = validacao.insercoes.filter(i => !i.unica);
+    console.log(`VALIDAÇÃO POSTERIOR: ${validacao.atualizacoes_conferidas} de ${resultadoAtualizacoes.filter(r => r.resultado === 'aplicado').length} atualizações conferidas (divergentes: ${validacao.atualizacoes_divergentes.length}) · ${validacao.insercoes.length - problemas.length} de ${validacao.insercoes.length} inserções aparecem UMA única vez${problemas.length ? ` (problemas: ${problemas.map(i => `${i.codigo || i.item} — ${i.problema}`).join('; ')})` : ''}.`);
+    if (validacao.atualizacoes_divergentes.length || problemas.length) { erros++; errosValidacao++; }
     try {
       const g = await gravarRegistro(supabase, `sync/${STAMP}_resultado.json`, { versao: 1, tipo: 'sync_resultado', plano: `sync/${STAMP}_plano.json`, run: process.env.GITHUB_RUN_ID || 'local', quando: new Date().toISOString(), atualizacoes: resultadoAtualizacoes, validacao });
       console.log(`REGISTRO PRIVADO do resultado: ${g.caminho}.`);
@@ -715,7 +776,9 @@ async function main() {
   // Erros por linha NÃO podem passar por "sync íntegro": o job fica vermelho (código 4) para alguém olhar.
   // Os logs de cada erro acima continuam como estavam, e as demais atualizações já foram feitas (nada é desfeito).
   if (erros > 0 || jErros > 0) {
-    console.error(`✗ Sync com erros por linha: ${erros} na masterlist · ${jErros} em joiners — o job termina com falha (código 4).`);
+    const errosLinha = erros - errosValidacao;
+    if (errosLinha > 0 || jErros > 0) console.error(`✗ Sync com erros por linha: ${errosLinha} na masterlist · ${jErros} em joiners — o job termina com falha (código 4).`);
+    if (errosValidacao > 0) console.error('✗ A validação posterior encontrou problema(s) nas linhas gravadas (ver "VALIDAÇÃO POSTERIOR" acima) — o job termina com falha (código 4).');
     process.exitCode = 4;
   }
 
