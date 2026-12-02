@@ -16,6 +16,7 @@ class Consulta {
   order(c, { ascending = true } = {}) { this.ord = ` order by ${ident(c)} ${ascending ? "asc" : "desc"}`; return this; }
   range(a, b) { this.lim = ` limit ${b - a + 1} offset ${a}`; return this; }
   async executar() {
+    if (this.op !== "select") (globalThis.__SYNC_ESCRITAS ||= []).push({ op: this.op, tabela: this.t });   // auditoria de gravações: os testes de simulação exigem lista vazia
     const db = globalThis.__SYNC_DB; const where = this.filtros.length ? " where " + this.filtros.join(" and ") : "";
     try {
       if (this.op === "select" && this.contar) { const n = Number((await db.query(`select count(*)::int as n from public.${this.t}${where}`, this.params)).rows[0].n); return { data: this.cabeca ? null : (await db.query(`select ${this.cols} from public.${this.t}${where}${this.ord}${this.lim}`, this.params)).rows, count: n, error: null }; }
@@ -46,11 +47,11 @@ class Consulta {
 // Armazenamento em memória (bucket privado): globalThis.__SYNC_BUCKET (Map caminho -> texto). globalThis.__SYNC_SEM_STORAGE = true simula o registro privado INDISPONÍVEL.
 const storageStub = () => ({
   async getBucket() { if (globalThis.__SYNC_SEM_STORAGE) return { data: null, error: { message: 'storage indisponível (teste)' } }; return { data: { id: 'auditoria-privada', public: false }, error: null }; },
-  async createBucket() { return { error: { message: 'storage indisponível (teste)' } }; },
+  async createBucket() { (globalThis.__SYNC_ESCRITAS ||= []).push({ op: "storage", nome: "createBucket" }); return { error: { message: 'storage indisponível (teste)' } }; },
   from() {
     const mapa = (globalThis.__SYNC_BUCKET ||= new Map());
     return {
-      async upload(caminho, blob) { if (globalThis.__SYNC_SEM_STORAGE) return { error: { message: 'storage indisponível (teste)' } }; if (mapa.has(caminho)) return { error: { message: 'já existe' } }; mapa.set(caminho, await blob.text()); return { error: null }; },
+      async upload(caminho, blob) { (globalThis.__SYNC_ESCRITAS ||= []).push({ op: "storage", nome: "upload" }); if (globalThis.__SYNC_SEM_STORAGE) return { error: { message: 'storage indisponível (teste)' } }; if (mapa.has(caminho)) return { error: { message: 'já existe' } }; mapa.set(caminho, await blob.text()); return { error: null }; },
       async download(caminho) { const t = mapa.get(caminho); return t == null ? { data: null, error: { message: 'não achei' } } : { data: new Blob([t]), error: null }; },
     };
   },
@@ -61,6 +62,7 @@ export function createClient() {
     storage: storageStub(),
     from: t => new Consulta(t),
     async rpc(nome, args = {}) {
+      (globalThis.__SYNC_ESCRITAS ||= []).push({ op: "rpc", nome });   // toda chamada de função entra na auditoria; o teste da simulação só aceita as de leitura
       const db = globalThis.__SYNC_DB; const ks = Object.keys(args); const ps = ks.map(k => args[k]);
       try {
         const r = await db.query(`select public.${ident(nome)}(${ks.map((k, i) => `${ident(k)} => $${i + 1}`).join(", ")}) as r`, ps);

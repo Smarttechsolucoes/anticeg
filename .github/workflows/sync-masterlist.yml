@@ -42,3 +42,4 @@ jobs:
           SYNC_REGISTRO: '1'                # plano com valores anteriores no registro PRIVADO antes de gravar (sem ele nada é gravado) + validação e resultado depois
           SYNC_JOINERS: 'somente-novos'     # cria cadastro que não existe; não altera nenhum cadastro existente
           SYNC_ENVIAR_PUSH: ''              # sem push/notificações até decisão explícita
+          SYNC_RECONCILIAR_SEM_DONO: ${{ inputs.simulacao && '1' || '' }}  # adoção de linha sem dono: DESLIGADA no agendado e quando grava; ligada SÓ na simulação manual (para a prévia). Vazio = desligada

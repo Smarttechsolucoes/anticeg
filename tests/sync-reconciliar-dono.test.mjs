@@ -22,7 +22,10 @@ let n = 0;
 function rodar({ planilha, banco = [], joiners = [], setupExtra = "", env = {}, simulacao = false }) {
   const arq = join(dir, `c${++n}.json`);
   writeFileSync(arq, JSON.stringify({ csv: csv(planilha), aplicarS1: true, setupSql: joiners.map(sqlJoiner).join("\n") + "\n" + banco.map(sqlBanco).join("\n") + "\n" + setupExtra }));
-  const r = spawnSync(process.execPath, ["tests/helpers/sync-filho.mjs", arq], { cwd: RAIZ, encoding: "utf8", timeout: 180000, maxBuffer: 64 * 1024 * 1024, env: { ...process.env, ...ENV_WORKFLOW, ...(simulacao ? { SYNC_DRY_RUN: "1" } : {}), ...env } });
+  // A adoção é DESLIGADA por padrão no sync; estes testes a ligam (SYNC_RECONCILIAR_SEM_DONO=1), como o workflow faz na simulação. env { SYNC_RECONCILIAR_SEM_DONO: null } = variável AUSENTE (o padrão de produção).
+  const ambiente = { ...process.env, ...ENV_WORKFLOW, SYNC_RECONCILIAR_SEM_DONO: "1", ...(simulacao ? { SYNC_DRY_RUN: "1" } : {}), ...env };
+  for (const k of Object.keys(ambiente)) if (ambiente[k] === null) delete ambiente[k];
+  const r = spawnSync(process.execPath, ["tests/helpers/sync-filho.mjs", arq], { cwd: RAIZ, encoding: "utf8", timeout: 180000, maxBuffer: 64 * 1024 * 1024, env: ambiente });
   const i = (r.stdout || "").lastIndexOf("@@RESULTADO@@");
   assert.ok(i >= 0, "o sync não produziu resultado: " + (r.stderr || r.stdout || "sem saída").slice(0, 1500));
   const o = JSON.parse(r.stdout.slice(i + 13)); o.log = o.logs.join("\n"); return o;
@@ -63,9 +66,20 @@ const cora = {
   ],
 };
 
-test("CONTROLE: com a etapa desligada (SYNC_RECONCILIAR_SEM_DONO=0) o impasse de antes se reproduz: as linhas sem dono travam a inserção da Cora", () => {
+test("PADRÃO DE PRODUÇÃO: SEM a variável SYNC_RECONCILIAR_SEM_DONO a adoção vem DESLIGADA: nenhuma linha é adotada e o impasse de antes continua (as linhas sem dono travam a inserção da Cora)", () => {
+  for (const env of [{ SYNC_RECONCILIAR_SEM_DONO: null }, { SYNC_RECONCILIAR_SEM_DONO: "" }, { SYNC_RECONCILIAR_SEM_DONO: "0" }]) {
+    const o = rodar({ ...cora, env });
+    assert.match(o.log, /RECONCILIAÇÃO DE LINHAS SEM DONO: desligada \(padrão; só liga com SYNC_RECONCILIAR_SEM_DONO=1\)/, JSON.stringify(env));
+    assert.match(o.log, /· 0 ADOTADA\(S\)/, "zero adotadas");
+    assert.doesNotMatch(o.log, /[1-9]\d* ADOTADA\(S\)/);
+    assert.equal(por(o, 18732).cog, null, "a linha sem dono continua sem dono: nada foi adotado");
+    assert.equal(doCodigo(o, "SUIA-ITE-9001").length, 0, "a linha da Cora continua retida");
+  }
+});
+
+test("CONTROLE: com a etapa desligada o impasse de antes se reproduz: as linhas sem dono travam a inserção da Cora", () => {
   const o = rodar({ ...cora, env: { SYNC_RECONCILIAR_SEM_DONO: "0" } });
-  assert.match(o.log, /desligada \(SYNC_RECONCILIAR_SEM_DONO=0\)/);
+  assert.match(o.log, /desligada \(padrão/);
   assert.equal(doCodigo(o, "SUIA-ITE-9001").length, 0, "a linha da Cora fica de fora");
   assert.match(o.log, /INSERÇÕES RETIDAS \(PENDÊNCIA\): 3 linha/, "as 3 linhas da planilha ficam retidas: a da Cora e as das duas compradoras sem dono");
   assert.equal(por(o, 18732).cog, null, "e a linha sem dono continua sem dono, com o pagamento da planilha sem chegar ao banco");
@@ -203,6 +217,26 @@ test("SIMULAÇÃO (SYNC_DRY_RUN=1) mostra a prévia completa e NÃO grava nada: 
   assert.doesNotMatch(o.log, /cora_albums|_outraconta|terceiraconta|cora@exemplo|Adriana|Juh/, "o log público não expõe @, nome nem e-mail de ninguém");
 });
 
+test("SIMULAÇÃO: ZERO gravações no banco, nenhuma no registro privado (Storage) e nenhuma chamada de rede que não seja a leitura da planilha — com a adoção ligada, como na prévia real", () => {
+  const o = rodar({ ...cora, simulacao: true });
+  assert.equal(o.exitCode, 0, o.log);
+  assert.match(o.log, /2 ADOTADA\(S\)/, "a adoção está sendo avaliada");
+  const escritas = o.escritas.filter(e => e.op !== "rpc");
+  assert.deepEqual(escritas, [], "nenhum insert/update/upsert/delete nem gravação no Storage: " + JSON.stringify(escritas));
+  const rpcs = [...new Set(o.escritas.filter(e => e.op === "rpc").map(e => e.nome))];
+  assert.deepEqual(rpcs.filter(n => n !== "masterlist_motivos_protecao"), [], "só a função de LEITURA das proteções pode ser chamada: " + rpcs);
+  assert.deepEqual(o.push, [], "nenhuma chamada de rede além da planilha (push, funções, Apps Script)");
+  assert.equal(Object.keys(o.registros).length, 0);
+  assert.doesNotMatch(o.log, /REGISTRO PRIVADO do plano gravado/);
+});
+
+test("CONTROLE da auditoria: fora da simulação (grava) as gravações aparecem na auditoria — o teste acima não passa por não enxergar nada", () => {
+  const o = rodar({ ...cora });
+  assert.ok(o.escritas.some(e => e.op === "update" && e.tabela === "masterlist"), JSON.stringify(o.escritas).slice(0, 300));
+  assert.ok(o.escritas.some(e => e.op === "insert" && e.tabela === "masterlist"));
+  assert.ok(o.escritas.some(e => e.op === "storage" && e.nome === "upload"), "o registro privado é gravado quando NÃO é simulação");
+});
+
 test("a validação posterior continua pegando DUPLICAÇÃO REAL: um código que aparece 2x no banco derruba o job (código 4)", () => {
   const trigger = `create function public.dup_teste() returns trigger language plpgsql as $$ begin if new.id_linha like 'DUP-%' and new.nome <> 'copia' then insert into public.masterlist (ceg, cog, nome, nome_do_item, id_linha, valor_item, status) values (new.ceg, new.cog, 'copia', new.nome_do_item, new.id_linha, new.valor_item, new.status); end if; return new; end $$;
     create trigger t_dup after insert on public.masterlist for each row execute function public.dup_teste();`;
@@ -276,6 +310,28 @@ test("troca de @ feita direto na planilha (arrobavelho → _arrobanovo): NENHUM 
   assert.match(o.log, /TROCAS DE DONO PELO CÓDIGO .*: 3 linha\(s\) em 1 par\(es\)/);
   assert.match(o.log, /: 3 linha\(s\) \| itens que o cadastro de ORIGEM tem hoje: 3 \| itens que o de DESTINO tem hoje: 0 | mesmo e-mail nos dois cadastros: sim/);
   assert.doesNotMatch(o.log, /arrobavelho|_arrobanovo|suane/, "o log público não pode trazer @ nem nome");
+});
+
+test("CENÁRIO ATUAL x HIPOTÉTICO (120 linhas, só laboratório, dados fictícios): hoje o @ novo da planilha não casa e as 120 ficam retidas; SE a troca de @ for confirmada no cadastro antigo, pareiam normalmente", () => {
+  const K = 120, email = "su@exemplo.com";
+  const bs = Array.from({ length: K }, (_, i) => ({ id: 4000 + i, ceg: "LUCKYCARDS", cog: "arrobavelho", nome: "su", item: "Item " + i, idl: "LUCK-" + i, valor: 25, pago: i % 2 === 0 }));
+  const planilha = [...bs.map(b => ({ ceg: b.ceg, cog: "_arrobanovo", nome: "suane", item: b.item, id: b.idl, preco: "25", pago: true })), ...planilhaDe(fill)];
+  // ATUAL: dois cadastros (o antigo cheio, o novo vazio); a planilha já diz o @ novo
+  const atual = rodar({ joiners: [{ cog: "arrobavelho", email }, { cog: "_arrobanovo", email }, ...joinersFill], banco: [...bs, ...fill], planilha, simulacao: true });
+  assert.match(atual.log, /INSERÇÕES RETIDAS \(PENDÊNCIA\): 120 linha/, "ATUAL: as 120 linhas ficam retidas");
+  assert.match(atual.log, /TROCAS DE DONO PELO CÓDIGO .*: 120 linha\(s\) em 1 par\(es\)/, "ATUAL: aparece como troca de dono (nada alterado)");
+  assert.match(atual.log, /PLANO DE ATUALIZAÇÕES: 0 linha/, "ATUAL: nenhum pagamento da planilha chega ao banco");
+  // HIPOTÉTICO (confirmada a troca de @): o cadastro antigo passa a ter o @ novo e o duplicado vazio deixa de existir
+  const hip = rodar({ joiners: [{ cog: "arrobavelho", email }, ...joinersFill], banco: [...bs, ...fill], planilha, setupExtra: "update public.joiners set twitter = '@_arrobanovo' where cog = 'arrobavelho';", simulacao: true });
+  assert.doesNotMatch(hip.log, /INSERÇÕES RETIDAS/, "HIPOTÉTICO: nada retido");
+  assert.doesNotMatch(hip.log, /TROCAS DE DONO PELO CÓDIGO/, "HIPOTÉTICO: nenhuma troca de dono");
+  assert.match(hip.log, /PLANO DE ATUALIZAÇÕES: 120 linha\(s\)\. Conjuntos de campos que mudam: \{"nome":60,"nome\+pago_item":60\}/, "HIPOTÉTICO: o sync passa a atualizar as 120 linhas pelo mesmo dono (o nome vem da planilha em todas; em 60 o pagamento também)");
+  assert.match(hip.log, /pago_item:false->true":60/, "HIPOTÉTICO: as 60 linhas que a planilha já mostra pagas e o banco não passariam a pagas");
+  assert.match(hip.log, /linhas em que o DONO mudaria: 0/);
+  assert.match(hip.log, /0 SERIAM inseridas|SERIAM atualizadas e 0 SERIAM inseridas/);
+  assert.equal(hip.escritas.filter(e => e.op !== "rpc").length, 0, "é simulação: nenhuma gravação");
+  assert.doesNotMatch(atual.log + hip.log, /arrobavelho|_arrobanovo|suane|su@exemplo/, "sem @, nome nem e-mail no log");
+  console.log(`RESUMO-LAB ATUAL: ${/INSERÇÕES RETIDAS \(PENDÊNCIA\): (\d+)/.exec(atual.log)?.[1]} retidas | HIPOTÉTICO: ${/PLANO DE ATUALIZAÇÕES: (\d+)/.exec(hip.log)?.[1]} linhas atualizadas pelo mesmo dono (${/pago_item:false->true":(\d+)/.exec(hip.log)?.[1]} com pagamento novo), ${/INSERÇÕES RETIDAS[^:]*: (\d+)/.exec(hip.log)?.[1] ?? 0} retidas`);
 });
 
 test("reverter-sync: o SQL gerado devolve o banco ao estado de ANTES (dono vazio, nome '#N/A', não paga) e remove a linha inserida", async () => {

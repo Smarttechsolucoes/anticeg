@@ -212,12 +212,13 @@ async function main() {
     return { indice: x.indice, idLinha: col(x.r, colMap, 'ID').trim(), ceg: col(x.r, colMap, 'ABA / CEG', 'CEG', 'ABA/CEG').trim(), item: col(x.r, colMap, 'NOME DO ITEM', 'NOME_DO_ITEM', 'c').trim(),
       cog: rs.cog, via: rs.via, conflito: !!rs.conflito, cadastroExiste: rs.via === 'novo' && !!rs.cog && !!joinerExistente(rs.cog, idxJoiners), email: emailLimpo(col(x.r, colMap, 'EMAIL')), preco: parseBRL(col(x.r, colMap, 'PREÇO ITEM', 'PRECO ITEM')) };
   });
-  // SYNC_RECONCILIAR_SEM_DONO=0 desliga só esta etapa (volta ao comportamento anterior: linhas sem dono não são adotadas); ligada por padrão
-  const RECONCILIAR = process.env.SYNC_RECONCILIAR_SEM_DONO !== '0';
+  // SYNC_RECONCILIAR_SEM_DONO=1 LIGA esta etapa (adoção de linha sem dono pelo código). DESLIGADA POR PADRÃO: sem a variável nada é adotado (comportamento de antes).
+  // O workflow só a liga na SIMULAÇÃO manual (inputs.simulacao), para a prévia mostrar o que seria adotado; a execução agendada e a que grava seguem desligadas.
+  const RECONCILIAR = process.env.SYNC_RECONCILIAR_SEM_DONO === '1';
   const reconc = RECONCILIAR
     ? reconciliarSemDono(linhasParaReconciliar, Object.values(existingMap).flat().filter(x => !casamento.reivindicados.has(x.id)), { codigosPlanilha, emailDoCog })
     : { adocoes: new Map(), reivindicados: new Set(), revisao: [], semCorrespondencia: [], totalSemDono: 0, totalMarcador: 0, trocasDeDono: [] };
-  if (!RECONCILIAR) console.log('RECONCILIAÇÃO DE LINHAS SEM DONO: desligada (SYNC_RECONCILIAR_SEM_DONO=0); nenhuma linha sem dono será adotada.');
+  if (!RECONCILIAR) console.log('RECONCILIAÇÃO DE LINHAS SEM DONO: desligada (padrão; só liga com SYNC_RECONCILIAR_SEM_DONO=1); nenhuma linha sem dono será adotada.');
   const motivoRevisaoPorCodigo = new Map(reconc.revisao.map(r => [r.codigo, r.motivo]));   // para mostrar, em cada retida, por que a linha sem dono dela não foi adotada
   const adocoesDono = new Set(reconc.reivindicados);   // ids do banco que recebem o dono por esta etapa (única exceção à proteção "não troca o dono")
   for (const [i, e] of reconc.adocoes) casamento.porIndice.set(i, e);

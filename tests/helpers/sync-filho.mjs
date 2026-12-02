@@ -46,7 +46,7 @@ process.on("beforeExit", async () => {
   if (fim) return; fim = true;
   const q = async s => (await db.query(s)).rows;
   const saida = {
-    logs, exitCode: process.exitCode ?? 0, push,
+    logs, exitCode: process.exitCode ?? 0, push, escritas: globalThis.__SYNC_ESCRITAS || [],
     registros: Object.fromEntries([...(globalThis.__SYNC_BUCKET || new Map())]),
     masterlist: await q("select id, ceg, cog, nome, nome_do_item, id_linha, status, pago_item, pago_frete, pago_rf, valor_item, venc_item from public.masterlist order by id"),
     claims: await q("select id, masterlist_id, status from public.claims order by id"),

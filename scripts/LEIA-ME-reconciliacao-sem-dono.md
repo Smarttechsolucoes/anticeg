@@ -25,12 +25,15 @@ Agora confere a linha pelo id que o INSERT devolveu e, quando há código, que e
 O log das retidas deixou de cortar em 80 (mostra até 400) e cada uma traz a classe de revisão.
 
 ## Interruptor
-`SYNC_RECONCILIAR_SEM_DONO=0` desliga só a adoção (volta ao comportamento anterior). Ligado por padrão.
+**A adoção vem DESLIGADA por padrão.** Só liga com `SYNC_RECONCILIAR_SEM_DONO=1`. Sem a variável (ou com `0`/vazio) o sync se comporta como antes: nenhuma linha sem dono é adotada.
+O workflow "Sync Masterlist" só define `SYNC_RECONCILIAR_SEM_DONO=1` quando o disparo manual marca **simulacao** (para a prévia mostrar o que seria adotado); a execução agendada e a que grava ficam com ela desligada.
+Para a adoção valer numa execução que grava, é preciso mudar o workflow de propósito (decisão explícita).
 
 ## Prévia (nada é gravado)
 Rodar o workflow "Sync Masterlist" na branch com a opção **simulação** (`SYNC_DRY_RUN=1`). O log (público, sem @, e-mail ou nome) traz: `RECONCILIAÇÃO DE LINHAS SEM DONO` (quantas sem dono, adotadas com id | código | CEG | item,
 revisão manual por motivo, sem correspondência), `INSERÇÕES RETIDAS` completas com classe, `PLANO DE ATUALIZAÇÕES` (campos, pagamento, status e "linhas em que o DONO mudaria") e `Linhas que seriam INSERIDAS`.
-Essa execução precisa de pedido explícito (o CLAUDE.md não autoriza disparar o sync).
+Essa execução precisa de pedido explícito (o CLAUDE.md não autoriza disparar o sync). Na simulação o script não faz nenhuma gravação (banco, registro privado, rede) além de ler a planilha e o banco; os testes
+(`SIMULAÇÃO: ZERO gravações...`) auditam cada chamada de escrita.
 
 ## Validar depois de aplicar
 1. `✓ Masterlist: … 0 erros`, `VALIDAÇÃO POSTERIOR: … N de N inserções aparecem UMA única vez` e o job verde.
@@ -41,7 +44,7 @@ Essa execução precisa de pedido explícito (o CLAUDE.md não autoriza disparar
 O sync grava no registro **privado** (`sync/<carimbo>_plano.json` e `_resultado.json`) os valores anteriores de cada atualização e o id de cada linha inserida.
 `node scripts/reverter-sync.mjs <plano.json> <resultado.json> > reverter.sql` imprime um SQL (não executa nada): cópia de segurança em `backup_manual`, desfaz cada atualização só se a linha ainda tem os valores
 gravados pelo sync, remove só as linhas inseridas que continuam iguais e sem referência (claims, multas, demandas), e mostra uma conferência com o que não pôde ser revertido.
-Para desfazer só no futuro: `SYNC_RECONCILIAR_SEM_DONO=0`.
+Para parar de adotar daqui para frente: tirar `SYNC_RECONCILIAR_SEM_DONO=1` (o padrão é desligado).
 
 ## Testes
 `tests/reconciliar-dono.test.mjs` (regras puras) e `tests/sync-reconciliar-dono.test.mjs` (script real do sync contra Postgres local, com as proteções do workflow): caso da Cora, compras idênticas com códigos
