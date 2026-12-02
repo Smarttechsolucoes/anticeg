@@ -231,7 +231,7 @@ async function main() {
       const itensPorDono = new Map(); for (const x of todosBanco) { const k = String(x.cog ?? '').trim().toLowerCase(); if (k) itensPorDono.set(k, (itensPorDono.get(k) || 0) + 1); }
       const total = reconc.trocasDeDono.reduce((n, t) => n + t.ids.length, 0);
       console.log(`TROCAS DE DONO PELO CÓDIGO (a planilha mostra outro dono para o mesmo código; NADA foi alterado, o sync protege o dono do banco): ${total} linha(s) em ${reconc.trocasDeDono.length} par(es) dono do banco → dono da planilha`);
-      reconc.trocasDeDono.slice(0, 100).forEach(t => console.log(`    ${anon(t.de)} → ${anon(t.para)} : ${t.ids.length} linha(s) | itens que o cadastro de ORIGEM tem hoje: ${itensPorDono.get(String(t.de).trim().toLowerCase()) || 0} | itens que o de DESTINO tem hoje: ${itensPorDono.get(String(t.para).trim().toLowerCase()) || 0} | exemplo de código: ${t.codigos[0]}`));
+      reconc.trocasDeDono.slice(0, 100).forEach(t => console.log(`    ${anon(t.de)} → ${anon(t.para)} : ${t.ids.length} linha(s) | itens que o cadastro de ORIGEM tem hoje: ${itensPorDono.get(String(t.de).trim().toLowerCase()) || 0} | itens que o de DESTINO tem hoje: ${itensPorDono.get(String(t.para).trim().toLowerCase()) || 0} | mesmo e-mail nos dois cadastros: ${(() => { const e1 = String(emailDoCog.get(String(t.de).trim().toLowerCase()) ?? '').trim().toLowerCase(), e2 = String(emailDoCog.get(String(t.para).trim().toLowerCase()) ?? '').trim().toLowerCase(); return e1 && e2 ? (e1 === e2 ? 'sim' : 'não') : 'sem e-mail em um deles'; })()} | exemplo de código: ${t.codigos[0]}`));
       if (reconc.trocasDeDono.length > 100) console.log(`    ... e mais ${reconc.trocasDeDono.length - 100} par(es)`);
     }
     if (reconc.adocoes.size) {

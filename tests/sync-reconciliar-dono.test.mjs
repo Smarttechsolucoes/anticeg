@@ -265,7 +265,7 @@ test("Dani: item com dono 'disponível' no banco e a compradora já na planilha 
 test("troca de @ feita direto na planilha (arrobavelho → _arrobanovo): NENHUM item muda de dono, o log mostra o par com contagens (origem tem os itens, destino está vazio) sem expor @", () => {
   const bs = [1, 2, 3].map(k => ({ id: 3000 + k, ceg: "LUCKYCARDS", cog: "arrobavelho", nome: "su", item: "Item " + k, idl: "LUCK-" + k, valor: 25, pago: true }));
   const entrada = {
-    joiners: [{ cog: "arrobavelho" }, { cog: "_arrobanovo" }, ...joinersFill],
+    joiners: [{ cog: "arrobavelho", email: "su@exemplo.com" }, { cog: "_arrobanovo", email: "su@exemplo.com" }, ...joinersFill],
     banco: [...bs, ...fill],
     planilha: [...bs.map(b => ({ ceg: b.ceg, cog: "_arrobanovo", nome: "suane", item: b.item, id: b.idl, preco: "25", pago: true })), ...planilhaDe(fill)],
   };
@@ -274,7 +274,7 @@ test("troca de @ feita direto na planilha (arrobavelho → _arrobanovo): NENHUM 
   for (const b of bs) assert.equal(por(o, b.id).cog, "arrobavelho");
   assert.equal(o.masterlist.length, entrada.banco.length, "nenhuma linha inserida nem apagada");
   assert.match(o.log, /TROCAS DE DONO PELO CÓDIGO .*: 3 linha\(s\) em 1 par\(es\)/);
-  assert.match(o.log, /: 3 linha\(s\) \| itens que o cadastro de ORIGEM tem hoje: 3 \| itens que o de DESTINO tem hoje: 0/);
+  assert.match(o.log, /: 3 linha\(s\) \| itens que o cadastro de ORIGEM tem hoje: 3 \| itens que o de DESTINO tem hoje: 0 | mesmo e-mail nos dois cadastros: sim/);
   assert.doesNotMatch(o.log, /arrobavelho|_arrobanovo|suane/, "o log público não pode trazer @ nem nome");
 });
 
