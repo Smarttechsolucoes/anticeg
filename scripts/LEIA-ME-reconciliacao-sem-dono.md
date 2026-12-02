@@ -9,7 +9,15 @@ marcado na planilha não chega ao banco) e a linha da planilha cai em inserção
 Uma linha do banco **sem dono** é adotada pelo **código único** da linha da planilha quando todas as evidências batem: código único na planilha e em uma só linha do banco; dono = cadastro que já existe
 (por @, e-mail ou @ antigo registrado), sem conflito; mesmo item; preço igual quando os dois lados o conhecem; e-mail da linha não contradiz o do cadastro. **Só preenche dono vazio, nunca troca dono.**
 A linha adotada segue o fluxo normal (pagamento só liga, status não anda para trás, preço em branco não apaga). Em seguida a linha da planilha que estava retida é inserida pela regra de sempre.
-Todo o resto vai para **revisão manual**, sem alteração: código repetido na planilha ou no banco, código também em linha com dono, @ em conflito, planilha sem dono, @ sem cadastro (ex.: "sem dono"),
+**Marcadores contam como "sem comprador"** (medido em 02/12/2026 com dados reais): a planilha usa "disponível", "sem dono" e "claim com erro" no lugar do @, e o banco tem linhas e até cadastros com esses nomes.
+Uma linha do banco cujo dono é um marcador (ex.: o item da Dani, DICO-ITE-9101, estava com dono "disponível" e a planilha já mostrava a compradora) é tratada como linha sem dono, com as mesmas evidências.
+Já um marcador no lado da **planilha** nunca vira dono: vai para revisão manual (`dono_marcador_na_planilha`).
+Um @ "novo" (o `twitter` do cadastro está escrito diferente do @ da planilha) vale quando já existe cadastro com esse mesmo `cog`.
+
+**Levantamento de trocas de dono (só leitura, nada é alterado):** quando o mesmo código aparece na planilha com OUTRO dono (pessoa) que o do banco, o log mostra os pares "dono do banco → dono da planilha" (com marcas `h:xxxxxxxx`, sem @),
+quantos itens cada cadastro tem hoje e um exemplo de código. Um par com a origem cheia e o destino vazio costuma ser troca de @ feita direto na planilha (caso arrobavelho → _arrobanovo, 120 itens): o dono do banco continua protegido.
+
+Todo o resto vai para **revisão manual**, sem alteração: código repetido na planilha ou no banco, código também em linha com dono, @ em conflito, planilha sem dono, @ sem cadastro (pessoa que ainda não existe no site),
 item, preço ou e-mail divergentes. Linhas sem dono sem código ou cujo código não está na planilha aparecem como "sem correspondência".
 
 Também corrigido: a **validação posterior** conferia a linha inserida por CEG + item + dono e contava compras idênticas (códigos distintos) como "repetidas", derrubando o job (código 4) sem erro de gravação.

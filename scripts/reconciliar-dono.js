@@ -16,8 +16,20 @@
 const norm = v => String(v ?? '').trim();
 const txt = v => norm(v).toLowerCase().replace(/\s+/g, ' ');
 
+const semAcento = v => norm(v).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ');
+
+/**
+ * Marcadores que a planilha usa no lugar do @ (não são pessoas): "disponível" = item sem comprador, "sem dono", "claim com erro".
+ * O banco tem cadastros com esses nomes (criados a partir da planilha) e linhas cujo cog é um deles; para a reconciliação, a linha com marcador como dono é uma linha SEM comprador.
+ * Medido em 02/12/2026: o item da Dani (DICO-ITE-9101) e dois do MERCARI (MERC-ITE-9201/8602) estavam com dono "disponível"/"disponivel" enquanto a planilha já mostrava a compradora.
+ */
+export const DONOS_MARCADOR = new Set(['disponivel', 'sem dono', 'claim com erro']);
+export const ehMarcador = cog => DONOS_MARCADOR.has(semAcento(cog));
+
 /** Dono vazio: nulo, em branco ou erro de fórmula da planilha ("#N/A", "#REF!"...). */
-export const semDono = cog => { const c = norm(cog); return !c || c.startsWith('#'); };
+export const donoVazio = cog => { const c = norm(cog); return !c || c.startsWith('#'); };
+/** Linha sem comprador de verdade: dono vazio OU um marcador ("disponível", "sem dono", "claim com erro"). */
+export const semDono = cog => donoVazio(cog) || ehMarcador(cog);
 
 export const MOTIVOS_REVISAO = {
   codigo_repetido_na_planilha: 'o código aparece mais de uma vez na planilha',
@@ -25,6 +37,7 @@ export const MOTIVOS_REVISAO = {
   codigo_tambem_em_linha_com_dono: 'o código também está em linha do banco que já tem dono',
   arroba_em_conflito: 'o @/e-mail da planilha pode ser de mais de um cadastro',
   planilha_sem_dono: 'a linha da planilha também está sem @ e sem e-mail',
+  dono_marcador_na_planilha: 'o "@" da linha da planilha é um marcador ("disponível", "sem dono", "claim com erro"), não uma pessoa',
   dono_sem_cadastro: 'o @ da planilha não é de nenhum cadastro existente (ou não é um @: ex. "sem dono")',
   item_diferente: 'o nome do item na planilha não é o mesmo da linha do banco',
   preco_diferente: 'o preço do item na planilha difere do banco',
@@ -32,13 +45,14 @@ export const MOTIVOS_REVISAO = {
 };
 
 /**
- * linhas: [{ indice, idLinha, ceg, item, cog, via, conflito, email, preco }] — só as linhas da planilha ainda SEM PAR depois do pareamento por código e dono.
+ * linhas: [{ indice, idLinha, ceg, item, cog, via, conflito, cadastroExiste, email, preco }] — só as linhas da planilha ainda SEM PAR depois do pareamento por código e dono.
  * existentes: [{ id, id_linha, ceg, nome_do_item, cog, valor_item }] — linhas do banco ainda NÃO reivindicadas.
  * opcoes.codigosPlanilha: Map código -> quantas vezes aparece na planilha inteira. opcoes.emailDoCog: Map cog (minúsculo) -> e-mail do cadastro.
- * Devolve { adocoes: Map<indice, linha do banco>, reivindicados: Set<id>, revisao: [{ motivo, codigo, indice, ids }], semCorrespondencia: [{ id, codigo, motivo }], totalSemDono }.
+ * Devolve { adocoes: Map<indice, linha do banco>, reivindicados: Set<id>, revisao: [{ motivo, codigo, indice, ids }], semCorrespondencia: [{ id, codigo, motivo }], totalSemDono, totalMarcador,
+ *   trocasDeDono: [{ de, para, ids, codigos }] (levantamento: mesmo código, outro dono real na planilha; nada é alterado) }.
  */
 export function reconciliarSemDono(linhas, existentes, { codigosPlanilha = new Map(), emailDoCog = new Map() } = {}) {
-  const adocoes = new Map(), reivindicados = new Set(), revisao = [], tratados = new Set(), vistos = new Set();
+  const adocoes = new Map(), reivindicados = new Set(), revisao = [], tratados = new Set(), vistos = new Set(), trocas = new Map();
   const porCodigo = new Map();
   for (const e of existentes) { const c = norm(e.id_linha); if (c) { if (!porCodigo.has(c)) porCodigo.set(c, []); porCodigo.get(c).push(e); } }
 
@@ -47,7 +61,16 @@ export function reconciliarSemDono(linhas, existentes, { codigosPlanilha = new M
     if (!c) continue;
     const doBanco = porCodigo.get(c) || [];
     const fantasmas = doBanco.filter(e => semDono(e.cog));
-    if (!fantasmas.length) continue;                       // nada a reconciliar aqui: segue o fluxo normal
+    if (!fantasmas.length) {                               // nada a reconciliar aqui: segue o fluxo normal
+      // Só levantamento (nada é alterado): o MESMO código aparece na planilha com OUTRO dono (pessoa real) que o da linha do banco. Pode ser troca de @ feita direto na planilha, correção de comprador ou erro.
+      const reais = doBanco.filter(e => !semDono(e.cog));
+      if (reais.length === 1 && (codigosPlanilha.get(c) || 0) === 1 && norm(l.cog) && !ehMarcador(l.cog) && txt(reais[0].cog) !== txt(l.cog)) {
+        const k = txt(reais[0].cog) + '' + txt(l.cog);
+        if (!trocas.has(k)) trocas.set(k, { de: reais[0].cog, para: l.cog, ids: [], codigos: [] });
+        trocas.get(k).ids.push(reais[0].id); trocas.get(k).codigos.push(c);
+      }
+      continue;
+    }
     const ids = doBanco.map(e => e.id).sort((a, b) => a - b);
     const rev = motivo => { if (!vistos.has(motivo + '|' + c)) { vistos.add(motivo + '|' + c); revisao.push({ motivo, codigo: c, indice: l.indice, ids }); } doBanco.forEach(e => tratados.add(e.id)); };   // código repetido na planilha: uma entrada só
     if ((codigosPlanilha.get(c) || 0) > 1) { rev('codigo_repetido_na_planilha'); continue; }
@@ -55,7 +78,9 @@ export function reconciliarSemDono(linhas, existentes, { codigosPlanilha = new M
     const e = fantasmas[0];
     if (l.conflito) { rev('arroba_em_conflito'); continue; }
     if (!norm(l.cog)) { rev('planilha_sem_dono'); continue; }
-    if (!['twitter', 'email', 'arroba_antigo'].includes(l.via)) { rev('dono_sem_cadastro'); continue; }
+    if (ehMarcador(l.cog)) { rev('dono_marcador_na_planilha'); continue; }
+    // dono resolvido por @/e-mail/@ antigo, ou "novo" mas já com cadastro de mesmo cog (o twitter do cadastro está escrito diferente do @ da planilha)
+    if (!(['twitter', 'email', 'arroba_antigo'].includes(l.via) || (l.via === 'novo' && l.cadastroExiste))) { rev('dono_sem_cadastro'); continue; }
     if (txt(e.nome_do_item) !== txt(l.item)) { rev('item_diferente'); continue; }
     const pb = Number(e.valor_item || 0), pp = Number(l.preco || 0);
     if (pb > 0 && pp > 0 && Math.round(pb * 100) !== Math.round(pp * 100)) { rev('preco_diferente'); continue; }
@@ -67,11 +92,12 @@ export function reconciliarSemDono(linhas, existentes, { codigosPlanilha = new M
   }
 
   // linhas do banco sem dono que ninguém adotou nem foi para revisão por código: ficam como estão e aparecem na lista
-  const semCorrespondencia = existentes.filter(e => semDono(e.cog) && !tratados.has(e.id)).map(e => ({
+  const semCorrespondencia = existentes.filter(e => donoVazio(e.cog) && !tratados.has(e.id)).map(e => ({
     id: e.id, codigo: norm(e.id_linha) || null,
     motivo: !norm(e.id_linha) ? 'sem_codigo' : (codigosPlanilha.has(norm(e.id_linha)) ? 'sem_correspondencia' : 'codigo_nao_esta_na_planilha'),
   }));
-  return { adocoes, reivindicados, revisao, semCorrespondencia, totalSemDono: existentes.filter(e => semDono(e.cog)).length };
+  const trocasDeDono = [...trocas.values()].sort((a, b) => b.ids.length - a.ids.length);
+  return { adocoes, reivindicados, revisao, semCorrespondencia, totalSemDono: existentes.filter(e => donoVazio(e.cog)).length, totalMarcador: existentes.filter(e => ehMarcador(e.cog)).length, trocasDeDono };
 }
 
 /** Classe (para o log e a revisão manual) de uma inserção RETIDA, a partir das linhas do banco com que ela colide. */

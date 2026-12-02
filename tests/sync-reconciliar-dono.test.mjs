@@ -237,6 +237,47 @@ function sqlDaReversao(o) {
 const estado = async db => (await db.query("select id, cog, nome, pago_item from public.masterlist order by id")).rows;
 const doBanco = b => b.map(x => ({ id: x.id, cog: x.cog ?? null, nome: x.nome, pago_item: !!x.pago }));
 
+// ───────────────────────── 8) DADOS REAIS DE 02/12: dono "disponível" no banco (Dani) e troca de @ feita na planilha (@_arrobanovo)
+test("Dani: item com dono 'disponível' no banco e a compradora já na planilha é adotado pelo código; 2ª execução não muda nada", () => {
+  const entrada = {
+    joiners: [{ cog: "compradora" }, { cog: "disponível" }, { cog: "outra" }, ...joinersFill],
+    banco: [
+      { id: 18300, ceg: "DICON × D'FESTA", cog: "disponível", nome: "disponível", item: "Seungmin DICON REVISTA INCOMPLETA", idl: "DICO-ITE-9101", valor: 90 },
+      { id: 18301, ceg: "DICON × D'FESTA", cog: "outra", nome: "outra", item: "Seungmin DICON REVISTA INCOMPLETA", idl: "DICO-ITE-7813", valor: 90, pago: true },
+      ...fill,
+    ],
+    planilha: [
+      { ceg: "DICON × D'FESTA", cog: "compradora", nome: "Dani", item: "Seungmin DICON REVISTA INCOMPLETA", id: "DICO-ITE-9101", preco: "90" },
+      { ceg: "DICON × D'FESTA", cog: "outra", nome: "outra", item: "Seungmin DICON REVISTA INCOMPLETA", id: "DICO-ITE-7813", preco: "90", pago: true },
+      ...planilhaDe(fill),
+    ],
+  };
+  const o = rodar(entrada);
+  assert.equal(o.exitCode, 0, o.log.slice(-1500));
+  assert.equal(por(o, 18300).cog, "compradora"); assert.equal(doCodigo(o, "DICO-ITE-9101").length, 1);
+  assert.equal(por(o, 18301).cog, "outra"); assert.equal(por(o, 18301).pago_item, true);
+  assert.match(o.log, /1 ADOTADA\(S\)/);
+  assert.doesNotMatch(o.log, /compradora|Dani/, "o log público não pode trazer @ nem nome");
+  const o2 = rodar({ ...entrada, banco: proximoBanco(o) });
+  assert.match(o2.log, /0 ADOTADA\(S\)/); assert.equal(por(o2, 18300).cog, "compradora"); assert.equal(o2.masterlist.length, o.masterlist.length);
+});
+
+test("troca de @ feita direto na planilha (arrobavelho → _arrobanovo): NENHUM item muda de dono, o log mostra o par com contagens (origem tem os itens, destino está vazio) sem expor @", () => {
+  const bs = [1, 2, 3].map(k => ({ id: 3000 + k, ceg: "LUCKYCARDS", cog: "arrobavelho", nome: "su", item: "Item " + k, idl: "LUCK-" + k, valor: 25, pago: true }));
+  const entrada = {
+    joiners: [{ cog: "arrobavelho" }, { cog: "_arrobanovo" }, ...joinersFill],
+    banco: [...bs, ...fill],
+    planilha: [...bs.map(b => ({ ceg: b.ceg, cog: "_arrobanovo", nome: "suane", item: b.item, id: b.idl, preco: "25", pago: true })), ...planilhaDe(fill)],
+  };
+  const o = rodar(entrada);
+  invariantes(entrada.banco.map(b => ({ ...b, pago_item: b.pago })), o, "(troca de @ pela planilha)");
+  for (const b of bs) assert.equal(por(o, b.id).cog, "arrobavelho");
+  assert.equal(o.masterlist.length, entrada.banco.length, "nenhuma linha inserida nem apagada");
+  assert.match(o.log, /TROCAS DE DONO PELO CÓDIGO .*: 3 linha\(s\) em 1 par\(es\)/);
+  assert.match(o.log, /: 3 linha\(s\) \| itens que o cadastro de ORIGEM tem hoje: 3 \| itens que o de DESTINO tem hoje: 0/);
+  assert.doesNotMatch(o.log, /arrobavelho|_arrobanovo|suane/, "o log público não pode trazer @ nem nome");
+});
+
 test("reverter-sync: o SQL gerado devolve o banco ao estado de ANTES (dono vazio, nome '#N/A', não paga) e remove a linha inserida", async () => {
   const o = rodar(cora);
   const sql = sqlDaReversao(o);

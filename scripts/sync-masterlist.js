@@ -210,13 +210,13 @@ async function main() {
   const linhasParaReconciliar = rows.map((r, indice) => ({ indice, r })).filter(x => !casamento.porIndice.has(x.indice)).map(x => {
     const rs = resolDe(x.r);
     return { indice: x.indice, idLinha: col(x.r, colMap, 'ID').trim(), ceg: col(x.r, colMap, 'ABA / CEG', 'CEG', 'ABA/CEG').trim(), item: col(x.r, colMap, 'NOME DO ITEM', 'NOME_DO_ITEM', 'c').trim(),
-      cog: rs.cog, via: rs.via, conflito: !!rs.conflito, email: emailLimpo(col(x.r, colMap, 'EMAIL')), preco: parseBRL(col(x.r, colMap, 'PREÇO ITEM', 'PRECO ITEM')) };
+      cog: rs.cog, via: rs.via, conflito: !!rs.conflito, cadastroExiste: rs.via === 'novo' && !!rs.cog && !!joinerExistente(rs.cog, idxJoiners), email: emailLimpo(col(x.r, colMap, 'EMAIL')), preco: parseBRL(col(x.r, colMap, 'PREÇO ITEM', 'PRECO ITEM')) };
   });
   // SYNC_RECONCILIAR_SEM_DONO=0 desliga só esta etapa (volta ao comportamento anterior: linhas sem dono não são adotadas); ligada por padrão
   const RECONCILIAR = process.env.SYNC_RECONCILIAR_SEM_DONO !== '0';
   const reconc = RECONCILIAR
     ? reconciliarSemDono(linhasParaReconciliar, Object.values(existingMap).flat().filter(x => !casamento.reivindicados.has(x.id)), { codigosPlanilha, emailDoCog })
-    : { adocoes: new Map(), reivindicados: new Set(), revisao: [], semCorrespondencia: [], totalSemDono: 0 };
+    : { adocoes: new Map(), reivindicados: new Set(), revisao: [], semCorrespondencia: [], totalSemDono: 0, totalMarcador: 0, trocasDeDono: [] };
   if (!RECONCILIAR) console.log('RECONCILIAÇÃO DE LINHAS SEM DONO: desligada (SYNC_RECONCILIAR_SEM_DONO=0); nenhuma linha sem dono será adotada.');
   const motivoRevisaoPorCodigo = new Map(reconc.revisao.map(r => [r.codigo, r.motivo]));   // para mostrar, em cada retida, por que a linha sem dono dela não foi adotada
   const adocoesDono = new Set(reconc.reivindicados);   // ids do banco que recebem o dono por esta etapa (única exceção à proteção "não troca o dono")
@@ -225,7 +225,15 @@ async function main() {
   {
     const donoDe = new Map(linhasParaReconciliar.map(l => [l.indice, l.cog])), linhaDe = new Map(todosBanco.map(x => [x.id, x]));
     const donosAdotados = new Set([...reconc.adocoes.keys()].map(i => donoDe.get(i)));
-    console.log(`RECONCILIAÇÃO DE LINHAS SEM DONO (pelo código único da linha): ${reconc.totalSemDono} linha(s) do banco sem dono · ${reconc.adocoes.size} ADOTADA(S) (dono preenchido; ${donosAdotados.size} cadastro(s) distinto(s)) · ${reconc.revisao.length} para REVISÃO MANUAL · ${reconc.semCorrespondencia.length} sem correspondência na planilha.`);
+    console.log(`RECONCILIAÇÃO DE LINHAS SEM DONO (pelo código único da linha): ${reconc.totalSemDono} linha(s) do banco sem dono (+ ${reconc.totalMarcador} com marcador "disponível"/"sem dono" como dono, que também podem ser adotadas) · ${reconc.adocoes.size} ADOTADA(S) (dono preenchido; ${donosAdotados.size} cadastro(s) distinto(s)) · ${reconc.revisao.length} para REVISÃO MANUAL · ${reconc.semCorrespondencia.length} sem correspondência na planilha.`);
+    // Levantamento (nada é alterado): o mesmo código tem OUTRO dono (pessoa) na planilha. Se o cadastro novo está vazio e o antigo tem os itens, costuma ser troca de @ feita direto na planilha.
+    if (reconc.trocasDeDono.length) {
+      const itensPorDono = new Map(); for (const x of todosBanco) { const k = String(x.cog ?? '').trim().toLowerCase(); if (k) itensPorDono.set(k, (itensPorDono.get(k) || 0) + 1); }
+      const total = reconc.trocasDeDono.reduce((n, t) => n + t.ids.length, 0);
+      console.log(`TROCAS DE DONO PELO CÓDIGO (a planilha mostra outro dono para o mesmo código; NADA foi alterado, o sync protege o dono do banco): ${total} linha(s) em ${reconc.trocasDeDono.length} par(es) dono do banco → dono da planilha`);
+      reconc.trocasDeDono.slice(0, 100).forEach(t => console.log(`    ${anon(t.de)} → ${anon(t.para)} : ${t.ids.length} linha(s) | itens que o cadastro de ORIGEM tem hoje: ${itensPorDono.get(String(t.de).trim().toLowerCase()) || 0} | itens que o de DESTINO tem hoje: ${itensPorDono.get(String(t.para).trim().toLowerCase()) || 0} | exemplo de código: ${t.codigos[0]}`));
+      if (reconc.trocasDeDono.length > 100) console.log(`    ... e mais ${reconc.trocasDeDono.length - 100} par(es)`);
+    }
     if (reconc.adocoes.size) {
       console.log('  adotadas (id | código | CEG | item | dono): o pagamento e o status seguem as regras de sempre, ver PLANO DE ATUALIZAÇÕES');
       [...reconc.adocoes].slice(0, 400).forEach(([i, e]) => console.log(`    #${e.id} | ${e.id_linha} | ${e.ceg} | ${e.nome_do_item} | ${anon(donoDe.get(i))}`));
