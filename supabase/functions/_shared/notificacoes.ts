@@ -1,3 +1,5 @@
+import { montarAvisoPendencias } from "./aviso_pendencias.ts";
+
 // Lógica de notificações (e-mail e push), SEM acesso a rede nem a variáveis de ambiente: recebe tudo por parâmetro, para ser testável.
 // Regras: o visitante NUNCA escolhe destinatário, assunto ou corpo. Ele só informa o TIPO do evento e o id do registro;
 // o servidor busca o registro no banco, confere se o evento é legítimo, descobre o destinatário e monta a mensagem com modelos próprios.
@@ -33,6 +35,8 @@ export const EVENTOS_EMAIL = {
   novo_cadastro: { quem: ["anonimo", "joiner", "admin", "servico"], campos: ["joiner_cog"] },
   // aviso à administração de que a planilha precisa de conferência depois de um cadastro novo (texto fixo do servidor; mesmas travas do novo_cadastro)
   planilha_atencao: { quem: ["anonimo", "joiner", "admin", "servico"], campos: ["joiner_cog"] },
+  // TESTE do aviso de pagamentos em atraso: dados FICTÍCIOS, só a administradora dispara, e vai para o e-mail do cadastro do @ informado (o dela)
+  aviso_pendencias_teste: { quem: ["admin", "servico"], campos: ["joiner_cog"] },
 } as const;
 export type EventoEmail = keyof typeof EVENTOS_EMAIL;
 
@@ -82,6 +86,7 @@ export async function prepararEmail(entrada: unknown, quem: Quem, db: Db, agora:
   if (quem === "anonimo" && !ctx.permitirAnonimo) return falha(401, "faça login para continuar");
 
   let destinoFixo: { para: string; nome: string } | null = null;
+  let montarPronto: ((nome: string) => { assunto: string; html: string }) | null = null;   // modelos que montam a página inteira
   let cogDest = ""; let assunto = ""; let blocos = ""; let titulo = ""; let referencia = "";
   if (evento === "comprovante_recebido" || evento === "comprovante_recusado") {
     const id = Number(e.demanda_id);
@@ -137,6 +142,22 @@ export async function prepararEmail(entrada: unknown, quem: Quem, db: Db, agora:
     assunto = "⚠ Conferir planilha — novo joiner " + String(p.cog).slice(0, 64).replace(/[\r\n]/g, " "); titulo = "A planilha precisa de atenção";
     blocos = par(`O joiner <b style="color:#F5F0E8">${escapeHtml(p.nome).slice(0, 120)}</b> (@${escapeHtml(p.cog).slice(0, 64)}) foi cadastrado no site, mas o envio dele para a planilha precisa de conferência.`) + par("Abra a MASTERLIST e confira se a linha foi criada e se ficou com código (NUM/ID).");
     referencia = `${evento}:${p.cog}`;
+  } else if (evento === "aviso_pendencias_teste") {
+    const cog = String(e.joiner_cog ?? "").trim();
+    if (!cog || cog.length > 64) return falha(400, "joiner inválida");
+    cogDest = cog;
+    montarPronto = nome => montarAvisoPendencias({
+      nome, arroba: cog, prazo: "2026-12-10", calculadoEm: new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(agora), teste: true,
+      urlPagamento: "https://anticeg.vercel.app/perfil/pagamentos", whatsapp: "5524992782023",
+      linhas: [
+        { ceg: "CEG EXEMPLO · ÁLBUM", item: "Photocard Membro A — versão POB", parte: "Item", venc: "2026-09-10", valor: 45, multa: 78 },
+        { ceg: "CEG EXEMPLO · ÁLBUM", item: "Photocard Membro A — versão POB", parte: "Frete", venc: "2026-10-15", valor: 14.5, multa: 129 },
+        { ceg: "CEG EXEMPLO · ÁLBUM", item: "Photocard Membro A — versão POB", parte: "Taxa RF", venc: "2026-10-15", valor: 4, multa: 129 },
+        { ceg: "CEG EXEMPLO · POP-UP", item: "Pelúcia de teste com um nome bem comprido para conferir a quebra de linha no celular", parte: "Item", venc: "2026-10-31", valor: 220, multa: 81 },
+        { ceg: "CEG EXEMPLO · REVISTA", item: "Revista de teste (capa B)", parte: "Frete", venc: "2026-11-10", valor: 32, multa: 60 },
+      ],
+    });
+    referencia = `${evento}:${cog}:${agora.getTime()}`;
   } else {
     const cog = String(e.joiner_cog ?? "").trim();
     if (!cog || cog.length > 64) return falha(400, "joiner inválida");
@@ -169,7 +190,8 @@ export async function prepararEmail(entrada: unknown, quem: Quem, db: Db, agora:
   if ((await db.contarEnvios(null, umDia)) >= LIMITES.globalPorDia) return falha(429, "limite diário");
   if (!(await db.registrarEnvio({ evento, referencia, destinatario: para }))) return falha(409, "já enviado");
 
-  return { ok: true, status: 200, para, nome, assunto, html: layout(titulo, blocos), evento };
+  const pronto = montarPronto?.(nome);
+  return { ok: true, status: 200, para, nome, assunto: pronto?.assunto ?? assunto, html: pronto?.html ?? layout(titulo, blocos), evento };
 }
 
 // ── push ──────────────────────────────────────────────────────────────────────────────────────
