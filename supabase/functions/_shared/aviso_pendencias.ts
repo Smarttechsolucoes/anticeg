@@ -29,6 +29,58 @@ export function limiteAposRecusa(configTexto: string | null | undefined, d: { cr
   return { limite, texto: `${f({ day: "2-digit", month: "2-digit", year: "numeric" })} às ${f({ hour: "2-digit", minute: "2-digit" })}` };
 }
 
+// ENVIO OFICIAL: a administradora informa, para um @, quais linhas ("id" e parte) e a multa calculada pelo mesmo código do site.
+// Aqui o servidor só aceita o que está na lista aprovada e continua em aberto no banco; texto, valor, vencimento e nome do item vêm do banco.
+export interface LinhaBanco { id: number; cog: string | null; ceg: string | null; nome_do_item: string | null; valor_item: number | null; frete_inter: number | null; taxa_rf: number | null; pago_item: boolean | null; pago_frete: boolean | null; pago_rf: boolean | null; venc_item: string | null; venc_frete: string | null; venc_rf: string | null; oculto_joiner?: boolean | null }
+export interface LinhaPedida { id: number; p: string; multa: number; multaCheia: number }
+const PARTES: Record<string, { rotulo: string; valor: keyof LinhaBanco; venc: keyof LinhaBanco; pago: keyof LinhaBanco }> = {
+  item: { rotulo: "Item", valor: "valor_item", venc: "venc_item", pago: "pago_item" },
+  frete: { rotulo: "Frete", valor: "frete_inter", venc: "venc_frete", pago: "pago_frete" },
+  rf: { rotulo: "Taxa RF", valor: "taxa_rf", venc: "venc_rf", pago: "pago_rf" },
+};
+export const MULTA_MAX_DIA = 3;   // teto de conferência: nenhuma regra cobra mais que R$ 3 por dia
+const hojeBR = (agora: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(agora);
+const dias = (de: string, ate: string) => Math.round((Date.parse(`${ate}T00:00:00Z`) - Date.parse(`${de}T00:00:00Z`)) / 86_400_000);
+
+export function lerPedidoDeLinhas(pedido: unknown): LinhaPedida[] | null {
+  if (!Array.isArray(pedido) || !pedido.length || pedido.length > 80) return null;
+  const vistas = new Set<string>();
+  const saida: LinhaPedida[] = [];
+  for (const l of pedido as Record<string, unknown>[]) {
+    if (!l || typeof l !== "object" || Object.keys(l).some(k => !["id", "p", "multa", "multaCheia"].includes(k))) return null;
+    const { id, p, multa, multaCheia } = l as unknown as LinhaPedida;
+    if (!Number.isInteger(id) || id <= 0 || !Object.prototype.hasOwnProperty.call(PARTES, p)) return null;
+    if (typeof multa !== "number" || typeof multaCheia !== "number" || !Number.isFinite(multa) || !Number.isFinite(multaCheia) || multa < 0 || multa > multaCheia) return null;
+    if (vistas.has(`${id}:${p}`)) return null;
+    vistas.add(`${id}:${p}`);
+    saida.push({ id, p, multa, multaCheia });
+  }
+  return saida;
+}
+
+export function conferirLinhasAviso(configTexto: string | null | undefined, cog: string, pedidas: LinhaPedida[], banco: LinhaBanco[], agora: Date): { erro: string } | { prazo: string; linhas: LinhaAviso[] } {
+  let c: { ativo?: unknown; prazo?: unknown; ate?: unknown; itens?: unknown } | null;
+  try { c = JSON.parse(String(configTexto)); } catch { return { erro: "aviso desligado" }; }
+  const data = /^\d{4}-\d{2}-\d{2}$/;
+  if (!c || c.ativo !== true || !data.test(String(c.prazo)) || !data.test(String(c.ate)) || !Array.isArray(c.itens)) return { erro: "aviso desligado" };
+  const prazo = String(c.prazo), ate = String(c.ate), hoje = hojeBR(agora);
+  if (hoje > prazo) return { erro: "prazo encerrado" };
+  const lista = new Set(c.itens.map(String));
+  const linhas: (LinhaAviso & { id: number })[] = [];
+  for (const l of pedidas) {
+    const P = PARTES[l.p];
+    const b = banco.find(x => x.id === l.id);
+    if (!lista.has(`${l.id}:${l.p}`) || !b || b.cog !== cog || b.oculto_joiner === true) return { erro: "linha fora da lista aprovada" };
+    const valor = Number(b[P.valor] || 0), venc = String(b[P.venc] || "").slice(0, 10);
+    if (b[P.pago] === true || !(valor > 0) || !data.test(venc) || venc > ate || venc >= hoje) return { erro: "linha que já não está em atraso" };
+    if (l.multaCheia > dias(venc, hoje) * MULTA_MAX_DIA) return { erro: "multa acima do possível" };
+    if (l.multa < l.multaCheia / 2) return { erro: "multa abaixo do desconto previsto" };
+    linhas.push({ id: l.id, ceg: String(b.ceg ?? ""), item: String(b.nome_do_item ?? ""), parte: P.rotulo, venc, valor, multa: l.multa, multaCheia: l.multaCheia });
+  }
+  linhas.sort((a, b) => a.venc.localeCompare(b.venc) || a.ceg.localeCompare(b.ceg) || a.id - b.id);
+  return { prazo, linhas: linhas.map(({ id: _id, ...resto }) => resto) };
+}
+
 export function montarAvisoPendencias(d: DadosAviso): { assunto: string; html: string; texto: string } {
   const base = d.linhas.reduce((s, l) => s + cent(l.valor), 0) / 100;
   const multa = d.linhas.reduce((s, l) => s + cent(l.multa), 0) / 100;

@@ -1,4 +1,5 @@
-import { montarAvisoPendencias, limiteAposRecusa } from "./aviso_pendencias.ts";
+import { montarAvisoPendencias, limiteAposRecusa, lerPedidoDeLinhas, conferirLinhasAviso } from "./aviso_pendencias.ts";
+import type { LinhaBanco } from "./aviso_pendencias.ts";
 
 // Lógica de notificações (e-mail e push), SEM acesso a rede nem a variáveis de ambiente: recebe tudo por parâmetro, para ser testável.
 // Regras: o visitante NUNCA escolhe destinatário, assunto ou corpo. Ele só informa o TIPO do evento e o id do registro;
@@ -20,6 +21,7 @@ export interface Db {
   preCadastroRecente(cog: string): Promise<PreCadastro | null>;   // último pedido de cadastro daquele @ (tabela pre_cadastros)
   demanda(id: number): Promise<Demanda | null>;
   configAviso?(): Promise<string | null>;   // config `aviso_pendencias` (lista aprovada e prazo)
+  linhasMasterlist?(ids: number[]): Promise<LinhaBanco[]>;   // linhas pelo id, para conferir o envio oficial do aviso
   report(id: number): Promise<Report | null>;
   joinersPorCog(cog: string): Promise<Joiner[]>;
   pendenciasDoJoiner(cog: string): Promise<Pendencia[]>;
@@ -38,6 +40,8 @@ export const EVENTOS_EMAIL = {
   planilha_atencao: { quem: ["anonimo", "joiner", "admin", "servico"], campos: ["joiner_cog"] },
   // TESTE do aviso de pagamentos em atraso: dados FICTÍCIOS, só a administradora dispara, e vai para o e-mail do cadastro do @ informado (o dela)
   aviso_pendencias_teste: { quem: ["admin", "servico"], campos: ["joiner_cog"] },
+  // ENVIO OFICIAL do aviso de atraso: só a administradora, uma vez por pessoa e prazo; as linhas são conferidas no banco contra a lista aprovada
+  aviso_pendencias: { quem: ["admin", "servico"], campos: ["joiner_cog", "linhas"] },
 } as const;
 export type EventoEmail = keyof typeof EVENTOS_EMAIL;
 
@@ -161,6 +165,20 @@ export async function prepararEmail(entrada: unknown, quem: Quem, db: Db, agora:
       ],
     });
     referencia = `${evento}:${cog}:${agora.getTime()}`;
+  } else if (evento === "aviso_pendencias") {
+    const cog = String(e.joiner_cog ?? "").trim();
+    if (!cog || cog.length > 64) return falha(400, "joiner inválida");
+    const pedidas = lerPedidoDeLinhas(e.linhas);
+    if (!pedidas) return falha(400, "linhas inválidas");
+    if (!db.linhasMasterlist || !db.configAviso) return falha(500, "envio do aviso não configurado");
+    const r = conferirLinhasAviso(await db.configAviso(), cog, pedidas, await db.linhasMasterlist(pedidas.map(l => l.id)), agora);
+    if ("erro" in r) return falha(409, r.erro);
+    cogDest = cog;
+    montarPronto = nome => montarAvisoPendencias({
+      nome, arroba: cog, prazo: r.prazo, linhas: r.linhas, urlPagamento: "https://anticeg.vercel.app/perfil/pagamentos",
+      calculadoEm: new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(agora),
+    });
+    referencia = `${evento}:${cog}:${r.prazo}`;   // um envio por pessoa e por prazo
   } else {
     const cog = String(e.joiner_cog ?? "").trim();
     if (!cog || cog.length > 64) return falha(400, "joiner inválida");

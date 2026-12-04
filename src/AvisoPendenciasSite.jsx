@@ -7,15 +7,18 @@ import { useCallback, useEffect, useState } from "react";
 import supabase from "./supabase.js";
 import { clienteAdmin } from "./adminAuth.js";
 import { FaixaAvisoPendencias, JanelaAvisoPendencias } from "./AvisoPendencias.jsx";
+import EnvioAvisoPendencias from "./EnvioAvisoPendencias.jsx";
 import { lerConfigAviso, pendenciasDoAviso, pendenciasFicticias, montarDemandaJaPaguei, chaveLinha } from "./avisoPendenciasPuro.js";
 
 const PRAZO_TESTE = "2026-12-10";
 const pediuTeste = () => new URLSearchParams(window.location.search).get("teste") === "aviso-pendencias";
+const pediuEnvio = () => new URLSearchParams(window.location.search).get("enviar") === "aviso-pendencias";
 const hojeBR = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
 const jaViuHoje = chave => { try { return localStorage.getItem(chave) === hojeBR(); } catch { return false; } };
 
 export default function AvisoPendenciasSite({ user, itens, ehAdmin, contaCompleta, enviarArquivo, onPagar }) {
   const [querTeste] = useState(pediuTeste);
+  const [querEnvio] = useState(pediuEnvio);
   const teste = querTeste && ehAdmin;
   const cog = user?.cog || "";
   const [dados, setDados] = useState(null);          // { cog, config, demandas }
@@ -82,6 +85,8 @@ export default function AvisoPendenciasSite({ user, itens, ehAdmin, contaComplet
     setEnvio(/permiss|login/.test(motivo) ? "Entre com a sua conta de administradora e tente de novo." : `Não foi possível enviar o e-mail de teste${motivo ? ` (${motivo})` : ""}.`);
   }
 
+  const painelEnvio = querEnvio && ehAdmin ? <EnvioAvisoPendencias /> : null;
+  if (painelEnvio) return painelEnvio;               // no painel de envio, o aviso pessoal da administradora fica fora do caminho
   if (!linhas.length && vista !== "enviado") return null;
   return (
     <>

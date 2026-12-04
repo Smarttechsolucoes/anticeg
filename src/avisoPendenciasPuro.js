@@ -45,6 +45,28 @@ export function pendenciasDoAviso({ itens = [], demandas = [], config, agora = n
   return linhas.sort((a, b) => a.venc.localeCompare(b.venc) || String(a.ceg).localeCompare(String(b.ceg)) || a.id - b.id);
 }
 
+// ENVIO OFICIAL por e-mail: quem recebe e o quê, com a mesma conta do aviso no site. `joiners` = TODOS os cadastros (para achar e-mail repetido).
+export function destinatariosDoAviso({ itens = [], demandas = [], joiners = [], config, agora = new Date() }) {
+  const porCog = new Map();
+  for (const i of itens) if (i.cog) (porCog.get(i.cog) || porCog.set(i.cog, []).get(i.cog)).push(i);
+  const minusculo = e => String(e || "").trim().toLowerCase();
+  const vezes = new Map();
+  for (const j of joiners) { const e = minusculo(j.email); if (e) vezes.set(e, (vezes.get(e) || 0) + 1); }
+  const saida = [];
+  for (const [cog, meus] of porCog) {
+    const linhas = pendenciasDoAviso({ itens: meus.filter(i => !i.oculto_joiner), demandas: demandas.filter(d => d.joiner_cog === cog), config, agora });
+    if (!linhas.length) continue;
+    const cadastros = joiners.filter(j => j.cog === cog);
+    const email = cadastros.length === 1 ? String(cadastros[0].email || "").trim() : "";
+    const problema = cadastros.length > 1 ? "dois cadastros com este @" : !cadastros.length ? "sem cadastro" : !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) ? "sem e-mail" : "";
+    saida.push({ cog, nome: cadastros[0]?.nome || cog, email, problema, repetido: !problema && vezes.get(minusculo(email)) > 1, linhas, total: totaisAviso(linhas).total });
+  }
+  return saida.sort((a, b) => a.cog.localeCompare(b.cog, "pt-BR", { sensitivity: "base" }));
+}
+
+// o que o navegador da administradora manda à função de e-mail: só o @, os ids/partes e a multa; o resto o servidor lê do banco
+export const pedidoDeEnvio = d => ({ evento: "aviso_pendencias", joiner_cog: d.cog, linhas: d.linhas.map(l => ({ id: l.id, p: l.p, multa: l.multa, multaCheia: l.multaCheia })) });
+
 export function totaisAviso(linhas) {
   const cent = n => Math.round(Number(n || 0) * 100);
   const base = linhas.reduce((s, l) => s + cent(l.valor), 0), multa = linhas.reduce((s, l) => s + cent(l.multa), 0);

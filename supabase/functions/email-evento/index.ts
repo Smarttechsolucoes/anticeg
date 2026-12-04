@@ -15,6 +15,11 @@ serve((req) => {
   const db: Db = {
     demanda: async id => (await sb.from("pagamento_demandas").select("id,joiner_cog,status,created_at,valor_total,itens,motivo_rejeicao").eq("id", id).maybeSingle()).data ?? null,
     configAviso: async () => (await sb.from("config").select("value").eq("key", "aviso_pendencias").maybeSingle()).data?.value ?? null,
+    linhasMasterlist: async ids => {
+      const { data, error } = await sb.from("masterlist").select("id,cog,ceg,nome_do_item,valor_item,frete_inter,taxa_rf,pago_item,pago_frete,pago_rf,venc_item,venc_frete,venc_rf,oculto_joiner").in("id", ids);
+      if (error) throw new Error("masterlist indisponível");
+      return data ?? [];
+    },
     report: async id => (await sb.from("reports").select("id,joiner_cog,item_nome,resposta,status").eq("id", id).maybeSingle()).data ?? null,
     preCadastroRecente: async cog => (await sb.from("pre_cadastros").select("cog,nome,email,created_at").ilike("cog", likeSeguro(cog)).order("created_at", { ascending: false }).limit(1).maybeSingle()).data ?? null,
     joinersPorCog: async cog => (await sb.from("joiners").select("cog,nome,email").ilike("cog", likeSeguro(cog)).limit(5)).data ?? [],
