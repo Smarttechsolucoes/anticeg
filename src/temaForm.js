@@ -17,7 +17,7 @@ export function estiloDoTema(tema) {
   const estilo = {
     colorScheme: "light",
     background: "transparent",          // o degradê fica numa camada fixa atrás (funciona também no iPhone)
-    position: "relative", zIndex: 0,
+    // sem position/zIndex aqui: quem rola é o body, e a camada precisa ficar atrás dele, senão cobre a barra de rolagem
     "--offwhite": tema.texto,
     "--verde": tema.preco,
     // quadros brancos sobre o degradê
