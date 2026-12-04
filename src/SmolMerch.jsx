@@ -658,7 +658,7 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
             <div style={{ marginBottom: 24 }}>
               <div style={labelStyle}>Pagamento</div>
               <div style={{ display: "flex", gap: 10, marginBottom: 16 }}>
-                {(cfg.soPix || cfg.soAgora ? [] : [["agora", "Pagar agora", agora], ["depois", "Pagar depois", !agora]]).map(([v, l, ativo]) => (
+                {(cfg.soPix || cfg.soAgora ? [] : [["agora", cfg.rotulosPagamento?.[0] || "Pagar agora", agora], ["depois", cfg.rotulosPagamento?.[1] || "Pagar depois", !agora]]).map(([v, l, ativo]) => (
                   <button key={v} type="button" onClick={() => setPagamento(v === "agora" ? "pix" : "depois")}
                     style={{ flex: 1, padding: "12px 0", borderRadius: 8, border: `1px solid ${ativo ? "var(--laranja)" : "var(--sm-t15, rgba(245,240,232,.15))"}`, background: ativo ? "rgba(255,92,26,.12)" : "transparent", color: ativo ? "var(--laranja)" : "var(--sm-t60, rgba(245,240,232,.6))", fontFamily: mono, fontSize: 11, cursor: "pointer", fontWeight: ativo ? 700 : 400 }}>
                     {l}
@@ -668,14 +668,15 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
 
               {!agora && (
                 <div style={caixa}>
-                  Seu pedido será registrado sem pagamento agora. {cfg.pagarAte
+                  {cfg.textoDepois ? avisoComLinks(cfg.textoDepois) : <>Seu pedido será registrado sem pagamento agora. {cfg.pagarAte
                     ? <>O prazo para pagar é <strong style={{ color: "var(--offwhite)" }}>{cfg.pagarAte}</strong> — após isso o pedido será cancelado automaticamente.</>
-                    : "O prazo de pagamento será informado em breve."}
+                    : "O prazo de pagamento será informado em breve."}</>}
                 </div>
               )}
 
               {agora && (
                 <>
+                  {cfg.notaImediato && <div style={{ ...caixa, marginBottom: 14 }}>{avisoComLinks(cfg.notaImediato)}</div>}
                   <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
                     {(cfg.soPix ? [] : [["pix", "PIX"], ["cartao", "Cartão"]]).map(([v, l]) => (
                       <button key={v} type="button" onClick={() => setPagamento(v)}
@@ -793,6 +794,7 @@ export function AdminSmolMerch({ onCountChange, cfg = SMOLMERCH_CFG, produtos = 
       const r = porId.get(i.id);
       r.pedido += Number(i.qtd) || 0;
       r.pre = (r.pre || 0) + (Number(i.prereserva) || 0);
+      if (p.forma_pagamento === "depois") r.depois = (r.depois || 0) + (Number(i.qtd) || 0);
       if (p.status === "confirmado") r.confirmado += Number(i.qtd) || 0;
     });
   });
@@ -852,6 +854,7 @@ export function AdminSmolMerch({ onCountChange, cfg = SMOLMERCH_CFG, produtos = 
                 {g.linhas.map(r => (
                   <div key={r.id} style={{ fontFamily: mono, fontSize: 11, lineHeight: 1.6, color: "rgba(245,240,232,.7)" }}>
                     {r.label} <strong style={{ color: "var(--offwhite)" }}>· {r.pedido}×</strong>{r.pre > 0 && <span style={{ color: "#FF9F40" }}> ({r.pre} pré-reserva)</span>}
+                    {cfg.modosCompra && <span style={{ color: "#FFD166" }}> · {[[r.pedido - (r.depois || 0), cfg.modosCompra.agora], [r.depois || 0, cfg.modosCompra.depois]].filter(([n]) => n > 0).map(([n, m]) => `${n} ${m}`).join(" + ")}</span>}
                   </div>
                 ))}
               </div>
@@ -889,7 +892,8 @@ export function AdminSmolMerch({ onCountChange, cfg = SMOLMERCH_CFG, produtos = 
                   <span style={{ fontFamily: mono, fontSize: 9, color: "rgba(245,240,232,.2)" }}>#{String(p.id).slice(0, 8)}</span>
                 </div>
                 <div style={{ fontFamily: mono, fontSize: 11, color: "rgba(245,240,232,.45)" }}>{p.email}</div>
-                {p.observacoes && <div style={{ fontFamily: mono, fontSize: 11, color: "#FFD166", marginTop: 4, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>Obs.: {p.observacoes}</div>}
+                {cfg.modosCompra && <div style={{ fontFamily: mono, fontSize: 11, color: "#FFD166", marginTop: 4 }}>{p.forma_pagamento === "depois" ? cfg.modosCompra.depois : cfg.modosCompra.agora}</div>}
+                {p.observacoes &&<div style={{ fontFamily: mono, fontSize: 11, color: "#FFD166", marginTop: 4, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>Obs.: {p.observacoes}</div>}
                 <div style={{ display: "flex", flexDirection: "column", gap: 2, marginTop: 6 }}>
                   {(p.itens || []).map((i, k) => (
                     <span key={k} style={{ fontFamily: mono, fontSize: 10, color: "rgba(245,240,232,.6)" }}>{i.qtd}x {i.produto} — {i.opcao}{Number(i.prereserva) > 0 ? ` · PRÉ-RESERVA ×${i.prereserva}` : ""}{i.loja ? ` · ${/^sem/i.test(i.loja) ? "" : "POB "}${i.loja}` : ""}{i.prazo ? ` · ${i.prazo}` : ""}</span>
