@@ -67,6 +67,7 @@ export const SKZOO_BUBBLE_CFG = {
     "**Com prazo:** pagamento até **18 de dezembro**; a compra será realizada no dia 22 de dezembro.",
     "Mesmo que pague adiantado, o seu item será comprado apenas no dia 22, mediante estoque.",
     "Alguns itens podem **esgotar** antes.",
-    "Preços em reais, **sem frete**.",
+    "Ainda será adicionado o valor do **frete internacional** e **taxa da receita federal**.",
+    "O envio internacional será feito no **primeiro trimestre de 2027**.",
   ],
 };
