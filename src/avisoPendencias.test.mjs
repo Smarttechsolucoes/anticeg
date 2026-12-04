@@ -38,7 +38,7 @@ test("depois do prazo o aviso some; no dia do prazo ainda aparece", () => {
 });
 
 test("totais somam em centavos", () => {
-  assert.deepEqual(totaisAviso([{ valor: 0.1, multa: 0.2 }, { valor: 0.2, multa: 0 }]), { base: 0.3, multa: 0.2, total: 0.5, quantidade: 2 });
+  assert.deepEqual(totaisAviso([{ valor: 0.1, multa: 0.2 }, { valor: 0.2, multa: 0 }]), { base: 0.3, multa: 0.2, multaCheia: 0.2, total: 0.5, quantidade: 2 });
   assert.ok(pendenciasFicticias(AGORA).every(l => l.id < 0), "dados de teste nunca usam id real");
 });
 
@@ -47,6 +47,18 @@ test("e-mail traz itens, prazo, comprovante e repasse, com texto escapado", () =
   for (const t of ["10/12/2026", "apresentar o comprovante", "sem possibilidade de recompra", "R$"]) { assert.ok(m.html.includes(t), t); assert.ok(m.texto.includes(t), t); }
   assert.ok(m.html.includes("Card &lt;x&gt;") && !m.html.includes("<b>Ana</b>"));
   for (const t of ["staff Nath", "WhatsApp +55 11 94506-4480", "wa.me/5511945064480", "Reportar erro"]) assert.ok(m.html.includes(t), t);
+});
+
+test("desconto de 50%: aviso e e-mail mostram o valor com desconto e o valor cheio", () => {
+  const l = pendenciasDoAviso({ itens: [item(1)], config: cfg(["1:item", "1:frete"]), agora: AGORA });
+  assert.ok(l.every(x => x.multa * 2 === x.multaCheia && x.multa > 0));
+  const t = totaisAviso(l);
+  assert.equal(t.multaCheia, t.multa * 2);
+  const m = montarAvisoPendencias({ nome: "Ana", arroba: "ana", prazo: "2026-12-10", calculadoEm: "2026-12-05", urlPagamento: "https://exemplo.test/p", linhas: l });
+  for (const x of ["50% de desconto", "abandonados", "sem possibilidade de recompra"]) { assert.ok(m.html.includes(x), x); assert.ok(m.texto.includes(x), x); }
+  assert.ok(m.html.includes("<s "));
+  const semDesconto = montarAvisoPendencias({ nome: "Ana", arroba: "ana", prazo: "2026-12-10", calculadoEm: "2026-12-05", urlPagamento: "https://exemplo.test/p", linhas: [{ ceg: "CEG", item: "Card", parte: "Item", venc: "2026-07-01", valor: 10, multa: 6 }] });
+  assert.ok(!semDesconto.html.includes("50% de desconto"));
 });
 
 test("e-mail de teste: só a administradora, dados fictícios, vai para o cadastro do @ informado", async () => {

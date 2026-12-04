@@ -41,13 +41,32 @@ export function multaPorDia(vencimento) {
   return vencimento && String(vencimento).slice(0, 10) >= MULTA_NOVA_DESDE ? 3 : 1;
 }
 
-export function multaAtraso(vencimento, agora = new Date()) {
+// DESCONTO DE 50% NA MULTA (decisão de 04/12/2026): quem pagar até 10/12/2026 (dia de Brasília, inclusive) paga metade da multa dos vencimentos de 01/08 a 15/11/2026.
+// Vale o dia em que o pagamento é enviado; em 11/12 a multa volta ao valor cheio. `multaAtraso` já devolve o valor COM o desconto (é o que se cobra); `multaCheia` serve para mostrar "de R$ X".
+export const MULTA_DESCONTO = { fator: 0.5, de: "2026-12-04", ate: "2026-12-10", vencDe: "2026-08-01", vencAte: "2026-11-15" };
+
+export function temDescontoMulta(vencimento, agora = new Date()) {
+  if (!vencimento) return false;
+  const venc = String(vencimento).slice(0, 10), hoje = hojeBR(agora), d = MULTA_DESCONTO;
+  return venc >= d.vencDe && venc <= d.vencAte && hoje >= d.de && hoje <= d.ate;
+}
+
+export function multaCheia(vencimento, agora = new Date()) {
   return diasCobradosMulta(vencimento, agora) * multaPorDia(vencimento);
+}
+
+export function multaAtraso(vencimento, agora = new Date()) {
+  const cheia = multaCheia(vencimento, agora);
+  return temDescontoMulta(vencimento, agora) ? cheia * MULTA_DESCONTO.fator : cheia;
 }
 
 // multa do item de um joiner (0 para os isentos); `item` é a linha da masterlist (precisa do cog)
 export function multaDoItem(item, vencimento, agora = new Date()) {
   return isentoMulta(item && item.cog) ? 0 : multaAtraso(vencimento, agora);
+}
+
+export function multaCheiaDoItem(item, vencimento, agora = new Date()) {
+  return isentoMulta(item && item.cog) ? 0 : multaCheia(vencimento, agora);
 }
 
 // dias até vencer: 0 = vence hoje, 1 = amanhã, -1 = venceu ontem

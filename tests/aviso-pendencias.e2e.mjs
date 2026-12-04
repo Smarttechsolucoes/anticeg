@@ -2,6 +2,8 @@
 // Uso: node tests/aviso-pendencias.e2e.mjs [pasta-para-fotos]
 import { chromium } from "playwright";
 import { createServer } from "vite";
+import { multaDoItem, temDescontoMulta } from "../src/multa.js";
+import { brl } from "../src/avisoPendenciasPuro.js";
 
 process.env.VITE_JOINERS_AUTH = "true";
 const FOTOS = process.argv[2] || "";
@@ -119,6 +121,25 @@ for (const [cen, texto, nomeCaso] of [[{ uploadErro: true }, /Erro ao enviar o a
   if (FOTOS) await page.screenshot({ path: `${FOTOS}/aviso-real-computador.png` });
   await reportar(page);
   if (FOTOS) await page.screenshot({ path: `${FOTOS}/reportar-computador.png` });
+  await ctx.close();
+}
+
+// desconto de 50% na multa (vale até 10/12/2026): o aviso e a tela de pagamento têm de mostrar o MESMO valor
+if (temDescontoMulta("2026-10-31")) {
+  const esperado = ITENS.reduce((s, i) => s + i.valor_item + i.frete_inter + multaDoItem(i, i.venc_item) + (i.frete_inter ? multaDoItem(i, i.venc_frete) : 0), 0);
+  const { ctx, page, erros } = await nova({ tela: { width: 390, height: 844 } });
+  const janela = await page.locator(".avp-janela").innerText();
+  ok(janela.includes("50% de desconto na multa") && janela.includes("abandonados"), "aviso mostra o desconto e o abandono depois do prazo");
+  ok(janela.includes(brl(esperado)), `total do aviso com desconto: ${brl(esperado)}`);
+  if (FOTOS) await page.screenshot({ path: `${FOTOS}/desconto-aviso-celular.png` });
+  await page.getByRole("button", { name: "Pagar agora" }).click();
+  await page.getByText("Total em aberto").waitFor({ timeout: 10000 });
+  const tela = await page.locator("body").innerText();
+  ok(tela.includes("50% de desconto na multa"), "tela de pagamento avisa do desconto");
+  const caixa = await page.getByText("Total em aberto").locator("xpath=../..").innerText();   // só o quadro do total: a faixa do aviso não pode contar
+  ok(caixa.replace(/\s/g, "").includes(brl(esperado).replace(/\s/g, "")), "tela de pagamento cobra o mesmo total do aviso");
+  if (FOTOS) { await page.getByText("Total em aberto").scrollIntoViewIfNeeded(); await page.screenshot({ path: `${FOTOS}/desconto-pagamento-celular.png`, fullPage: true }); }
+  ok(!erros.length, "sem erro de página (desconto) " + erros.join(" | "));
   await ctx.close();
 }
 
