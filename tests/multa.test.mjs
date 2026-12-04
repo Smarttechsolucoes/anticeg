@@ -157,3 +157,36 @@ test("pausa: varredura dia a dia (vencimentos de 01/10 a 10/12) — nunca diminu
   }
   assert.ok(checados > 5000);
 });
+
+// ═════════ DESCONTO DE 50% (04/12 a 10/12/2026, vencimentos de 01/08 a 15/11) ═════════
+import { MULTA_DESCONTO, temDescontoMulta, multaCheia, multaCheiaDoItem, COGS_ISENTOS_MULTA } from "../src/multa.js";
+
+test("desconto: constantes da decisão", () => {
+  assert.deepEqual(MULTA_DESCONTO, { fator: 0.5, de: "2026-12-04", ate: "2026-12-10", vencDe: "2026-08-01", vencAte: "2026-11-15" });
+});
+
+test("desconto: vale de 04/12 até 10/12 23:59 de Brasília e some em 11/12", () => {
+  const venc = "2026-10-31";
+  assert.equal(multaAtraso(venc, BRT("2026-12-03")), multaCheia(venc, BRT("2026-12-03")));
+  for (const agora of [BRT("2026-12-04", "00:00"), BRT("2026-12-07"), BRT("2026-12-10", "23:59")]) assert.equal(multaAtraso(venc, agora), multaCheia(venc, agora) / 2);
+  assert.equal(multaAtraso(venc, BRT("2026-12-11", "00:00")), multaCheia(venc, BRT("2026-12-11", "00:00")));
+});
+
+test("desconto: só vencimentos de 01/08 a 15/11, inclusive; centavos quando a multa é ímpar", () => {
+  const agora = BRT("2026-12-04");
+  assert.equal(temDescontoMulta("2026-07-31", agora), false);
+  assert.equal(temDescontoMulta("2026-08-01", agora), true);
+  assert.equal(temDescontoMulta("2026-11-15", agora), true);
+  assert.equal(temDescontoMulta("2026-11-16", agora), false);
+  assert.equal(temDescontoMulta(null, agora), false);
+  assert.equal(multaCheia("2026-10-31", agora), 81);
+  assert.equal(multaAtraso("2026-10-31", agora), 40.5);
+});
+
+test("desconto: isento continua sem multa e o valor cheio segue disponível para mostrar", () => {
+  const agora = BRT("2026-12-04");
+  assert.equal(multaDoItem({ cog: COGS_ISENTOS_MULTA[0] }, "2026-10-31", agora), 0);
+  assert.equal(multaCheiaDoItem({ cog: COGS_ISENTOS_MULTA[0] }, "2026-10-31", agora), 0);
+  assert.equal(multaDoItem({ cog: "outra" }, "2026-10-31", agora), 40.5);
+  assert.equal(multaCheiaDoItem({ cog: "outra" }, "2026-10-31", agora), 81);
+});

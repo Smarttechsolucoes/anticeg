@@ -150,11 +150,11 @@ export async function prepararEmail(entrada: unknown, quem: Quem, db: Db, agora:
       nome, arroba: cog, prazo: "2026-12-10", calculadoEm: new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(agora), teste: true,
       urlPagamento: "https://anticeg.vercel.app/perfil/pagamentos",
       linhas: [
-        { ceg: "CEG EXEMPLO · ÁLBUM", item: "Photocard Membro A — versão POB", parte: "Item", venc: "2026-09-10", valor: 45, multa: 78 },
-        { ceg: "CEG EXEMPLO · ÁLBUM", item: "Photocard Membro A — versão POB", parte: "Frete", venc: "2026-10-15", valor: 14.5, multa: 129 },
-        { ceg: "CEG EXEMPLO · ÁLBUM", item: "Photocard Membro A — versão POB", parte: "Taxa RF", venc: "2026-10-15", valor: 4, multa: 129 },
-        { ceg: "CEG EXEMPLO · POP-UP", item: "Pelúcia de teste com um nome bem comprido para conferir a quebra de linha no celular", parte: "Item", venc: "2026-10-31", valor: 220, multa: 81 },
-        { ceg: "CEG EXEMPLO · REVISTA", item: "Revista de teste (capa B)", parte: "Frete", venc: "2026-11-10", valor: 32, multa: 60 },
+        { ceg: "CEG EXEMPLO · ÁLBUM", item: "Photocard Membro A — versão POB", parte: "Item", venc: "2026-09-10", valor: 45, multa: 39, multaCheia: 78 },
+        { ceg: "CEG EXEMPLO · ÁLBUM", item: "Photocard Membro A — versão POB", parte: "Frete", venc: "2026-10-15", valor: 14.5, multa: 64.5, multaCheia: 129 },
+        { ceg: "CEG EXEMPLO · ÁLBUM", item: "Photocard Membro A — versão POB", parte: "Taxa RF", venc: "2026-10-15", valor: 4, multa: 64.5, multaCheia: 129 },
+        { ceg: "CEG EXEMPLO · POP-UP", item: "Pelúcia de teste com um nome bem comprido para conferir a quebra de linha no celular", parte: "Item", venc: "2026-10-31", valor: 220, multa: 40.5, multaCheia: 81 },
+        { ceg: "CEG EXEMPLO · REVISTA", item: "Revista de teste (capa B)", parte: "Frete", venc: "2026-11-10", valor: 32, multa: 30, multaCheia: 60 },
       ],
     });
     referencia = `${evento}:${cog}:${agora.getTime()}`;

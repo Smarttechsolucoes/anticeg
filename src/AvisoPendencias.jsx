@@ -2,6 +2,7 @@
 // Não lê nem grava nada; quem decide O QUE mostrar é avisoPendenciasPuro.js.
 import { useEffect, useRef, useState } from "react";
 import "./avisoPendencias.css";
+import { MULTA_DESCONTO } from "./multa.js";
 import { totaisAviso, porItem, brl, dataBR, textoFaltam, chaveLinha, validarReporte, CONTATO_AVISO, ARQUIVO_MAX_MB } from "./avisoPendenciasPuro.js";
 
 function Duvidas() {
@@ -84,7 +85,7 @@ export function FaixaAvisoPendencias({ linhas, prazo, onVer, teste = false, agor
         <span className="avp-faixa-icone" aria-hidden="true">!</span>
         <div className="avp-faixa-texto">
           <strong>{teste ? "[TESTE] " : ""}Você tem pagamentos em atraso</strong>
-          <span>{t.quantidade} {t.quantidade === 1 ? "pendência" : "pendências"} · {brl(t.total)} · regularize até <b>{dataBR(prazo)}</b> ({textoFaltam(prazo, agora)})</span>
+          <span>{t.quantidade} {t.quantidade === 1 ? "pendência" : "pendências"} · {brl(t.total)} · regularize até <b>{dataBR(prazo)}</b> ({textoFaltam(prazo, agora)}){t.multaCheia > t.multa ? " · multa com 50% de desconto" : ""}</span>
         </div>
         <button type="button" className="avp-botao" onClick={onVer}>Ver pendências</button>
       </div>
@@ -104,6 +105,7 @@ export function JanelaAvisoPendencias({ linhas, prazo, vista = "lista", onVista,
   const t = totaisAviso(linhas);
   if (!t.quantidade && vista !== "enviado") return null;
   const hoje = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo" }).format(agora || new Date());
+  const comDesconto = t.multaCheia > t.multa;
   return (
     <div className="avp-fundo" onClick={vista === "reportar" ? undefined : onFechar}>   {/* no formulário, um toque fora não apaga o que foi preenchido */}
       <div className="avp-janela" role="dialog" aria-modal="true" aria-labelledby="avp-titulo" tabIndex={-1} ref={caixa} onClick={e => e.stopPropagation()}>
@@ -140,6 +142,9 @@ export function JanelaAvisoPendencias({ linhas, prazo, vista = "lista", onVista,
             <strong>{dataBR(prazo)}</strong>
             <em>{textoFaltam(prazo, agora)}</em>
           </div>
+          {comDesconto && (
+            <p className="avp-desconto"><strong>50% de desconto na multa</strong> para pagamentos até {dataBR(MULTA_DESCONTO.ate)}. Você economiza {brl(t.multaCheia - t.multa)}.</p>
+          )}
 
           <ul className="avp-lista">
             {porItem(linhas).map(g => (
@@ -150,7 +155,7 @@ export function JanelaAvisoPendencias({ linhas, prazo, vista = "lista", onVista,
                   <div key={l.parte} className="avp-parte">
                     <span className="avp-parte-nome">{l.parte}</span>
                     <span className="avp-parte-venc">venceu {dataBR(l.venc)}</span>
-                    <span className="avp-parte-valor">{brl(l.valor)}{l.multa > 0 && <small>+ multa {brl(l.multa)}</small>}</span>
+                    <span className="avp-parte-valor">{brl(l.valor)}{l.multa > 0 && <small>+ multa {l.multaCheia > l.multa && <s>{brl(l.multaCheia)}</s>} {brl(l.multa)}</small>}</span>
                   </div>
                 ))}
               </li>
@@ -159,14 +164,14 @@ export function JanelaAvisoPendencias({ linhas, prazo, vista = "lista", onVista,
 
           <dl className="avp-totais">
             <div><dt>Em aberto</dt><dd>{brl(t.base)}</dd></div>
-            {t.multa > 0 && <div><dt>Multa por atraso até {hoje}</dt><dd>{brl(t.multa)}</dd></div>}
+            {t.multa > 0 && <div><dt>Multa por atraso até {hoje}{comDesconto ? ", com desconto" : ""}</dt><dd>{comDesconto && <s>{brl(t.multaCheia)}</s>} {brl(t.multa)}</dd></div>}
             <div className="avp-total"><dt>Total hoje</dt><dd>{brl(t.total)}</dd></div>
           </dl>
-          {t.multa > 0 && <p className="avp-nota">A multa continua somando por dia até o pagamento.</p>}
+          {t.multa > 0 && <p className="avp-nota">A multa continua somando por dia até o pagamento.{comDesconto ? ` O desconto vale só até ${dataBR(MULTA_DESCONTO.ate)}.` : ""}</p>}
 
           <div className="avp-texto">
             <p><strong>Já pagou?</strong> Se algum destes pagamentos já foi feito e não foi informado ou identificado, é necessário apresentar o comprovante.</p>
-            <p className="avp-alerta">Após {dataBR(prazo)}, todos os itens que permanecerem com pagamento em aberto serão repassados, <strong>sem possibilidade de recompra</strong>.</p>
+            <p className="avp-alerta">Após {dataBR(prazo)}, todos os itens que permanecerem com pagamento em aberto serão considerados <strong>abandonados</strong> e repassados, <strong>sem possibilidade de recompra</strong>.</p>
           </div>
           <Duvidas />
         </div>

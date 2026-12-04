@@ -1,7 +1,7 @@
 // Aviso de pagamentos em atraso: quais pendências mostrar para a joiner logada. Funções puras (testáveis no Node).
 // A lista do que pode ser cobrado é APROVADA antes (config `aviso_pendencias`, só "id:parte", sem dado pessoal). Aqui só se tira o que deixou de estar em aberto:
 // nada fora da lista aparece, então o aviso no site mostra o mesmo que foi conferido para o e-mail.
-import { multaDoItem, diasAtraso, diasParaVencer } from "./multa.js";
+import { multaDoItem, multaCheiaDoItem, diasAtraso, diasParaVencer } from "./multa.js";
 
 export const PARTES_AVISO = [
   { p: "item",  rotulo: "Item",    valor: "valor_item",  venc: "venc_item",  pago: "pago_item" },
@@ -39,7 +39,7 @@ export function pendenciasDoAviso({ itens = [], demandas = [], config, agora = n
       const valor = Number(i[P.valor] || 0), venc = dataISO(i[P.venc]);
       if (i[P.pago] === true || !(valor > 0) || !venc || venc > config.ate) continue;   // pago, zerado ou prazo prorrogado
       if (demandas.some(d => d.status === "pago" && (d.itens || []).some(it => it.id === i.id && it.ceg === i.ceg && it.nome_do_item === i.nome_do_item && Number(it[P.valor] || 0) > 0))) continue;
-      linhas.push({ id: i.id, p: P.p, ceg: i.ceg, item: i.nome_do_item, parte: P.rotulo, venc, valor, multa: emAnalise.length ? 0 : multaDoItem(i, venc, agora), dias: diasAtraso(venc, agora) });
+      linhas.push({ id: i.id, p: P.p, ceg: i.ceg, item: i.nome_do_item, parte: P.rotulo, venc, valor, multa: emAnalise.length ? 0 : multaDoItem(i, venc, agora), multaCheia: emAnalise.length ? 0 : multaCheiaDoItem(i, venc, agora), dias: diasAtraso(venc, agora) });
     }
   }
   return linhas.sort((a, b) => a.venc.localeCompare(b.venc) || String(a.ceg).localeCompare(String(b.ceg)) || a.id - b.id);
@@ -48,7 +48,8 @@ export function pendenciasDoAviso({ itens = [], demandas = [], config, agora = n
 export function totaisAviso(linhas) {
   const cent = n => Math.round(Number(n || 0) * 100);
   const base = linhas.reduce((s, l) => s + cent(l.valor), 0), multa = linhas.reduce((s, l) => s + cent(l.multa), 0);
-  return { base: base / 100, multa: multa / 100, total: (base + multa) / 100, quantidade: linhas.length };
+  const cheia = linhas.reduce((s, l) => s + cent(l.multaCheia ?? l.multa), 0);   // sem o desconto, só para mostrar quanto se economiza
+  return { base: base / 100, multa: multa / 100, multaCheia: cheia / 100, total: (base + multa) / 100, quantidade: linhas.length };
 }
 
 // agrupa as partes por item, para a pessoa reconhecer cada compra
@@ -77,7 +78,7 @@ export function pendenciasFicticias(agora = new Date()) {
     [2, "CEG EXEMPLO · POP-UP", "Pelúcia de teste com um nome bem comprido para conferir a quebra de linha no celular", "Item", "2026-10-31", 220],
     [3, "CEG EXEMPLO · REVISTA", "Revista de teste (capa B)", "Frete", "2026-11-10", 32],
   ];
-  return modelo.map(([id, ceg, item, parte, venc, valor]) => ({ id: -id, p: PARTES_AVISO.find(x => x.rotulo === parte).p, ceg, item, parte, venc, valor, multa: multaDoItem({ cog: "conta_teste" }, venc, agora), dias: diasAtraso(venc, agora) }));
+  return modelo.map(([id, ceg, item, parte, venc, valor]) => ({ id: -id, p: PARTES_AVISO.find(x => x.rotulo === parte).p, ceg, item, parte, venc, valor, multa: multaDoItem({ cog: "conta_teste" }, venc, agora), multaCheia: multaCheiaDoItem({ cog: "conta_teste" }, venc, agora), dias: diasAtraso(venc, agora) }));
 }
 
 // ── "Reportar erro: realizei o pagamento" ──────────────────────────────────────────────────────

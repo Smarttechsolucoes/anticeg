@@ -28,7 +28,7 @@ import { smolmerchLinhas, SMOLMERCH_OPCOES, SMOLMERCH_CFG } from "./smolmerchDad
 import { PHOTOCARD_PRODUTOS, PHOTOCARD_PRODUTOS_ABERTOS, PHOTOCARD_CFG, fotoPc } from "./photocardDados.js";
 import { lerPlanilha } from "./csvSimples.js";
 import AvisoPendenciasSite from "./AvisoPendenciasSite.jsx";
-import { diasAtraso, diasCobradosMulta, multaPorDia, multaAtraso, multaDoItem, isentoMulta, diasParaVencer } from "./multa.js";
+import { diasAtraso, diasCobradosMulta, multaAtraso, multaDoItem, isentoMulta, diasParaVencer, temDescontoMulta, MULTA_DESCONTO } from "./multa.js";
 import { JoinerAtivacaoGate, AreaProtegida, ExigeContaAtiva, RecuperacaoSenhaGate, DefinirSenhaPorCodigo, TrocarSenhaJoiner, AvisoAjudaPerfil, AtivacaoPorEmail } from "./JoinerAuth.jsx";
 import { enviarComprovante as enviarArquivoSeguro, abrirComprovante, resolverComprovantesNoHtml, useUrlComprovante } from "./comprovantes.js";
 import { JOINERS_AUTH_ATIVO, criarJoinerAuth, itensDoCeg, resumoDosCegs, vencimentosDosCegs, AREAS_PROTEGIDAS, buscarAcessoSimples, carregarDadosPrivados, listarJoinersPublicos, fotosDeJoiners, meusRecrutados as buscarMeusRecrutados, joinersOnline, gravarAssinaturaPush, consultarGrupoEnvio, quadroDeClaims, claimsVendidos, criarPedidoLoja, TABELA_FORMULARIO_PUBLICA } from "./joinerAuth.js";
@@ -672,7 +672,7 @@ function ValCell({ val, status, vencimento, emAnalise, confirmado, cog }) {
   const pendente = isPendente(status) && !confirmado;
   const dias = pendente && !emAnalise ? diasAtraso(vencimento) : 0;
   const diasMulta = pendente && !emAnalise ? diasCobradosMulta(vencimento) : 0;   // sem os dias pausados da migração (14–20/11/2026)
-  const multa = isentoMulta(cog) ? 0 : diasMulta * multaPorDia(vencimento);
+  const multa = isentoMulta(cog) || !diasMulta ? 0 : multaAtraso(vencimento);
   const numStyle = emAnalise && pendente
     ? { color: "#A78BFA", fontFamily: "'DM Mono',monospace", fontSize: 12, fontWeight: 700 }
     : undefined;
@@ -694,7 +694,7 @@ function ValCell({ val, status, vencimento, emAnalise, confirmado, cog }) {
       })()}
       {diasMulta > 0 && multa > 0 && (
         <span style={{ fontSize: 9, fontWeight: 700, color: "#ff6b6b", background: "rgba(255,107,107,.12)", border: "1px solid rgba(255,107,107,.3)", borderRadius: 4, padding: "1px 5px", letterSpacing: ".05em", whiteSpace: "nowrap" }}>
-          ⚠ multa R${fmtBRL(multa)} ({diasMulta}d)
+          ⚠ multa R${fmtBRL(multa)} ({diasMulta}d{temDescontoMulta(vencimento) ? " · −50%" : ""})
         </span>
       )}
     </div>
@@ -4283,6 +4283,12 @@ ${p.comprovante_url ? (() => {
                + (!i.pago_frete && Number(i.frete_inter||0) > 0 ? multaDoItem(i, i.venc_frete) : 0)
                + (!i.pago_rf    && Number(i.taxa_rf    ||0) > 0 ? multaDoItem(i, i.venc_rf)    : 0);
         };
+        // desconto de 50% na multa (src/multa.js): os valores já saem com ele; aqui é só para avisar na tela
+        const avisoDesconto = itensPendentes.some(i => multaItem(i) > 0 && ((!i.pago_item && temDescontoMulta(i.venc_item)) || (!i.pago_frete && temDescontoMulta(i.venc_frete)) || (!i.pago_rf && temDescontoMulta(i.venc_rf)))) && (
+          <div role="status" style={{ background:"rgba(186,255,57,.08)", border:"1px solid rgba(186,255,57,.35)", borderRadius:8, padding:"10px 14px", marginBottom:16, fontSize:11, lineHeight:1.6, color:"#F5F0E8", fontFamily:"'DM Mono',monospace" }}>
+            <strong style={{ color:"#BAFF39" }}>50% de desconto na multa</strong> para pagamentos até {MULTA_DESCONTO.ate.slice(8, 10)}/{MULTA_DESCONTO.ate.slice(5, 7)}. Os valores abaixo já estão com o desconto.
+          </div>
+        );
         const subtotalItem = i => {
           const f = pagSelecionados.get(i.id);
           if (!f) return 0;
@@ -4486,6 +4492,7 @@ ${p.comprovante_url ? (() => {
           return (
             <div style={{ paddingBottom:40 }}>
               {tabBar}
+              {avisoDesconto}
               {totalReembolso > 0 && (
                 <div style={{ display:"flex", alignItems:"center", gap:10, background:"rgba(186,255,57,.05)", border:"1px solid rgba(186,255,57,.2)", borderRadius:8, padding:"10px 14px", marginBottom:16 }}>
                   <span style={{ fontSize:16 }}>🎁</span>
@@ -4585,6 +4592,7 @@ ${p.comprovante_url ? (() => {
                 </button>
               ))}
             </div>
+            {avisoDesconto}
             <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:8, marginBottom:16, flexWrap:"wrap" }}>
               <div style={{ fontSize:10, letterSpacing:"1.5px", color:"rgba(245,240,232,.35)", fontFamily:"'DM Mono',monospace", textTransform:"uppercase" }}>
                 Selecione os itens que está pagando
