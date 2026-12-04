@@ -48,6 +48,7 @@ export const SKZOO_BUBBLE_CFG = {
   fotoGrande: true,
   resumoPedido: true,            // lista o que foi marcado antes de pagar
   itensComFoto: true,            // painel admin: visão por item, para fazer a compra
+  grupoWhatsapp: "https://chat.whatsapp.com/G0zUzHzf0pKColzu19j1Bq",   // grupo da bubble house (botão na tela de confirmação)
   pagamentoAgora: true,          // duas opções: imediato (PIX ou cartão, com comprovante) ou com prazo
   cartaoComprovante: true,       // cartão: paga no link e anexa o comprovante
   rotulosPagamento: ["Imediato", "Com prazo"],
