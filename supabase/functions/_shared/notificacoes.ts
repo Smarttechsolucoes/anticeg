@@ -148,7 +148,7 @@ export async function prepararEmail(entrada: unknown, quem: Quem, db: Db, agora:
     cogDest = cog;
     montarPronto = nome => montarAvisoPendencias({
       nome, arroba: cog, prazo: "2026-12-10", calculadoEm: new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(agora), teste: true,
-      urlPagamento: "https://anticeg.vercel.app/perfil/pagamentos", whatsapp: "5524992782023",
+      urlPagamento: "https://anticeg.vercel.app/perfil/pagamentos",
       linhas: [
         { ceg: "CEG EXEMPLO · ÁLBUM", item: "Photocard Membro A — versão POB", parte: "Item", venc: "2026-09-10", valor: 45, multa: 78 },
         { ceg: "CEG EXEMPLO · ÁLBUM", item: "Photocard Membro A — versão POB", parte: "Frete", venc: "2026-10-15", valor: 14.5, multa: 129 },

@@ -29089,7 +29089,7 @@ function AppPrincipal() {
         )}
       </div>
       {!user.guest && !user.pre_cadastro && !isDemoUser && tab !== "admin" && (
-        <AvisoPendenciasSite user={user} itens={itens} ehAdmin={isAdmin} contaCompleta={!(JOINERS_AUTH_ATIVO && user.acesso_simples)}
+        <AvisoPendenciasSite user={user} itens={itens} ehAdmin={isAdmin} contaCompleta={!(JOINERS_AUTH_ATIVO && user.acesso_simples)} enviarArquivo={enviarComprovante}
           onPagar={() => { changeTab("perfil"); setOpenPagamentosSignal(s => s + 1); }} />
       )}
       {!PUSH_DESLIGADO && !nudgeDismissed && !user.guest && !user.pre_cadastro && !isAdminUser(user) && (() => {
