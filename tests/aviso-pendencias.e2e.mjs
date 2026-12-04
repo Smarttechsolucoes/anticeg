@@ -46,10 +46,10 @@ async function nova(cen = {}) {
     const rpc = /\/rest\/v1\/rpc\/([a-z_]+)/.exec(u);
     if (rpc) return json(200, rpc[1] === "meu_estado_conta" ? { vinculada: true, concluido: true, joiner_id: 5, cog: "ana", nome_site: "Ana", arroba: "@ana", email_mascarado: "a***@exemplo.com" } : rpc[1] === "meu_cog" ? "ana" : rpc[1] === "is_admin" ? false : null);
     if (u.includes("/rest/v1/config") && u.includes("key=eq.aviso_pendencias")) { const l = cen.desligado ? [] : [{ value: CONFIG }]; return json(200, objeto ? l[0] ?? null : l); }
-    if (u.includes("/rest/v1/masterlist")) return json(200, ITENS, { "content-range": "0-1/2" });
+    if (u.includes("/rest/v1/masterlist")) return json(200, cen.itens || ITENS, { "content-range": "0-1/2" });
     if (u.includes("/rest/v1/pagamento_demandas")) {
       if (m === "POST") { const corpo = JSON.parse(req.postData() || "[]"); reg.insert.push(Array.isArray(corpo) ? corpo[0] : corpo); return cen.insertErro ? json(400, { message: "falha" }) : json(201, objeto ? { id: 55 } : [{ id: 55 }]); }
-      return json(200, []);
+      return json(200, cen.demandas || []);
     }
     return json(200, objeto ? {} : [], { "content-range": "*/0" });
   });
@@ -130,6 +130,8 @@ if (temDescontoMulta("2026-10-31")) {
   const { ctx, page, erros } = await nova({ tela: { width: 390, height: 844 } });
   const janela = await page.locator(".avp-janela").innerText();
   ok(janela.includes("50% de desconto na multa") && janela.includes("abandonados"), "aviso mostra o desconto e o abandono depois do prazo");
+  ok(janela.includes("sem devolução do que já foi pago") && janela.includes("mantém o item"), "aviso diz que o já pago não é devolvido e que quem regulariza fica com o item");
+  ok(janela.includes("48 horas após a recusa"), "aviso explica o comprovante em análise e as 48 horas");
   ok(janela.includes(brl(esperado)), `total do aviso com desconto: ${brl(esperado)}`);
   if (FOTOS) await page.screenshot({ path: `${FOTOS}/desconto-aviso-celular.png` });
   await page.getByRole("button", { name: "Pagar agora" }).click();
@@ -140,6 +142,20 @@ if (temDescontoMulta("2026-10-31")) {
   ok(caixa.replace(/\s/g, "").includes(brl(esperado).replace(/\s/g, "")), "tela de pagamento cobra o mesmo total do aviso");
   if (FOTOS) { await page.getByText("Total em aberto").scrollIntoViewIfNeeded(); await page.screenshot({ path: `${FOTOS}/desconto-pagamento-celular.png`, fullPage: true }); }
   ok(!erros.length, "sem erro de página (desconto) " + erros.join(" | "));
+  await ctx.close();
+}
+
+// dois itens IGUAIS, um já pago por comprovante aprovado: o outro tem de aparecer no formulário de pagamento
+{
+  const iguais = [item(1, "Card repetido", { pago_item: true, pago_frete: true }), item(2, "Card repetido")];
+  const aprovada = { id: 9, status: "pago", created_at: "2026-11-01T12:00:00Z", valor_total: 50, itens: [{ id: 1, ceg: "CEG DE TESTE", nome_do_item: "Card repetido", valor_item: 40, frete_inter: 10, taxa_rf: 0 }] };
+  const { ctx, page, erros } = await nova({ itens: iguais, demandas: [aprovada] });
+  await page.getByRole("button", { name: "Pagar agora" }).click();
+  await page.getByText("Total em aberto").waitFor({ timeout: 10000 });
+  const caixa = await page.getByText("Total em aberto").locator("xpath=../..").innerText();
+  const total = 50 + multaDoItem(iguais[1], "2026-10-31") + multaDoItem(iguais[1], "2026-11-10");
+  ok(caixa.replace(/\s/g, "").includes(brl(total).replace(/\s/g, "")), `unidade igual ainda não paga aparece para pagar: ${brl(total)}`);
+  ok(!erros.length, "sem erro de página (itens iguais) " + erros.join(" | "));
   await ctx.close();
 }
 

@@ -190,3 +190,15 @@ test("desconto: isento continua sem multa e o valor cheio segue disponível para
   assert.equal(multaDoItem({ cog: "outra" }, "2026-10-31", agora), 40.5);
   assert.equal(multaCheiaDoItem({ cog: "outra" }, "2026-10-31", agora), 81);
 });
+
+import { COBRANCAS_ESCONDIDAS, vencimentoDaMulta } from "../src/multa.js";
+
+test("cobrança que o formulário escondia: sem a multa acumulada; só soma depois de 10/12", () => {
+  const linha = { cog: "outra", id: 4361 };
+  for (const dia of ["2026-12-04", "2026-12-10"]) { assert.equal(multaDoItem(linha, "2026-11-10", BRT(dia)), 0, dia); assert.equal(multaCheiaDoItem(linha, "2026-11-10", BRT(dia)), 0, dia); }
+  assert.equal(multaDoItem(linha, "2026-11-10", BRT("2026-12-12")), 6);
+  assert.ok(multaDoItem({ cog: "outra", id: 4362 }, "2026-11-10", BRT("2026-12-04")) > 0, "outra linha continua com multa");
+  assert.ok(multaDoItem(linha, "2026-10-15", BRT("2026-12-04")) > 0, "outro vencimento da mesma linha segue a regra normal");
+  assert.equal(vencimentoDaMulta(linha, "2026-11-10T00:00:00"), "2026-12-10");
+  assert.equal(COBRANCAS_ESCONDIDAS.size, 6);
+});

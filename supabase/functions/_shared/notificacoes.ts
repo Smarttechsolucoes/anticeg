@@ -1,4 +1,4 @@
-import { montarAvisoPendencias } from "./aviso_pendencias.ts";
+import { montarAvisoPendencias, limiteAposRecusa } from "./aviso_pendencias.ts";
 
 // Lógica de notificações (e-mail e push), SEM acesso a rede nem a variáveis de ambiente: recebe tudo por parâmetro, para ser testável.
 // Regras: o visitante NUNCA escolhe destinatário, assunto ou corpo. Ele só informa o TIPO do evento e o id do registro;
@@ -19,6 +19,7 @@ export interface PreCadastro { cog: string; nome: string | null; email: string |
 export interface Db {
   preCadastroRecente(cog: string): Promise<PreCadastro | null>;   // último pedido de cadastro daquele @ (tabela pre_cadastros)
   demanda(id: number): Promise<Demanda | null>;
+  configAviso?(): Promise<string | null>;   // config `aviso_pendencias` (lista aprovada e prazo)
   report(id: number): Promise<Report | null>;
   joinersPorCog(cog: string): Promise<Joiner[]>;
   pendenciasDoJoiner(cog: string): Promise<Pendencia[]>;
@@ -105,6 +106,8 @@ export async function prepararEmail(entrada: unknown, quem: Quem, db: Db, agora:
       if (d.status !== "rejeitado") return falha(409, "evento fora do estado");
       assunto = "✕ Comprovante recusado — ANTICEG"; titulo = "Seu comprovante foi recusado";
       blocos = par("Não foi possível confirmar o seu comprovante. Envie novamente pelo portal.") + (d.motivo_rejeicao ? par(`Motivo informado: <b style=\"color:#F5F0E8\">${escapeHtml(d.motivo_rejeicao).slice(0, 400)}</b>`) : "") + itensLista(d.itens);
+      const extra = limiteAposRecusa(await db.configAviso?.(), d, agora);
+      if (extra) blocos += par(`<b style=\"color:#F5F0E8\">Atenção:</b> este comprovante é de item do aviso de pagamentos em atraso. Você tem até <b style=\"color:#F5F0E8\">${extra.texto}</b> (horário de Brasília) para pagar. Depois disso, o item será considerado abandonado e repassado, sem possibilidade de recompra e sem devolução do que já foi pago por ele.`);
     }
     referencia = `${evento}:${d.id}`;
   } else if (evento === "report_resolvido") {

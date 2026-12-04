@@ -60,13 +60,20 @@ export function multaAtraso(vencimento, agora = new Date()) {
   return temDescontoMulta(vencimento, agora) ? cheia * MULTA_DESCONTO.fator : cheia;
 }
 
-// multa do item de um joiner (0 para os isentos); `item` é a linha da masterlist (precisa do cog)
+// COBRANÇAS QUE O FORMULÁRIO ESCONDIA (corrigido em 04/12/2026): já havia um item igual pago e a linha em aberto não aparecia para pagar.
+// Nelas a multa acumulada não é cobrada: a contagem só começa depois de 10/12/2026. A chave é "linha|vencimento", sem dado pessoal;
+// se o vencimento da linha mudar, vale a regra normal.
+export const MULTA_RECOMECA_EM = "2026-12-10";
+export const COBRANCAS_ESCONDIDAS = new Set(["3391|2026-10-15", "4361|2026-11-10", "9702|2026-10-31", "9703|2026-10-31", "18381|2026-11-25", "18486|2026-11-18"]);
+export const vencimentoDaMulta = (item, vencimento) => (item && vencimento && COBRANCAS_ESCONDIDAS.has(`${item.id}|${String(vencimento).slice(0, 10)}`) ? MULTA_RECOMECA_EM : vencimento);
+
+// multa do item de um joiner (0 para os isentos); `item` é a linha da masterlist (precisa do cog e do id)
 export function multaDoItem(item, vencimento, agora = new Date()) {
-  return isentoMulta(item && item.cog) ? 0 : multaAtraso(vencimento, agora);
+  return isentoMulta(item && item.cog) ? 0 : multaAtraso(vencimentoDaMulta(item, vencimento), agora);
 }
 
 export function multaCheiaDoItem(item, vencimento, agora = new Date()) {
-  return isentoMulta(item && item.cog) ? 0 : multaCheia(vencimento, agora);
+  return isentoMulta(item && item.cog) ? 0 : multaCheia(vencimentoDaMulta(item, vencimento), agora);
 }
 
 // dias até vencer: 0 = vence hoje, 1 = amanhã, -1 = venceu ontem
