@@ -213,12 +213,14 @@ function PainelPublico({ aba, cfg, produtos, meuSocial = "" }) {
 // interno: renderizada dentro do app (que já tem cabeçalho e abas), então sem a barra própria nem a altura de tela cheia
 export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOLMERCH_PRODUTOS, fotoDe = foto, interno = false }) {
   const encerrado = !!cfg.deadline && new Date() > cfg.deadline;
-  const [claim,       setClaim]       = useState(() => { try { return JSON.parse(localStorage.getItem("anticeg_user_v2"))?.cog || ""; } catch { return ""; } });
+  // cfg.imediatoAte (opcional): depois dessa hora só resta o "pagar depois"
+  const imediatoEncerrado = !!cfg.imediatoAte && new Date() > cfg.imediatoAte;
+  const [claim,      setClaim]       = useState(() => { try { return JSON.parse(localStorage.getItem("anticeg_user_v2"))?.cog || ""; } catch { return ""; } });
   const [nome,        setNome]        = useState("");
   const [email,       setEmail]       = useState("");
   const [social,      setSocial]      = useState("");
   const [qtds,        setQtds]        = useState({});
-  const [pagamento,   setPagamento]   = useState(cfg.pagamentoAgora === false ? "depois" : "pix");
+  const [pagamento,   setPagamento]   = useState(cfg.pagamentoAgora === false || imediatoEncerrado ? "depois" : "pix");
   const [comprovante, setComprovante] = useState(null);
   const [pixCopiado,  setPixCopiado]  = useState(false);
   const [status,      setStatus]      = useState("idle");
@@ -309,6 +311,8 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
     if (cfg.bloqueado || aindaNaoAbriu) return;
     if (!qtdTotal || !nome.trim() || !email.trim()) { setErro("Preencha nome, e-mail e escolha ao menos 1 item."); return; }
     if (cfg.confirmacao && !ciente) { setErro("Marque a confirmação no fim do formulário para enviar o pedido."); return; }
+    // a página pode ter ficado aberta e o imediato ter encerrado nesse meio tempo: confere a hora no clique, não a da última tela
+    if (cfg.imediatoAte && new Date() > cfg.imediatoAte && pagamento !== "depois" && !soPre) {setPagamento("depois"); setErro(cfg.erroImediatoEncerrado || "O pagamento imediato encerrou. Confira e envie de novo."); return; }
     if (pagamento === "pix" && !comprovante && !soPre) { setErro("Anexe o comprovante do PIX."); return; }
     if (pagamento === "cartao" && cfg.cartaoComprovante && !comprovante && !soPre) { setErro("Pague no link do cartão e anexe o comprovante do pagamento."); return; }
     setStatus("enviando"); setErro("");
@@ -514,7 +518,7 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
             <div style={{ fontFamily: mono, fontSize: 11, color: "var(--sm-t50, rgba(245,240,232,.5))", lineHeight: 1.6, marginBottom: 24 }}>
               {pagamento === "pix" ? "Comprovante enviado. Aguardando confirmação."
                 : pagamento === "cartao" && cfg.cartaoComprovante ? "Comprovante do cartão enviado. Aguardando confirmação."
-                : pagamento === "depois" ? "Pedido registrado! Avisaremos como pagar."
+                : pagamento === "depois" ? cfg.sucessoDepois || "Pedido registrado! Avisaremos como pagar."
                 : "Abrimos o link de pagamento no cartão. Se não abriu, acesse linknabio.gg/anticeg-comu."}
               {cfg.aposPedido && <div style={{ marginTop: 10, color: "var(--sm-t75, rgba(245,240,232,.75))" }}>{cfg.aposPedido}</div>}
               {pedidoId && <div style={{ marginTop: 8, fontSize: 10, opacity: .5 }}>#{pedidoId}</div>}
@@ -658,13 +662,15 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
             <div style={{ marginBottom: 24 }}>
               <div style={labelStyle}>Pagamento</div>
               <div style={{ display: "flex", gap: 10, marginBottom: 16 }}>
-                {(cfg.soPix || cfg.soAgora ? [] : [["agora", cfg.rotulosPagamento?.[0] || "Pagar agora", agora], ["depois", cfg.rotulosPagamento?.[1] || "Pagar depois", !agora]]).map(([v, l, ativo]) => (
+                {(cfg.soPix || cfg.soAgora ? [] : [["agora", cfg.rotulosPagamento?.[0] || "Pagar agora", agora], ["depois", cfg.rotulosPagamento?.[1] || "Pagar depois", !agora]]).filter(([v]) => !(v === "agora" && imediatoEncerrado && !agora)).map(([v, l, ativo]) => (
                   <button key={v} type="button" onClick={() => setPagamento(v === "agora" ? "pix" : "depois")}
                     style={{ flex: 1, padding: "12px 0", borderRadius: 8, border: `1px solid ${ativo ? "var(--laranja)" : "var(--sm-t15, rgba(245,240,232,.15))"}`, background: ativo ? "rgba(255,92,26,.12)" : "transparent", color: ativo ? "var(--laranja)" : "var(--sm-t60, rgba(245,240,232,.6))", fontFamily: mono, fontSize: 11, cursor: "pointer", fontWeight: ativo ? 700 : 400 }}>
                     {l}
                   </button>
                 ))}
               </div>
+
+              {imediatoEncerrado && cfg.textoImediatoEncerrado && <div style={{ ...caixa, marginBottom: 14 }}>{avisoComLinks(cfg.textoImediatoEncerrado)}</div>}
 
               {!agora && (
                 <div style={caixa}>

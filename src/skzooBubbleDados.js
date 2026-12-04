@@ -38,7 +38,9 @@ export const SKZOO_BUBBLE_CFG = {
   capa: "capa.png",              // a arte do evento entra no lugar do título escrito
   // o fundo da order sheet: céu azul -> rosa algodão-doce, com quadros brancos (ver temaForm.js)
   tema: { fundo: "linear-gradient(180deg,#bfe2f6 0%,#f8c9dd 55%,#f8c9dd 100%)", texto: "#3f3150", tinta: "63,49,80", preco: "#c2357a" },
-  deadline: null, pedidosAte: null, pagarAte: null,
+  // pedidos fecham junto com o prazo de pagamento do "com prazo"
+  deadline: new Date("2026-12-18T23:59:59-03:00"), pedidosAte: "18/12", pagarAte: "18/12",
+  imediatoAte: new Date("2026-12-05T18:00:00-03:00"),   // depois disso só resta o "com prazo"
   bloqueado: false,
   cabecalho: true,               // barra ANTICEG no topo
   dadosTravados: true,           // joiner cadastrada: dados do cadastro travados, com o botão "Editar"
@@ -50,14 +52,17 @@ export const SKZOO_BUBBLE_CFG = {
   cartaoComprovante: true,       // cartão: paga no link e anexa o comprovante
   rotulosPagamento: ["Imediato", "Com prazo"],
   notaImediato: "A compra será realizada no dia **06 de dezembro**.",
-  textoDepois: "A compra será realizada no dia **22 de dezembro**. Mesmo que pague adiantado, o seu item será comprado apenas no dia 22, mediante estoque. O prazo de pagamento será informado em breve.",
+  textoDepois: "A compra será realizada no dia **22 de dezembro**, e o pagamento precisa ser feito até **18 de dezembro**. Mesmo que pague adiantado, o seu item será comprado apenas no dia 22, mediante estoque.",
+  sucessoDepois: "Avisaremos como pagar. O pagamento precisa ser feito até 18 de dezembro.",
+  textoImediatoEncerrado: "O pagamento **Imediato** encerrou em 05/12 às 18h.",
+  erroImediatoEncerrado: "O pagamento Imediato encerrou em 05/12 às 18h. Seu pedido pode seguir Com prazo (compra em 22/12). Se você já pagou, fale com a organização antes de enviar.",
   modosCompra: { agora: "imediato (compra 06/12)", depois: "com prazo (compra 22/12)" },   // painel admin
   observacoes: { rotulo: "Observações", exemplo: "Ex.: se esgotar, pode trocar por outro membro" },
   // **texto** = negrito
   avisos: [
     "As compras serão feitas no dia **06** e no dia **22 de dezembro**, o estoque pode acabar caso escolha pagamento com prazo.",
-    "**Imediato:** a compra será realizada no dia 06 de dezembro.",
-    "**Com prazo:** a compra será realizada no dia 22 de dezembro.",
+    "**Imediato:** aceito até **05/12 às 18h**; a compra será realizada no dia 06 de dezembro.",
+    "**Com prazo:** pagamento até **18 de dezembro**; a compra será realizada no dia 22 de dezembro.",
     "Mesmo que pague adiantado, o seu item será comprado apenas no dia 22, mediante estoque.",
     "Alguns itens podem **esgotar** antes.",
     "Itens **aleatórios** não podem ser devolvidos nem trocados depois de abertos.",
