@@ -57,9 +57,11 @@ export const SKZOO_BUBBLE_CFG = {
   textoImediatoEncerrado: "O pagamento **Imediato** encerrou em 05/12 às 18h.",
   erroImediatoEncerrado: "O pagamento Imediato encerrou em 05/12 às 18h. Seu pedido pode seguir Com prazo (compra em 22/12). Se você já pagou, fale com a organização antes de enviar.",
   modosCompra: { agora: "imediato (compra 06/12)", depois: "com prazo (compra 22/12)" },   // painel admin
-  observacoes: { rotulo: "Observações", exemplo: "Ex.: se esgotar, pode trocar por outro membro" },
+  // caixa obrigatória no fim do formulário
+  confirmacao: "Estou ciente que o meu pedido está incluso apenas os itens e que NÃO acompanha photocard pob benefit.",
   // **texto** = negrito
   avisos: [
+    "**NÃO ACOMPANHA POB DE $85 BENEFIT.**",
     "As compras serão feitas no dia **06** e no dia **22 de dezembro**, o estoque pode acabar caso escolha pagamento com prazo.",
     "**Imediato:** aceito até **05/12 às 18h**; a compra será realizada no dia 06 de dezembro.",
     "**Com prazo:** pagamento até **18 de dezembro**; a compra será realizada no dia 22 de dezembro.",
