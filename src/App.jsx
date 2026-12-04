@@ -13114,9 +13114,10 @@ const SUIATSU_POPUP_CFG = {
   kits: [],
 };
 
-// PROMO 13 — itens do Paper Tale e do Wave Maker com 13% de desconto, estoque limitado, sem data de fechamento.
+// PROMO 13 — itens do Paper Tale e do Wave Maker com 13% de desconto, estoque limitado. Encerrada em 04/12/2026.
 const PROMO13_CFG = {
   slug: "promo-13",
+  fechado: true,
   evento: "PROMO 13",
   tabelaEstoque: "promo_13_estoque",
   titulo: "PROMO 13",
@@ -25907,7 +25908,7 @@ function AdminTodosDrops({ onNav, revistaCount, wmagCount, wmagLkCount, wmagDzCo
     { id:"run-it-admin",     label:"RUN IT VOL 2",        icon:"◈", count:runItCount,       tipo:"forms",    cor:"var(--lilas)",         evento:"RUN IT VOL 2" , aberto:false },
     { id:"paper-tales-admin", label:PT_CFG.titulo,        icon:"📜", count:paperTalesCount, tipo:"forms",    cor:"var(--lilas)",  aberto:!PT_CFG.fechado },
     { id:"odd-fresh-admin",   label:ODD_CFG.titulo,       icon:"🍋", count:oddFreshCount,   tipo:"forms",    cor:"var(--lilas)",  aberto:agora <= new Date("2026-10-16T23:59:59-03:00") },
-    { id:"promo-13-admin",    label:PROMO13_CFG.titulo,   icon:"🏷️", count:promo13Count,    tipo:"forms",    cor:"var(--lilas)",         evento:PROMO13_CFG.evento , aberto:true },
+    { id:"promo-13-admin",    label:PROMO13_CFG.titulo,   icon:"🏷️", count:promo13Count,    tipo:"forms",    cor:"var(--lilas)",         evento:PROMO13_CFG.evento , aberto:!PROMO13_CFG.fechado },
     { id:"odd-fresh-popup-admin", label:ODD_POPUP_CFG.titulo, icon:"🍋", count:oddPopupCount, tipo:"forms",    cor:"var(--lilas)",         evento:ODD_POPUP_CFG.evento , aberto:!ODD_POPUP_CFG.fechado },
     { id:"suiatsu-admin", label:SUIATSU_CFG.titulo, icon:"💿", count:suiatsuCount, tipo:"forms", cor:"var(--lilas)", evento:SUIATSU_CFG.evento , aberto:agora <= SUIATSU_PRAZO },
     { id:"suiatsu-popup-admin", label:SUIATSU_POPUP_CFG.titulo, icon:"💿", count:suiatsuPopupCount, tipo:"forms", cor:"var(--lilas)", evento:SUIATSU_POPUP_CFG.evento , aberto:!SUIATSU_POPUP_CFG.fechado },
@@ -27206,19 +27207,6 @@ function PrevendaTab({ user }) {
       info: "R$ 70,00 por unidade · PIX ou cartão · envio previsto 15/12",
     },
     {
-      key: "suiatsu",
-      ativo: true,
-      fechado: now > SUIATSU_PRAZO,
-      cor: "lilas",
-      titulo: "SUIATSU",
-      subtitulo: "Stray Kids · JAPAN 4th Mini Album",
-      url: null,
-      tab: "suiatsu",
-      img: "/suiatsu/limitada-a.jpg",
-      tags: ["Pedidos até 19/11", "Lançamento 25/11", "Envio em janeiro/2027", "3 prazos de pagamento"],
-      info: "Edições Limitada A e B, Regular, Fã-clube e 8 edições Solo",
-    },
-    {
       key: "suiatsu-popup",
       ativo: !SUIATSU_POPUP_CFG.fechado,
       fechado: false,
@@ -27243,19 +27231,6 @@ function PrevendaTab({ user }) {
       img: ODD_POPUP_CFG.capa,
       tags: ["Pedidos até 13/11", "Pagamento imediato"],
       info: "Pagamento imediato via PIX ou cartão · Roupas em tamanho único · escolha o tipo de cada item no formulário",
-    },
-    {
-      key: "promo-13",
-      ativo: true,
-      fechado: false,
-      cor: "lilas",
-      titulo: "PROMO 13",
-      subtitulo: "Itens Paper Tale e Wave Maker · Stray Kids",
-      url: null,
-      tab: "promo-13",
-      img: PROMO13_CFG.miniatura,
-      tags: ["13% OFF", "Estoque limitado", "Pagamento 30/11"],
-      info: "Desconto de 13% na compra de 1 ou mais itens",
     },
     {
       key: "odd-fresh",
@@ -27379,16 +27354,6 @@ function PrevendaTab({ user }) {
       img: ESQUIRE_HJ_CAPAS[0].img,
       tags: ["Pedidos até 20/10", "Pagamento até 25/10"],
       info: "R$ 60,00 por unidade · PIX ou cartão",
-    },
-    {
-      key: "marie-claire-felix",
-      ativo: true,
-      titulo: "MARIE CLAIRE",
-      subtitulo: "Felix — Hanbok Wave K-Edition · 5 versões",
-      url: "/marie-claire-felix",
-      img: MARIE_CLAIRE_FELIX_CAPAS[0].img,
-      tags: ["Pedidos até 25/11, 10h", "Pagamento imediato"],
-      info: "R$ 60,00 por unidade · PIX ou cartão · envio previsto pela loja 26/11 · frete cobrado em breve",
     },
     {
       key: "singba",
