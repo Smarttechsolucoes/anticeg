@@ -170,8 +170,8 @@ export function JanelaAvisoPendencias({ linhas, prazo, vista = "lista", onVista,
           {t.multa > 0 && <p className="avp-nota">A multa continua somando por dia até o pagamento.{comDesconto ? ` O desconto vale só até ${dataBR(MULTA_DESCONTO.ate)}.` : ""}</p>}
 
           <div className="avp-texto">
-            <p><strong>Já pagou?</strong> Se algum destes pagamentos já foi feito e não foi informado ou identificado, é necessário apresentar o comprovante.</p>
-            <p className="avp-alerta">Após {dataBR(prazo)}, todos os itens que permanecerem com pagamento em aberto serão considerados <strong>abandonados</strong> e repassados, <strong>sem possibilidade de recompra</strong>.</p>
+            <p><strong>Já pagou?</strong> Se algum destes pagamentos já foi feito e não foi informado ou identificado, é necessário apresentar o comprovante. Se o comprovante for enviado até {dataBR(prazo)}, o item não é repassado enquanto estiver em análise. Se for recusado, você terá 48 horas após a recusa para pagar (ou até {dataBR(prazo)}, se isso for mais tarde).</p>
+            <p className="avp-alerta">Após {dataBR(prazo)}, todos os itens que permanecerem com pagamento em aberto serão considerados <strong>abandonados</strong> e repassados, <strong>sem possibilidade de recompra</strong> e <strong>sem devolução do que já foi pago por eles</strong>. Quem regularizar até essa data mantém o item.</p>
           </div>
           <Duvidas />
         </div>

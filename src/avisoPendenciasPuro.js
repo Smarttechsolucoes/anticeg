@@ -2,6 +2,7 @@
 // A lista do que pode ser cobrado é APROVADA antes (config `aviso_pendencias`, só "id:parte", sem dado pessoal). Aqui só se tira o que deixou de estar em aberto:
 // nada fora da lista aparece, então o aviso no site mostra o mesmo que foi conferido para o e-mail.
 import { multaDoItem, multaCheiaDoItem, diasAtraso, diasParaVencer } from "./multa.js";
+import { casadorDeDemandas } from "./demandaItem.js";
 
 export const PARTES_AVISO = [
   { p: "item",  rotulo: "Item",    valor: "valor_item",  venc: "venc_item",  pago: "pago_item" },
@@ -27,9 +28,8 @@ export const prazoEncerrado = (prazo, agora = new Date()) => (diasParaVencer(pra
 export function pendenciasDoAviso({ itens = [], demandas = [], config, agora = new Date() }) {
   if (!config || prazoEncerrado(config.prazo, agora)) return [];
   const linhas = [];
-  // o comprovante vale para a própria linha; por CEG + nome só quando ele aponta para uma linha que não existe mais (ids antigos)
-  const idsAtuais = new Set(itens.map(i => i.id));
-  const mesmoItem = (i, it) => it && (it.id === i.id || (!idsAtuais.has(it.id) && it.ceg === i.ceg && it.nome_do_item === i.nome_do_item));
+  // o comprovante vale para a própria linha (mesma regra do formulário de pagamento: src/demandaItem.js)
+  const mesmoItem = casadorDeDemandas(itens);
   for (const i of itens) {
     // comprovante em análise é POR PARTE (como no Meu Perfil → Pagamentos): quem enviou só o frete continua devendo o item
     const emAnalise = demandas.filter(d => d.status === "em_analise").flatMap(d => d.itens || []).filter(it => mesmoItem(i, it));

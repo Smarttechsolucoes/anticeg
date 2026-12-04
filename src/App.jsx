@@ -28,7 +28,8 @@ import { smolmerchLinhas, SMOLMERCH_OPCOES, SMOLMERCH_CFG } from "./smolmerchDad
 import { PHOTOCARD_PRODUTOS, PHOTOCARD_PRODUTOS_ABERTOS, PHOTOCARD_CFG, fotoPc } from "./photocardDados.js";
 import { lerPlanilha } from "./csvSimples.js";
 import AvisoPendenciasSite from "./AvisoPendenciasSite.jsx";
-import { diasAtraso, diasCobradosMulta, multaAtraso, multaDoItem, isentoMulta, diasParaVencer, temDescontoMulta, MULTA_DESCONTO } from "./multa.js";
+import { diasAtraso, diasCobradosMulta, multaDoItem, isentoMulta, vencimentoDaMulta, diasParaVencer, temDescontoMulta, MULTA_DESCONTO } from "./multa.js";
+import { casadorDeDemandas } from "./demandaItem.js";
 import { JoinerAtivacaoGate, AreaProtegida, ExigeContaAtiva, RecuperacaoSenhaGate, DefinirSenhaPorCodigo, TrocarSenhaJoiner, AvisoAjudaPerfil, AtivacaoPorEmail } from "./JoinerAuth.jsx";
 import { enviarComprovante as enviarArquivoSeguro, abrirComprovante, resolverComprovantesNoHtml, useUrlComprovante } from "./comprovantes.js";
 import { JOINERS_AUTH_ATIVO, criarJoinerAuth, itensDoCeg, resumoDosCegs, vencimentosDosCegs, AREAS_PROTEGIDAS, buscarAcessoSimples, carregarDadosPrivados, listarJoinersPublicos, fotosDeJoiners, meusRecrutados as buscarMeusRecrutados, joinersOnline, gravarAssinaturaPush, consultarGrupoEnvio, quadroDeClaims, claimsVendidos, criarPedidoLoja, TABELA_FORMULARIO_PUBLICA } from "./joinerAuth.js";
@@ -667,12 +668,12 @@ function BadgesRow({ badges }) {
   );
 }
 
-function ValCell({ val, status, vencimento, emAnalise, confirmado, cog }) {
+function ValCell({ val, status, vencimento, emAnalise, confirmado, cog, id }) {
   if (!Number(val)) return <span className="zero-val">—</span>;
   const pendente = isPendente(status) && !confirmado;
   const dias = pendente && !emAnalise ? diasAtraso(vencimento) : 0;
-  const diasMulta = pendente && !emAnalise ? diasCobradosMulta(vencimento) : 0;   // sem os dias pausados da migração (14–20/11/2026)
-  const multa = isentoMulta(cog) || !diasMulta ? 0 : multaAtraso(vencimento);
+  const diasMulta = pendente && !emAnalise ? diasCobradosMulta(vencimentoDaMulta({ id }, vencimento)) : 0;   // sem os dias pausados da migração (14–20/11/2026)
+  const multa = diasMulta ? multaDoItem({ id, cog }, vencimento) : 0;
   const numStyle = emAnalise && pendente
     ? { color: "#A78BFA", fontFamily: "'DM Mono',monospace", fontSize: 12, fontWeight: 700 }
     : undefined;
@@ -1354,9 +1355,9 @@ function CegDetailView({ ceg, onVoltar, guest, user }) {
                               </div>
                             )}
                             <div className="ml-card-vals">
-                              {Number(item.valor_item) > 0 && <div className="ml-val-row"><span className="ml-val-label">item</span><ValCell val={item.valor_item} status={item.pago_item} vencimento={item.venc_item} cog={item.cog} /></div>}
-                              {Number(item.frete_inter) > 0 && <div className="ml-val-row"><span className="ml-val-label">frete</span><ValCell val={item.frete_inter} status={item.pago_frete} vencimento={item.venc_frete} cog={item.cog} /></div>}
-                              {Number(item.taxa_rf) > 0 && <div className="ml-val-row"><span className="ml-val-label">taxa RF</span><ValCell val={item.taxa_rf} status={item.pago_rf} vencimento={item.venc_rf} cog={item.cog} /></div>}
+                              {Number(item.valor_item) > 0 && <div className="ml-val-row"><span className="ml-val-label">item</span><ValCell val={item.valor_item} status={item.pago_item} vencimento={item.venc_item} id={item.id} cog={item.cog} /></div>}
+                              {Number(item.frete_inter) > 0 && <div className="ml-val-row"><span className="ml-val-label">frete</span><ValCell val={item.frete_inter} status={item.pago_frete} vencimento={item.venc_frete} id={item.id} cog={item.cog} /></div>}
+                              {Number(item.taxa_rf) > 0 && <div className="ml-val-row"><span className="ml-val-label">taxa RF</span><ValCell val={item.taxa_rf} status={item.pago_rf} vencimento={item.venc_rf} id={item.id} cog={item.cog} /></div>}
                               {total > 0 && <div className={`ml-val-total${isPendente(item.pago_item) || isPendente(item.pago_frete) || isPendente(item.pago_rf) ? "" : " ml-val-total-pago"}`}>total R${fmtBRL(total)}</div>}
                             </div>
                             {item.info_adicionais && <div className="ml-card-info"><InfoContent info={item.info_adicionais} /></div>}
@@ -2164,12 +2165,11 @@ function MasterlistTab({ user, itens, onLogin, pushAtivos = [], pendingReportIds
         if (!data) return;
         const map = {};
         const confirm = {};
-        // a demanda guarda o id do item na época do envio; o id pode mudar no sync, então também casa por ceg+nome (igual à aba Pagamentos)
-        const idsPorNome = {};
-        (itens || []).forEach(m => { (idsPorNome[`${m.ceg}::${m.nome_do_item}`] ||= []).push(m.id); });
+        // cada item da demanda vale para a própria linha; só casa por ceg+nome se o id mudou no sync (src/demandaItem.js, igual à aba Pagamentos)
+        const casa = casadorDeDemandas(itens || []);
         data.forEach(d => {
           (d.itens || []).forEach(it => {
-            const ids = new Set([it.id, ...(it.ceg && it.nome_do_item ? (idsPorNome[`${it.ceg}::${it.nome_do_item}`] || []) : [])]);
+            const ids = new Set([it.id, ...(itens || []).filter(m => casa(m, it)).map(m => m.id)]);
             ids.forEach(id => {
               if (!map[id] || (d.status === "em_analise" && map[id] !== "pago")) map[id] = d.status;
               if (d.status === "pago") {
@@ -3250,9 +3250,9 @@ function MasterlistTab({ user, itens, onLogin, pushAtivos = [], pendingReportIds
                   <tr style={item.info_adicionais?.toUpperCase().includes("REEMBOLSO") ? { outline:"2px solid rgba(220,50,50,.55)", outlineOffset:"-2px" } : {}}>
                     <td className="td-ceg"><button className="ceg-btn" onClick={() => setCegModal(item.ceg)}>{item.ceg}</button></td>
                     <td><div className="item-title"><InfoContent info={item.nome_do_item} /></div></td>
-                    <td>{guest ? <span className="zero-val">•••</span> : <ValCell val={item.valor_item} status={item.pago_item} vencimento={item.venc_item} cog={item.cog} emAnalise={pagDemandaMap[item.id]==="em_analise" || item.status === "Em análise"} confirmado={pagConfirmMap[item.id]?.item} />}</td>
-                    <td>{guest ? <span className="zero-val">•••</span> : <ValCell val={item.frete_inter} status={item.pago_frete} vencimento={item.venc_frete} cog={item.cog} emAnalise={pagDemandaMap[item.id]==="em_analise" || item.status === "Em análise"} confirmado={pagConfirmMap[item.id]?.frete} />}</td>
-                    <td>{guest ? <span className="zero-val">—</span> : (Number(item.taxa_rf) > 0 ? <ValCell val={item.taxa_rf} status={item.pago_rf} vencimento={item.venc_rf} cog={item.cog} emAnalise={pagDemandaMap[item.id]==="em_analise" || item.status === "Em análise"} confirmado={pagConfirmMap[item.id]?.rf} /> : <span className="zero-val">—</span>)}</td>
+                    <td>{guest ? <span className="zero-val">•••</span> : <ValCell val={item.valor_item} status={item.pago_item} vencimento={item.venc_item} id={item.id} cog={item.cog} emAnalise={pagDemandaMap[item.id]==="em_analise" || item.status === "Em análise"} confirmado={pagConfirmMap[item.id]?.item} />}</td>
+                    <td>{guest ? <span className="zero-val">•••</span> : <ValCell val={item.frete_inter} status={item.pago_frete} vencimento={item.venc_frete} id={item.id} cog={item.cog} emAnalise={pagDemandaMap[item.id]==="em_analise" || item.status === "Em análise"} confirmado={pagConfirmMap[item.id]?.frete} />}</td>
+                    <td>{guest ? <span className="zero-val">—</span> : (Number(item.taxa_rf) > 0 ? <ValCell val={item.taxa_rf} status={item.pago_rf} vencimento={item.venc_rf} id={item.id} cog={item.cog} emAnalise={pagDemandaMap[item.id]==="em_analise" || item.status === "Em análise"} confirmado={pagConfirmMap[item.id]?.rf} /> : <span className="zero-val">—</span>)}</td>
                     <td>
                       <div style={{ display:"flex", flexDirection:"column", gap:4 }}>
                         {showEnvio ? (
@@ -3342,9 +3342,9 @@ function MasterlistTab({ user, itens, onLogin, pushAtivos = [], pendingReportIds
                   <tr className="row-finalizado">
                     <td className="td-ceg"><button className="ceg-btn" onClick={() => setCegModal(item.ceg)}>{item.ceg}</button></td>
                     <td><div className="item-title"><InfoContent info={item.nome_do_item} /></div></td>
-                    <td>{guest ? <span className="zero-val">•••</span> : <ValCell val={item.valor_item} status={item.pago_item} vencimento={item.venc_item} cog={item.cog} emAnalise={pagDemandaMap[item.id]==="em_analise" || item.status === "Em análise"} confirmado={pagConfirmMap[item.id]?.item} />}</td>
-                    <td>{guest ? <span className="zero-val">•••</span> : <ValCell val={item.frete_inter} status={item.pago_frete} vencimento={item.venc_frete} cog={item.cog} emAnalise={pagDemandaMap[item.id]==="em_analise" || item.status === "Em análise"} confirmado={pagConfirmMap[item.id]?.frete} />}</td>
-                    <td>{guest ? <span className="zero-val">—</span> : (Number(item.taxa_rf) > 0 ? <ValCell val={item.taxa_rf} status={item.pago_rf} vencimento={item.venc_rf} cog={item.cog} emAnalise={pagDemandaMap[item.id]==="em_analise" || item.status === "Em análise"} confirmado={pagConfirmMap[item.id]?.rf} /> : <span className="zero-val">—</span>)}</td>
+                    <td>{guest ? <span className="zero-val">•••</span> : <ValCell val={item.valor_item} status={item.pago_item} vencimento={item.venc_item} id={item.id} cog={item.cog} emAnalise={pagDemandaMap[item.id]==="em_analise" || item.status === "Em análise"} confirmado={pagConfirmMap[item.id]?.item} />}</td>
+                    <td>{guest ? <span className="zero-val">•••</span> : <ValCell val={item.frete_inter} status={item.pago_frete} vencimento={item.venc_frete} id={item.id} cog={item.cog} emAnalise={pagDemandaMap[item.id]==="em_analise" || item.status === "Em análise"} confirmado={pagConfirmMap[item.id]?.frete} />}</td>
+                    <td>{guest ? <span className="zero-val">—</span> : (Number(item.taxa_rf) > 0 ? <ValCell val={item.taxa_rf} status={item.pago_rf} vencimento={item.venc_rf} id={item.id} cog={item.cog} emAnalise={pagDemandaMap[item.id]==="em_analise" || item.status === "Em análise"} confirmado={pagConfirmMap[item.id]?.rf} /> : <span className="zero-val">—</span>)}</td>
                     <td><StatusChip status={item.status} /></td>
                     <td><InfoCell info={item.info_adicionais} isOpen={isOpen} onToggleDrawer={() => setOpenDrawer(isOpen ? null : item.id)} onReport={() => setReportItem(item)} isPending={pendingReportIds.has(item.id)} /></td>
                   </tr>
@@ -3433,9 +3433,9 @@ function MasterlistTab({ user, itens, onLogin, pushAtivos = [], pendingReportIds
               )}
               {!guest && (
                 <div className="ml-card-vals">
-                  {Number(item.valor_item) > 0 && <div className="ml-val-row"><span className="ml-val-label">item</span><ValCell val={item.valor_item} status={item.pago_item} vencimento={item.venc_item} cog={item.cog} emAnalise={pagDemandaMap[item.id]==="em_analise" || item.status === "Em análise"} confirmado={pagConfirmMap[item.id]?.item} /></div>}
-                  {Number(item.frete_inter) > 0 && <div className="ml-val-row"><span className="ml-val-label">frete</span><ValCell val={item.frete_inter} status={item.pago_frete} vencimento={item.venc_frete} cog={item.cog} emAnalise={pagDemandaMap[item.id]==="em_analise" || item.status === "Em análise"} confirmado={pagConfirmMap[item.id]?.frete} /></div>}
-                  {Number(item.taxa_rf) > 0 && <div className="ml-val-row"><span className="ml-val-label">taxa RF</span><ValCell val={item.taxa_rf} status={item.pago_rf} vencimento={item.venc_rf} cog={item.cog} emAnalise={pagDemandaMap[item.id]==="em_analise" || item.status === "Em análise"} confirmado={pagConfirmMap[item.id]?.rf} /></div>}
+                  {Number(item.valor_item) > 0 && <div className="ml-val-row"><span className="ml-val-label">item</span><ValCell val={item.valor_item} status={item.pago_item} vencimento={item.venc_item} id={item.id} cog={item.cog} emAnalise={pagDemandaMap[item.id]==="em_analise" || item.status === "Em análise"} confirmado={pagConfirmMap[item.id]?.item} /></div>}
+                  {Number(item.frete_inter) > 0 && <div className="ml-val-row"><span className="ml-val-label">frete</span><ValCell val={item.frete_inter} status={item.pago_frete} vencimento={item.venc_frete} id={item.id} cog={item.cog} emAnalise={pagDemandaMap[item.id]==="em_analise" || item.status === "Em análise"} confirmado={pagConfirmMap[item.id]?.frete} /></div>}
+                  {Number(item.taxa_rf) > 0 && <div className="ml-val-row"><span className="ml-val-label">taxa RF</span><ValCell val={item.taxa_rf} status={item.pago_rf} vencimento={item.venc_rf} id={item.id} cog={item.cog} emAnalise={pagDemandaMap[item.id]==="em_analise" || item.status === "Em análise"} confirmado={pagConfirmMap[item.id]?.rf} /></div>}
                   {total > 0 && (
                     <div className={`ml-val-total${temPendente ? "" : " ml-val-total-pago"}`}>
                       total R${fmtBRL(total)}
@@ -3873,21 +3873,15 @@ function PerfilTab({ user, onUpdate, owner = false, openPagamentosSignal = 0, in
       // mesmo critério do modal "Pendências": vazio (null) também é pendente; normaliza para boolean
       const pendentes = pendentesRaw && pendentesRaw.map(i => ({ ...i, pago_item: !isPendente(i.pago_item), pago_frete: !isPendente(i.pago_frete), pago_rf: !isPendente(i.pago_rf) }));
       if (pendentes) {
-        const cfm = {};
-        (pagamentos || []).filter(d => d.status === "pago").forEach(d => {
-          (d.itens || []).filter(it => it.ceg && it.nome_do_item).forEach(it => {
-            const k = `${it.ceg}::${it.nome_do_item}`;
-            if (!cfm[k]) cfm[k] = {};
-            if (Number(it.valor_item  || 0) > 0) cfm[k].item  = true;
-            if (Number(it.frete_inter || 0) > 0) cfm[k].frete = true;
-            if (Number(it.taxa_rf     || 0) > 0) cfm[k].rf    = true;
-          });
-        });
+        // comprovante aprovado vale para a própria linha: pagar uma unidade não esconde a outra igual (src/demandaItem.js)
+        const casa = casadorDeDemandas([...(itensData || []), ...pendentes]);
+        const aprovados = (pagamentos || []).filter(d => d.status === "pago").flatMap(d => d.itens || []);
         const stillPending = pendentes.filter(i => {
-          const c = cfm[`${i.ceg}::${i.nome_do_item}`] || {};
-          return (!i.pago_item  && Number(i.valor_item ||0) > 0 && !c.item)
-              || (!i.pago_frete && Number(i.frete_inter||0) > 0 && !c.frete)
-              || (!i.pago_rf    && Number(i.taxa_rf    ||0) > 0 && !c.rf);
+          const meus = aprovados.filter(it => casa(i, it));
+          const confirmado = campo => meus.some(it => Number(it[campo] || 0) > 0);
+          return (!i.pago_item  && Number(i.valor_item ||0) > 0 && !confirmado("valor_item"))
+              || (!i.pago_frete && Number(i.frete_inter||0) > 0 && !confirmado("frete_inter"))
+              || (!i.pago_rf    && Number(i.taxa_rf    ||0) > 0 && !confirmado("taxa_rf"));
         });
         setItensPendentes(sortPendentes(stillPending));
         setPagSelecionados(new Map());
@@ -4285,8 +4279,8 @@ ${p.comprovante_url ? (() => {
         };
         // desconto de 50% na multa (src/multa.js): os valores já saem com ele; aqui é só para avisar na tela
         const avisoDesconto = itensPendentes.some(i => multaItem(i) > 0 && ((!i.pago_item && temDescontoMulta(i.venc_item)) || (!i.pago_frete && temDescontoMulta(i.venc_frete)) || (!i.pago_rf && temDescontoMulta(i.venc_rf)))) && (
-          <div role="status" style={{ background:"rgba(186,255,57,.08)", border:"1px solid rgba(186,255,57,.35)", borderRadius:8, padding:"10px 14px", marginBottom:16, fontSize:11, lineHeight:1.6, color:"#F5F0E8", fontFamily:"'DM Mono',monospace" }}>
-            <strong style={{ color:"#BAFF39" }}>50% de desconto na multa</strong> para pagamentos até {MULTA_DESCONTO.ate.slice(8, 10)}/{MULTA_DESCONTO.ate.slice(5, 7)}. Os valores abaixo já estão com o desconto.
+          <div role="status" style={{ background:"rgba(245,240,232,.04)", border:"1px solid rgba(245,240,232,.18)", borderRadius:8, padding:"10px 14px", marginBottom:16, fontSize:11, lineHeight:1.6, color:"#F5F0E8", fontFamily:"'DM Mono',monospace" }}>
+            <strong>50% de desconto na multa</strong> para pagamentos até {MULTA_DESCONTO.ate.slice(8, 10)}/{MULTA_DESCONTO.ate.slice(5, 7)}. Os valores abaixo já estão com o desconto.
           </div>
         );
         const subtotalItem = i => {

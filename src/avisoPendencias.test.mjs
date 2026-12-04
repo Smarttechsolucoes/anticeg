@@ -1,7 +1,8 @@
 import test from "node:test";
+import { casadorDeDemandas } from "./demandaItem.js";
 import assert from "node:assert/strict";
 import { lerConfigAviso, pendenciasDoAviso, totaisAviso, pendenciasFicticias, validarReporte, montarDemandaJaPaguei } from "./avisoPendenciasPuro.js";
-import { montarAvisoPendencias } from "../supabase/functions/_shared/aviso_pendencias.ts";
+import { montarAvisoPendencias, limiteAposRecusa } from "../supabase/functions/_shared/aviso_pendencias.ts";
 import { prepararEmail } from "../supabase/functions/_shared/notificacoes.ts";
 
 const AGORA = new Date("2026-12-05T15:00:00Z");
@@ -55,7 +56,7 @@ test("desconto de 50%: aviso e e-mail mostram o valor com desconto e o valor che
   const t = totaisAviso(l);
   assert.equal(t.multaCheia, t.multa * 2);
   const m = montarAvisoPendencias({ nome: "Ana", arroba: "ana", prazo: "2026-12-10", calculadoEm: "2026-12-05", urlPagamento: "https://exemplo.test/p", linhas: l });
-  for (const x of ["50% de desconto", "abandonados", "sem possibilidade de recompra"]) { assert.ok(m.html.includes(x), x); assert.ok(m.texto.includes(x), x); }
+  for (const x of ["50% de desconto", "abandonados", "sem possibilidade de recompra", "sem devolução do que já foi pago", "mantém o item", "48 horas após a recusa"]) { assert.ok(m.html.includes(x), x); assert.ok(m.texto.includes(x), x); }
   assert.ok(m.html.includes("<s "));
   const semDesconto = montarAvisoPendencias({ nome: "Ana", arroba: "ana", prazo: "2026-12-10", calculadoEm: "2026-12-05", urlPagamento: "https://exemplo.test/p", linhas: [{ ceg: "CEG", item: "Card", parte: "Item", venc: "2026-07-01", valor: 10, multa: 6 }] });
   assert.ok(!semDesconto.html.includes("50% de desconto"));
@@ -95,4 +96,36 @@ test("reportar erro: vira comprovante em análise só com as partes marcadas, se
   assert.deepEqual(depois.map(l => [l.id, l.p]), [[1, "item"], [2, "item"]]);
   assert.equal(depois[0].multa, 0);
   assert.ok(depois[1].multa > 0);
+});
+
+const CONFIG_RECUSA = JSON.stringify({ ativo: true, prazo: "2026-12-10", ate: "2026-11-15", itens: ["1:item", "1:frete"] });
+const recusada = (extra = {}) => ({ id: 7, joiner_cog: "ana", status: "rejeitado", created_at: "2026-12-09T15:00:00Z", valor_total: 40, motivo_rejeicao: null, itens: [{ id: 1, nome_do_item: "Card", valor_item: 40, frete_inter: 0, taxa_rf: 0 }], ...extra });
+
+test("comprovante recusado: 48 horas ou o fim do prazo, o que terminar depois; só para item da lista e enviado até o prazo", () => {
+  assert.equal(limiteAposRecusa(CONFIG_RECUSA, recusada(), new Date("2026-12-12T17:30:00Z")).texto, "14/12/2026 às 14:30");
+  assert.equal(limiteAposRecusa(CONFIG_RECUSA, recusada(), new Date("2026-12-05T12:00:00Z")).texto, "10/12/2026 às 23:59");
+  const agora = new Date("2026-12-12T17:30:00Z");
+  assert.equal(limiteAposRecusa(CONFIG_RECUSA, recusada({ created_at: "2026-12-11T04:00:00Z" }), agora), null, "enviado depois do prazo não ganha prazo extra");
+  assert.equal(limiteAposRecusa(CONFIG_RECUSA, recusada({ itens: [{ id: 2, valor_item: 40 }] }), agora), null, "item fora da lista");
+  assert.equal(limiteAposRecusa(CONFIG_RECUSA, recusada({ itens: [{ id: 1, valor_item: 0, taxa_rf: 5 }] }), agora), null, "parte fora da lista");
+  for (const t of [null, undefined, "x", JSON.stringify({ ativo: false, prazo: "2026-12-10", itens: ["1:item"] })]) assert.equal(limiteAposRecusa(t, recusada(), agora), null);
+});
+
+test("e-mail de recusa traz o prazo extra quando é item do aviso, e continua igual quando não é", async () => {
+  const db = config => ({ demanda: async () => recusada(), configAviso: async () => config, joinersPorCog: async () => [{ cog: "ana", nome: "Ana", email: "ana@exemplo.test" }], contarEnvios: async () => 0, registrarEnvio: async () => true });
+  const pedido = { evento: "comprovante_recusado", demanda_id: 7 }, agora = new Date("2026-12-12T17:30:00Z");
+  const com = await prepararEmail(pedido, "admin", db(CONFIG_RECUSA), agora);
+  assert.ok(com.ok && com.html.includes("14/12/2026 às 14:30") && com.html.includes("sem devolução do que já foi pago"));
+  const sem = await prepararEmail(pedido, "admin", db(null), agora);
+  assert.ok(sem.ok && !sem.html.includes("abandonado"));
+});
+
+test("pagar uma unidade não esconde a outra igual; id que sumiu ou virou outra peça vale por CEG + nome", () => {
+  const linhas = [item(1), item(2), item(3, { nome_do_item: "Outro" })];
+  const casa = casadorDeDemandas(linhas), dem = id => ({ id, ceg: "CEG", nome_do_item: "Card" });
+  assert.deepEqual(linhas.map(l => casa(l, dem(1))), [true, false, false], "id da própria peça: só aquela linha");
+  assert.deepEqual(linhas.map(l => casa(l, dem(999))), [true, true, false], "id que não existe mais");
+  assert.deepEqual(linhas.map(l => casa(l, dem(3))), [true, true, true], "id que passou a ser outra peça: não cobra nenhuma das possíveis");
+  assert.equal(casa(linhas[0], { id: 1 }), true, "demanda antiga sem CEG e nome continua valendo pelo id");
+  assert.equal(casa(linhas[1], { id: 999 }), false);
 });
