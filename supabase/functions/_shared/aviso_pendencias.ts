@@ -2,7 +2,10 @@
 // Quem escolhe destinatário e linhas é o servidor; nada aqui envia.
 
 export interface LinhaAviso { ceg: string; item: string; parte: string; venc: string; valor: number; multa: number }
-export interface DadosAviso { nome: string; arroba: string; linhas: LinhaAviso[]; prazo: string; calculadoEm: string; urlPagamento: string; whatsapp: string; teste?: boolean }
+export interface DadosAviso { nome: string; arroba: string; linhas: LinhaAviso[]; prazo: string; calculadoEm: string; urlPagamento: string; teste?: boolean }
+
+// contato para dúvidas sobre este aviso (o mesmo do aviso no site: src/avisoPendenciasPuro.js)
+const CONTATO = { nome: "staff Nath", telefone: "+55 11 94506-4480", whatsapp: "5511945064480" };
 
 const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
 const brl = (n: number) => "R$ " + Number(n || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -19,9 +22,9 @@ export function montarAvisoPendencias(d: DadosAviso): { assunto: string; html: s
   const assunto = `${marca}Pagamento em atraso: regularize até ${prazo}`;
 
   const intro = `Identificamos pagamentos em aberto no seu cadastro (@${d.arroba}) com vencimento entre 01/08/2026 e 15/11/2026:`;
-  const jaPagou = "Se algum destes pagamentos já foi feito e não foi informado ou identificado, é necessário apresentar o comprovante.";
+  const jaPagou = "Se algum destes pagamentos já foi feito e não foi informado ou identificado, é necessário apresentar o comprovante. No aviso que aparece no site, toque em “Reportar erro: já paguei”, marque o que pagou e anexe o comprovante ou informe a transação.";
   const alerta = `Após ${prazo}, todos os itens que permanecerem com pagamento em aberto serão repassados, sem possibilidade de recompra.`;
-  const comoPagar = "Para pagar ou enviar o comprovante, entre no site e abra Meu Perfil → Pagamentos. Se ainda não tem senha, use “Primeiro acesso” na tela inicial.";
+  const comoPagar = "Para pagar, entre no site e abra Meu Perfil → Pagamentos. Se ainda não tem senha, use “Primeiro acesso” na tela inicial.";
 
   const C = "background:#111111;padding:";
   const P = "margin:0;font-family:'Courier New',Courier,monospace;";
@@ -60,7 +63,8 @@ ${bloco(par(`<b style="color:#F5F0E8">Já pagou?</b> ${esc(jaPagou)}`), "14px 22
 ${bloco(`<div style="border-left:3px solid #ff6b6b;background:#2a1210;padding:12px 14px;font-family:'Courier New',Courier,monospace;font-size:13px;line-height:1.6;color:#ffd9d4"><b>Atenção:</b> ${esc(alerta)}</div>`)}
 ${bloco(`<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center"><tr><td style="background:#FF5C1A;border-radius:8px"><a href="${esc(d.urlPagamento)}" style="display:inline-block;padding:14px 26px;font-family:'Courier New',Courier,monospace;font-size:13px;font-weight:700;color:#111111;text-decoration:none">VER PENDÊNCIAS E PAGAR</a></td></tr></table>`, "14px 22px")}
 ${bloco(par(esc(comoPagar), "font-size:12px;"))}
-${bloco(par(`Dúvidas? Fale com a administração pelo WhatsApp: <a href="https://wa.me/${esc(d.whatsapp)}" style="color:#BAFF39">wa.me/${esc(d.whatsapp)}</a>`, "font-size:12px;"))}
+${bloco(par(`<b style="color:#F5F0E8">Dúvidas?</b> Fale com a ${CONTATO.nome} pelo WhatsApp e aguarde o retorno.`, "font-size:12px;text-align:center;"), "14px 22px 8px")}
+${bloco(`<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center"><tr><td style="background:#BAFF39;border-radius:8px"><a href="https://wa.me/${CONTATO.whatsapp}" style="display:inline-block;padding:12px 22px;font-family:'Courier New',Courier,monospace;font-size:13px;font-weight:700;color:#111111;text-decoration:none">WhatsApp ${CONTATO.telefone}</a></td></tr></table>`, "0 22px 6px")}
 ${bloco(par("Esta é uma mensagem automática da Anti CEG.", "font-size:11px;color:#6f6a62;"), "16px 22px 24px")}
 </table></td></tr></table></body></html>`;
 
@@ -70,7 +74,7 @@ ${bloco(par("Esta é uma mensagem automática da Anti CEG.", "font-size:11px;col
     ...d.linhas.map(l => `- ${l.item} (${l.ceg}) · ${l.parte} · venceu ${dataBR(l.venc)} · ${brl(l.valor)}${l.multa > 0 ? ` + multa ${brl(l.multa)}` : ""}`),
     "", `Em aberto: ${brl(base)}`, ...(multa > 0 ? [`Multa por atraso até ${hoje}: ${brl(multa)} (continua somando por dia)`] : []), `Total em ${hoje}: ${brl(total)}`,
     "", `PRAZO FINAL PARA REGULARIZAR: ${prazo}`, "", `Já pagou? ${jaPagou}`, "", `Atenção: ${alerta}`, "", comoPagar, d.urlPagamento, "",
-    `Dúvidas: https://wa.me/${d.whatsapp}`,
+    `Dúvidas? Fale com a ${CONTATO.nome} pelo WhatsApp ${CONTATO.telefone} (https://wa.me/${CONTATO.whatsapp}) e aguarde o retorno.`,
   ].join("\n").trim();
 
   return { assunto, html, texto };
