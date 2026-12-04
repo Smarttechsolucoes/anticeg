@@ -46,13 +46,19 @@ export const SKZOO_BUBBLE_CFG = {
   fotoGrande: true,
   resumoPedido: true,            // lista o que foi marcado antes de pagar
   itensComFoto: true,            // painel admin: visão por item, para fazer a compra
-  pagamentoAgora: true,
-  soAgora: true,                 // pagamento no ato (PIX ou cartão), sem "pagar depois"
+  pagamentoAgora: true,          // duas opções: imediato (PIX ou cartão, com comprovante) ou com prazo
   cartaoComprovante: true,       // cartão: paga no link e anexa o comprovante
+  rotulosPagamento: ["Imediato", "Com prazo"],
+  notaImediato: "A compra será realizada no dia **06 de dezembro**.",
+  textoDepois: "A compra será realizada no dia **22 de dezembro**. Mesmo que pague adiantado, o seu item será comprado apenas no dia 22, mediante estoque. O prazo de pagamento será informado em breve.",
+  modosCompra: { agora: "imediato (compra 06/12)", depois: "com prazo (compra 22/12)" },   // painel admin
   observacoes: { rotulo: "Observações", exemplo: "Ex.: se esgotar, pode trocar por outro membro" },
   // **texto** = negrito
   avisos: [
-    "Pagamento **no ato do pedido** (PIX ou cartão), com comprovante.",
+    "As compras serão feitas no dia **06** e no dia **22 de dezembro**, o estoque pode acabar caso escolha pagamento com prazo.",
+    "**Imediato:** a compra será realizada no dia 06 de dezembro.",
+    "**Com prazo:** a compra será realizada no dia 22 de dezembro.",
+    "Mesmo que pague adiantado, o seu item será comprado apenas no dia 22, mediante estoque.",
     "Alguns itens podem **esgotar** antes.",
     "Itens **aleatórios** não podem ser devolvidos nem trocados depois de abertos.",
     "Preços em reais, **sem frete**.",

@@ -27192,7 +27192,7 @@ function PrevendaTab({ user }) {
       subtitulo: "bubble house nyc  ·  stray kids",
       url: "/skzoo-bubble",
       img: "/skzoo-bubble/card.jpg",
-      tags: ["Pagar agora", "PIX ou cartão"],
+      tags: ["Imediato ou com prazo", "Compras 06/12 e 22/12"],
       info: `${SKZOO_BUBBLE_PRODUTOS.length} itens · de R$ 62 a R$ 655 · sem frete`,
     },
     {
