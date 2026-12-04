@@ -13,6 +13,7 @@ import { MAKESTAR_GRUPOS, MAKESTAR_CFG, makestarLinhas } from "./promoMakestarDa
 import { PROMO_50_MURCEKALY_PRODUTOS, PROMO_50_MURCEKALY_CFG, PROMO_50_MURCEKALY_FAIXA, fotoP50 } from "./promo50MurcekalyDados.js";
 import { WBF_PRODUTOS, WBF_CFG, fotoWbf } from "./weverseBlackFridayDados.js";
 import { FANS_PRODUTOS, FANS_PROMO_CFG, FANS_FAIXA, fotoFans } from "./fansPromoDados.js";
+import { SKZOO_BUBBLE_PRODUTOS, SKZOO_BUBBLE_CFG, fotoBubble } from "./skzooBubbleDados.js";
 import { PROMO_MURCE_50_PRODUTOS, PROMO_MURCE_50_CFG, PROMO_MURCE_50_FAIXA, fotoPm } from "./promoMurce50Dados.js";
 import { AdminAuthGate } from "./AdminAuth.jsx";
 import AdminContas from "./AdminContas.jsx";
@@ -8715,6 +8716,7 @@ function AdminTab({ owner = false, userCog = "", resetSignal = 0, calEventos, se
   const [promo50Count,       setPromo50Count]       = useState(0);
   const [wbfCount,          setWbfCount]          = useState(0);
   const [fansCount,         setFansCount]         = useState(0);
+  const [bubbleCount,       setBubbleCount]       = useState(0);
   const [popupCount,        setPopupCount]        = useState(0);
   const [bazaarInCount,     setBazaarInCount]     = useState(0);
   const [lightstickCount,   setLightstickCount]   = useState(0);
@@ -9103,6 +9105,8 @@ function AdminTab({ owner = false, userCog = "", resetSignal = 0, calEventos, se
       .then(({ count }) => { if (count != null) setWbfCount(count); });
     supabase.from("pedidos_fans_promo").select("id", { count: "exact", head: true }).neq("status", "confirmado").neq("status", "cancelado")
       .then(({ count }) => { if (count != null) setFansCount(count); });
+    supabase.from("pedidos_skzoo_bubble").select("id", { count: "exact", head: true }).neq("status", "confirmado").neq("status", "cancelado")
+      .then(({ count }) => { if (count != null) setBubbleCount(count); });
     supabase.from("pedidos_bazaar_in").select("id", { count: "exact", head: true }).neq("status", "confirmado").neq("status", "cancelado")
       .then(({ count }) => { if (count != null) setBazaarInCount(count); });
     supabase.from("pedidos_lightstick").select("id", { count: "exact", head: true }).eq("status", "aguardando")
@@ -9460,7 +9464,7 @@ function AdminTab({ owner = false, userCog = "", resetSignal = 0, calEventos, se
               </div>
               <div className="admin-sidebar-group">
                 <div className="admin-sidebar-group-label">Drops</div>
-                {nav("todos-drops", "Todos os drops", "◫", revistaCount + wmagCount + wmagLkCount + wmagDzCount + dazedHanCount + bazaarVCount + skzooOnlineCount + esqHjCount + marieClaireCount + popupCount + bazaarInCount + lightstickCount + popcornSleeveCount + singbaCount + waveMakerCount + runItCount + paperTalesCount + oddFreshCount + promo13Count + oddPopupCount + suiatsuCount + suiatsuPopupCount + smolmerchCount + murceCount + diconCount + promoMurceCount + makestarCount + promo50Count + wbfCount + fansCount)}
+                {nav("todos-drops", "Todos os drops", "◫", revistaCount + wmagCount + wmagLkCount + wmagDzCount + dazedHanCount + bazaarVCount + skzooOnlineCount + esqHjCount + marieClaireCount + popupCount + bazaarInCount + lightstickCount + popcornSleeveCount + singbaCount + waveMakerCount + runItCount + paperTalesCount + oddFreshCount + promo13Count + oddPopupCount + suiatsuCount + suiatsuPopupCount + smolmerchCount + murceCount + diconCount + promoMurceCount + makestarCount + promo50Count + wbfCount + fansCount + bubbleCount)}
               </div>
               {(temAcesso("envios") || owner) && (
               <div className="admin-sidebar-group">
@@ -10247,12 +10251,12 @@ Isso é um pagamento feito por terceiros? Confirme só se o comprovante cobrir e
         <AdminMercari pedidos={mercariPedidos} onUpdate={setMercariPedidos} />
       )}
 
-      {["revista","wmag","wmag-leeknow","dazed-seungmin","dazed-han","bazaar-v","esquire-hyunjin","marie-claire-felix","popup","bazaar-in","skzoo-rio","skzoo-online","lightstick","popcorn-sleeve","singba","wave-maker-admin","run-it-admin","paper-tales-admin","odd-fresh-admin","promo-13-admin","odd-fresh-popup-admin","suiatsu-admin","suiatsu-popup-admin","smolmerch","murce-itens","dicon-origin","promo-murce-50","promo-makestar","promo-50-murcekaly","weverse-black-friday","fans-promo"].includes(adminMainTab) && (
+      {["revista","wmag","wmag-leeknow","dazed-seungmin","dazed-han","bazaar-v","esquire-hyunjin","marie-claire-felix","popup","bazaar-in","skzoo-rio","skzoo-online","lightstick","popcorn-sleeve","singba","wave-maker-admin","run-it-admin","paper-tales-admin","odd-fresh-admin","promo-13-admin","odd-fresh-popup-admin","suiatsu-admin","suiatsu-popup-admin","smolmerch","murce-itens","dicon-origin","promo-murce-50","promo-makestar","promo-50-murcekaly","weverse-black-friday","fans-promo","skzoo-bubble"].includes(adminMainTab) && (
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:10, flexWrap:"wrap", marginBottom:4 }}>
           <button onClick={() => setAdminMainTab("todos-drops")} style={{ display:"flex", alignItems:"center", gap:6, background:"none", border:"none", color:"rgba(245,240,232,.3)", fontFamily:"'DM Mono',monospace", fontSize:10, cursor:"pointer", marginBottom:0, padding:"4px 0", letterSpacing:".04em" }}>
             ← Todos os drops
           </button>
-            <ExportarPedidosDrop dropId={adminMainTab} label={{ "revista":"Revista Nylon", "wmag":"W Magazine Hyunjin", "wmag-leeknow":"W Magazine Lee Know", "dazed-seungmin":"Dazed & Confused Seungmin", "dazed-han":"Dazed & Confused Han", "bazaar-v":"Bazaar V","esquire-hyunjin":"Esquire Hyunjin", "marie-claire-felix":"Marie Claire Felix", "popup":"Pop-up This & That", "bazaar-in":"Bazaar IN", "skzoo-rio":"SKZOO Pop-up Rio", "skzoo-online":"SKZOO EAAW Online","lightstick":"Lightstick SKZ", "popcorn-sleeve":"Pop-corn Sleeve", "singba":"SINGBA", "wave-maker-admin":"WAVE MAKER", "run-it-admin":"RUN IT VOL 2", "paper-tales-admin":PT_CFG.titulo, "odd-fresh-admin":ODD_CFG.titulo, "promo-13-admin":PROMO13_CFG.titulo, "odd-fresh-popup-admin":ODD_POPUP_CFG.titulo, "suiatsu-admin":SUIATSU_CFG.titulo, "suiatsu-popup-admin":SUIATSU_POPUP_CFG.titulo, "smolmerch":"Smol Merch", "murce-itens":"Murcekaly Itens", "dicon-origin":"DICON x D'FESTA THE ORIGIN", "promo-murce-50":"PROMO-MURCE-50", "promo-makestar":"PROMO MAKESTAR", "promo-50-murcekaly":"PROMO 50 MURCEKALY", "weverse-black-friday":"WEVERSE BLACK FRIDAY", "fans-promo":"FANS PROMO" }[adminMainTab]} />
+            <ExportarPedidosDrop dropId={adminMainTab} label={{ "revista":"Revista Nylon", "wmag":"W Magazine Hyunjin", "wmag-leeknow":"W Magazine Lee Know", "dazed-seungmin":"Dazed & Confused Seungmin", "dazed-han":"Dazed & Confused Han", "bazaar-v":"Bazaar V","esquire-hyunjin":"Esquire Hyunjin", "marie-claire-felix":"Marie Claire Felix", "popup":"Pop-up This & That", "bazaar-in":"Bazaar IN", "skzoo-rio":"SKZOO Pop-up Rio", "skzoo-online":"SKZOO EAAW Online","lightstick":"Lightstick SKZ", "popcorn-sleeve":"Pop-corn Sleeve", "singba":"SINGBA", "wave-maker-admin":"WAVE MAKER", "run-it-admin":"RUN IT VOL 2", "paper-tales-admin":PT_CFG.titulo, "odd-fresh-admin":ODD_CFG.titulo, "promo-13-admin":PROMO13_CFG.titulo, "odd-fresh-popup-admin":ODD_POPUP_CFG.titulo, "suiatsu-admin":SUIATSU_CFG.titulo, "suiatsu-popup-admin":SUIATSU_POPUP_CFG.titulo, "smolmerch":"Smol Merch", "murce-itens":"Murcekaly Itens", "dicon-origin":"DICON x D'FESTA THE ORIGIN", "promo-murce-50":"PROMO-MURCE-50", "promo-makestar":"PROMO MAKESTAR", "promo-50-murcekaly":"PROMO 50 MURCEKALY", "weverse-black-friday":"WEVERSE BLACK FRIDAY", "fans-promo":"FANS PROMO", "skzoo-bubble":"SKZOO INSIDE BUBBLE" }[adminMainTab]} />
         </div>
       )}
       {adminMainTab === "revista"   && <AdminRevista  onCountChange={setRevistaCount} />}
@@ -10286,7 +10290,8 @@ Isso é um pagamento feito por terceiros? Confirme só se o comprovante cobrir e
       {adminMainTab === "promo-50-murcekaly" && <AdminSmolMerch cfg={PROMO_50_MURCEKALY_CFG} produtos={PROMO_50_MURCEKALY_PRODUTOS} fotoDe={fotoP50} onCountChange={setPromo50Count} />}
       {adminMainTab === "weverse-black-friday" && <AdminSmolMerch cfg={WBF_CFG} produtos={WBF_PRODUTOS} onCountChange={setWbfCount} />}
       {adminMainTab === "fans-promo" && <AdminSmolMerch cfg={FANS_PROMO_CFG} produtos={FANS_PRODUTOS} fotoDe={fotoFans} onCountChange={setFansCount} />}
-      {adminMainTab === "todos-drops"      && <AdminTodosDrops onNav={setAdminMainTab} revistaCount={revistaCount} wmagCount={wmagCount} wmagLkCount={wmagLkCount} wmagDzCount={wmagDzCount} dazedHanCount={dazedHanCount} bazaarVCount={bazaarVCount} skzooOnlineCount={skzooOnlineCount} esqHjCount={esqHjCount} marieClaireCount={marieClaireCount} popupCount={popupCount} bazaarInCount={bazaarInCount} lightstickCount={lightstickCount} popcornSleeveCount={popcornSleeveCount} singbaCount={singbaCount} waveMakerCount={waveMakerCount} runItCount={runItCount} paperTalesCount={paperTalesCount} oddFreshCount={oddFreshCount} promo13Count={promo13Count} oddPopupCount={oddPopupCount} suiatsuCount={suiatsuCount} suiatsuPopupCount={suiatsuPopupCount} smolmerchCount={smolmerchCount} murceCount={murceCount} diconCount={diconCount} promoMurceCount={promoMurceCount} makestarCount={makestarCount} promo50Count={promo50Count} wbfCount={wbfCount} fansCount={fansCount} dropsStats={dropsStats} />}
+      {adminMainTab === "skzoo-bubble" && <AdminSmolMerch cfg={SKZOO_BUBBLE_CFG} produtos={SKZOO_BUBBLE_PRODUTOS} fotoDe={fotoBubble} onCountChange={setBubbleCount} />}
+      {adminMainTab === "todos-drops"      && <AdminTodosDrops onNav={setAdminMainTab} revistaCount={revistaCount} wmagCount={wmagCount} wmagLkCount={wmagLkCount} wmagDzCount={wmagDzCount} dazedHanCount={dazedHanCount} bazaarVCount={bazaarVCount} skzooOnlineCount={skzooOnlineCount} esqHjCount={esqHjCount} marieClaireCount={marieClaireCount} popupCount={popupCount} bazaarInCount={bazaarInCount} lightstickCount={lightstickCount} popcornSleeveCount={popcornSleeveCount} singbaCount={singbaCount} waveMakerCount={waveMakerCount} runItCount={runItCount} paperTalesCount={paperTalesCount} oddFreshCount={oddFreshCount} promo13Count={promo13Count} oddPopupCount={oddPopupCount} suiatsuCount={suiatsuCount} suiatsuPopupCount={suiatsuPopupCount} smolmerchCount={smolmerchCount} murceCount={murceCount} diconCount={diconCount} promoMurceCount={promoMurceCount} makestarCount={makestarCount} promo50Count={promo50Count} wbfCount={wbfCount} fansCount={fansCount} bubbleCount={bubbleCount} dropsStats={dropsStats} />}
       {adminMainTab === "claims-admin" && <AdminClaims pendentesInit={claimsAdminPendentes} onPendentesChange={setClaimsAdminPendentes} />}
 
       {adminMainTab === "storage" && owner && (() => {
@@ -25733,6 +25738,7 @@ function ExportarPedidosDrop({ dropId, label }) {
     "promo-50-murcekaly": { tabela:"pedidos_promo_50_murcekaly", linhas:smolmerchLinhas },
     "weverse-black-friday": { tabela:"pedidos_weverse_black_friday", linhas:smolmerchLinhas },
     "fans-promo": { tabela:"pedidos_fans_promo", linhas:smolmerchLinhas },
+    "skzoo-bubble": { tabela:"pedidos_skzoo_bubble", linhas:smolmerchLinhas },
     "popup":   { tabela:"pedidos_popup",   linhas:p => (p.itens || []).flatMap(i => rep(i.qtd || 1, `${i.item_nome}${i.versao ? " (" + i.versao + ")" : ""} [wk ${i.week}]`, POPUP_ITEMS.find(x => x.id === i.item_id)?.preco ?? null)) },
     "bazaar-in": { tabela:"pedidos_bazaar_in", linhas:p => [["capaA", p.capa_a], ["capaB", p.capa_b], ["capaC", p.capa_c], ["caixaF", p.caixa_f], ["caixaG", p.caixa_g]].flatMap(([id, q]) => { const b = BAZAAR_IN_TODOS.find(x => x.id === id); return rep(q, b.label, b.preco); }) },
     "lightstick":     { tabela:"pedidos_lightstick",     linhas:() => [{ item:"Lightstick SKZ", preco:450 }] },
@@ -25877,7 +25883,7 @@ function AdminRecrutadores() {
 }
 
 // ── Admin Todos os Drops ────────────────────────────────────────
-function AdminTodosDrops({ onNav, revistaCount, wmagCount, wmagLkCount, wmagDzCount, dazedHanCount, bazaarVCount, skzooOnlineCount, esqHjCount, marieClaireCount, popupCount, bazaarInCount, lightstickCount, popcornSleeveCount, singbaCount, waveMakerCount, runItCount, paperTalesCount, oddFreshCount, promo13Count, oddPopupCount, suiatsuCount, suiatsuPopupCount, smolmerchCount, murceCount, diconCount, promoMurceCount, makestarCount, promo50Count, wbfCount, fansCount, dropsStats }) {
+function AdminTodosDrops({ onNav, revistaCount, wmagCount, wmagLkCount, wmagDzCount, dazedHanCount, bazaarVCount, skzooOnlineCount, esqHjCount, marieClaireCount, popupCount, bazaarInCount, lightstickCount, popcornSleeveCount, singbaCount, waveMakerCount, runItCount, paperTalesCount, oddFreshCount, promo13Count, oddPopupCount, suiatsuCount, suiatsuPopupCount, smolmerchCount, murceCount, diconCount, promoMurceCount, makestarCount, promo50Count, wbfCount, fansCount, bubbleCount, dropsStats }) {
   const mono = "'DM Mono',monospace";
   const agora = new Date();
   const DROPS = [
@@ -25895,6 +25901,7 @@ function AdminTodosDrops({ onNav, revistaCount, wmagCount, wmagLkCount, wmagDzCo
     { id:"promo-makestar",  label:"PROMO MAKESTAR", icon:"◈", count:makestarCount,   tipo:"externo",  cor:"rgba(245,240,232,.7)", aberto:!MAKESTAR_CFG.bloqueado && (!MAKESTAR_CFG.deadline || agora <= MAKESTAR_CFG.deadline) },
     { id:"promo-50-murcekaly", label:"PROMO 50 MURCEKALY", icon:"◈", count:promo50Count, tipo:"externo", cor:"rgba(245,240,232,.7)", aberto:!PROMO_50_MURCEKALY_CFG.bloqueado && (!PROMO_50_MURCEKALY_CFG.deadline || agora <= PROMO_50_MURCEKALY_CFG.deadline) },
     { id:"weverse-black-friday", label:"WEVERSE BLACK FRIDAY", icon:"◈", count:wbfCount, tipo:"externo", cor:"rgba(245,240,232,.7)", aberto:!WBF_CFG.bloqueado && (!WBF_CFG.deadline || agora <= WBF_CFG.deadline) },
+    { id:"skzoo-bubble", label:"SKZOO INSIDE BUBBLE", icon:"◈", count:bubbleCount, tipo:"externo", cor:"rgba(245,240,232,.7)", aberto:!SKZOO_BUBBLE_CFG.bloqueado && (!SKZOO_BUBBLE_CFG.deadline || agora <= SKZOO_BUBBLE_CFG.deadline) },
     { id:"fans-promo", label:"FANS PROMO", icon:"◈", count:fansCount, tipo:"externo", cor:"rgba(245,240,232,.7)", aberto:!FANS_PROMO_CFG.bloqueado && (!FANS_PROMO_CFG.deadline || agora <= FANS_PROMO_CFG.deadline) },
     { id:"murce-itens",     label:"Murcekaly Itens",     icon:"◈", count:murceCount,      tipo:"externo",  cor:"rgba(245,240,232,.7)" , aberto:agora <= PHOTOCARD_CFG.deadline },
     { id:"popup",            label:"Pop-up This & That",  icon:"◉", count:popupCount,       tipo:"externo",  cor:"rgba(245,240,232,.7)" , aberto:POPUP_WEEKS.some(w => agora <= w.deadline) },
@@ -27176,6 +27183,18 @@ function PrevendaTab({ user }) {
   const singbaAberto = now <= SINGBA_DEADLINE;
 
   const formularios = [
+    {
+      key: "skzoo-bubble",
+      ativo: !SKZOO_BUBBLE_CFG.deadline || now <= SKZOO_BUBBLE_CFG.deadline,
+      fechado: SKZOO_BUBBLE_CFG.bloqueado,
+      emBreve: SKZOO_BUBBLE_CFG.bloqueado,
+      titulo: "SKZOO INSIDE BUBBLE",
+      subtitulo: "bubble house nyc  ·  stray kids",
+      url: "/skzoo-bubble",
+      img: "/skzoo-bubble/card.jpg",
+      tags: ["Pagar agora", "PIX ou cartão"],
+      info: `${SKZOO_BUBBLE_PRODUTOS.length} itens · de R$ 62 a R$ 655 · sem frete`,
+    },
     {
       key: "murce-itens",
       ativo: now <= PHOTOCARD_CFG.deadline,
@@ -28777,6 +28796,7 @@ function AppPrincipal() {
   if (window.location.pathname === "/smolmerch") return <ExigeContaAtiva><SmolMerchFormPage pixKey={PIX_KEY} /></ExigeContaAtiva>;
   if (window.location.pathname === "/dicon-origin") return <ExigeContaAtiva><DiconOriginFormPage pixKey={PIX_KEY} /></ExigeContaAtiva>;
   if (window.location.pathname === "/fans-promo") return <ExigeContaAtiva><SmolMerchFormPage pixKey={PIX_KEY} cfg={FANS_PROMO_CFG} produtos={FANS_PRODUTOS} fotoDe={fotoFans} /></ExigeContaAtiva>;
+  if (window.location.pathname === "/skzoo-bubble") return <ExigeContaAtiva><SmolMerchFormPage pixKey={PIX_KEY} cfg={SKZOO_BUBBLE_CFG} produtos={SKZOO_BUBBLE_PRODUTOS} fotoDe={fotoBubble} /></ExigeContaAtiva>;
   if (window.location.pathname === "/weverse-black-friday") return <ExigeContaAtiva><SmolMerchFormPage pixKey={PIX_KEY} cfg={WBF_CFG} produtos={WBF_PRODUTOS} fotoDe={fotoWbf} /></ExigeContaAtiva>;
   if (window.location.pathname === "/promo-50-murcekaly") return <ExigeContaAtiva><SmolMerchFormPage pixKey={PIX_KEY} cfg={PROMO_50_MURCEKALY_CFG} produtos={PROMO_50_MURCEKALY_PRODUTOS} fotoDe={fotoP50} /></ExigeContaAtiva>;
   if (window.location.pathname === "/promo-makestar") return <ExigeContaAtiva><PromoMakestarFormPage pixKey={PIX_KEY} /></ExigeContaAtiva>;

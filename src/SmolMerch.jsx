@@ -5,11 +5,12 @@ import { enviarComprovante as enviarArquivoSeguro, abrirComprovante } from "./co
 import { criarPedidoLoja, JOINERS_AUTH_ATIVO } from "./joinerAuth.js";
 import { tabelaQ4, tabelaPublica, meusIdsFechados } from "./pedidosFechados.js";
 import { SMOLMERCH_PRODUTOS, SMOLMERCH_OPCOES, SMOLMERCH_CFG, fmtReais, foto } from "./smolmerchDados.js";
+import { estiloDoTema, BARRA_DO_SITE } from "./temaForm.js";
 
 const mono = "'DM Mono',monospace";
 
 function Qty({ valor, onMenos, onMais, maisDesligado = false, compacto = false }) {
-  const b = { width: compacto ? 30 : 32, height: compacto ? 30 : 32, borderRadius: "50%", border: "1px solid rgba(245,240,232,.2)", background: "transparent", color: "var(--offwhite)", fontSize: 18, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" };
+  const b = { width: compacto ? 30 : 32, height: compacto ? 30 : 32, borderRadius: "50%", border: "1px solid var(--sm-t20, rgba(245,240,232,.2))", background: "transparent", color: "var(--offwhite)", fontSize: 18, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" };
   return (
     <div style={{ display: "flex", alignItems: "center", gap: compacto ? 6 : 10, justifyContent: compacto ? "space-between" : "flex-start", width: compacto ? "100%" : undefined, minHeight: compacto ? 34 : undefined }}>
       <button type="button" aria-label="diminuir" onClick={onMenos} style={b}>−</button>
@@ -21,10 +22,10 @@ function Qty({ valor, onMenos, onMais, maisDesligado = false, compacto = false }
 
 // topo do card do produto: miniatura ao lado do nome ou, com fotoGrande, a foto inteira em largura total
 function CabProduto({ p, fotoDe, grande, onZoom, compacto = false }) {
-  const img = { cursor: "zoom-in", background: "rgba(245,240,232,.06)" };
+  const img = { cursor: "zoom-in", background: "var(--sm-f06, rgba(245,240,232,.06))" };
   // regras específicas do produto (opcional): p.avisos = ["texto", ...]
   const notas = p.avisos?.length ? (
-    <div style={{ margin: "0 14px 10px", padding: "8px 10px", borderRadius: 8, background: "rgba(255,92,26,.07)", border: "1px solid rgba(255,92,26,.2)", fontFamily: mono, fontSize: 10, lineHeight: 1.7, color: "rgba(245,240,232,.7)" }}>
+    <div style={{ margin: "0 14px 10px", padding: "8px 10px", borderRadius: 8, background: "rgba(255,92,26,.07)", border: "1px solid rgba(255,92,26,.2)", fontFamily: mono, fontSize: 10, lineHeight: 1.7, color: "var(--sm-t70, rgba(245,240,232,.7))" }}>
       {p.avisos.map((a, i) => <div key={i}>☆ {a}</div>)}
     </div>
   ) : null;
@@ -121,7 +122,7 @@ function PainelPublico({ aba, cfg, produtos, meuSocial = "" }) {
     return () => { vivo = false; clearInterval(t); };
   }, [cfg.tabela]);
 
-  if (!pedidos) return <div style={{ fontFamily: mono, fontSize: 11, color: "rgba(245,240,232,.3)", padding: "20px 0", textAlign: "center" }}>carregando...</div>;
+  if (!pedidos) return <div style={{ fontFamily: mono, fontSize: 11, color: "var(--sm-t30, rgba(245,240,232,.3))", padding: "20px 0", textAlign: "center" }}>carregando...</div>;
 
   const hora = d => new Date(d).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
   // pedidos feitos antes da abertura (testes) ficam fora das abas públicas até a hora de abrir; depois aparecem com o horário da abertura (o painel admin mantém o horário real)
@@ -140,16 +141,16 @@ function PainelPublico({ aba, cfg, produtos, meuSocial = "" }) {
       {lista.map(p => {
         const meu = meusIds[p.id];
         return (
-        <div key={p.id} style={{ background: meu ? "rgba(255,92,26,.06)" : "rgba(245,240,232,.03)", border: `1px solid ${meu ? "rgba(255,92,26,.35)" : "rgba(245,240,232,.08)"}`, borderRadius: 12, padding: "12px 14px", opacity: p.status === "cancelado" ? .6 : 1 }}>
+        <div key={p.id} style={{ background: meu ? "rgba(255,92,26,.06)" : "var(--sm-t03, rgba(245,240,232,.03))", border: `1px solid ${meu ? "rgba(255,92,26,.35)" : "var(--sm-t08, rgba(245,240,232,.08))"}`, borderRadius: 12, padding: "12px 14px", opacity: p.status === "cancelado" ? .6 : 1 }}>
           <div style={{ display: "flex", justifyContent: "space-between", fontFamily: mono, fontSize: 11, marginBottom: 6 }}>
             <span style={{ fontWeight: 700 }}>{meu ? <>{meu} <span style={{ fontSize: 9, fontWeight: 400, color: "var(--laranja)", border: "1px solid rgba(255,92,26,.45)", borderRadius: 10, padding: "1px 7px", marginLeft: 4 }}>seu pedido{comPosicao && posDe[p.id] ? ` · posição #${posDe[p.id]} de ${ordem.length}` : ""}</span></> : "@***"}</span>
-            <span style={{ color: "rgba(245,240,232,.4)" }}>{horaDe(p)}</span>
+            <span style={{ color: "var(--sm-t40, rgba(245,240,232,.4))" }}>{horaDe(p)}</span>
           </div>
           {(p.itens || []).map((i, k) => (
-            <div key={k} style={{ fontFamily: mono, fontSize: 10, lineHeight: 1.8, color: "rgba(245,240,232,.65)" }}>☆ {i.qtd}× {i.produto} — {i.opcao}{Number(i.prereserva) > 0 && <span style={{ color: "#FF9F40" }}> ({i.prereserva} pré-reserva)</span>}</div>
+            <div key={k} style={{ fontFamily: mono, fontSize: 10, lineHeight: 1.8, color: "var(--sm-t65, rgba(245,240,232,.65))" }}>☆ {i.qtd}× {i.produto} — {i.opcao}{Number(i.prereserva) > 0 && <span style={{ color: "#FF9F40" }}> ({i.prereserva} pré-reserva)</span>}</div>
           ))}
           <div style={{ display: "flex", justifyContent: "space-between", fontFamily: mono, fontSize: 10, marginTop: 6 }}>
-            <span style={{ color: p.status === "confirmado" ? "#4ade80" : p.status === "cancelado" ? "#ff6b6b" : "rgba(245,240,232,.4)" }}>{p.status === "confirmado" ? "confirmado" : p.status === "cancelado" ? "cancelado" : "aguardando confirmação"}</span>
+            <span style={{ color: p.status === "confirmado" ? "#4ade80" : p.status === "cancelado" ? "#ff6b6b" : "var(--sm-t40, rgba(245,240,232,.4))" }}>{p.status === "confirmado" ? "confirmado" : p.status === "cancelado" ? "cancelado" : "aguardando confirmação"}</span>
             <span style={{ color: "var(--laranja)", fontWeight: 700 }}>{p.qtd_total} un · {fmtReais(p.valor_total)}</span>
           </div>
         </div>
@@ -157,19 +158,19 @@ function PainelPublico({ aba, cfg, produtos, meuSocial = "" }) {
       })}
     </div>
   );
-  const vazio = <div style={{ fontFamily: mono, fontSize: 12, color: "rgba(245,240,232,.35)", textAlign: "center", padding: "30px 0" }}>Nenhum pedido ainda.</div>;
+  const vazio = <div style={{ fontFamily: mono, fontSize: 12, color: "var(--sm-t35, rgba(245,240,232,.35))", textAlign: "center", padding: "30px 0" }}>Nenhum pedido ainda.</div>;
 
   if (aba === "aovivo") {
     return (
       <div>
-        <div style={{ display: "flex", justifyContent: "space-between", fontFamily: mono, fontSize: 10, color: "rgba(245,240,232,.4)", marginBottom: 14 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", fontFamily: mono, fontSize: 10, color: "var(--sm-t40, rgba(245,240,232,.4))", marginBottom: 14 }}>
           <span><span style={{ color: "#4ade80" }}>●</span> AO VIVO · atualiza a cada 15s</span>
           <span>{validos.length} pedido{validos.length !== 1 ? "s" : ""} · {validos.reduce((a, p) => a + (Number(p.qtd_total) || 0), 0)} un</span>
         </div>
         {soMeu && meuSocial && (() => {
           const minhas = ordem.map((p, i) => ({ id: p.id, pos: i + 1 })).filter(x => meusIds[x.id]);
           return (
-            <div style={{ background: "rgba(255,92,26,.07)", border: "1px solid rgba(255,92,26,.25)", borderRadius: 10, padding: "12px 14px", marginBottom: 14, fontFamily: mono, fontSize: 11, lineHeight: 1.7, color: "rgba(245,240,232,.8)" }}>
+            <div style={{ background: "rgba(255,92,26,.07)", border: "1px solid rgba(255,92,26,.25)", borderRadius: 10, padding: "12px 14px", marginBottom: 14, fontFamily: mono, fontSize: 11, lineHeight: 1.7, color: "var(--sm-t80, rgba(245,240,232,.8))" }}>
               {minhas.length
                 ? <>☆ {minhas.length === 1 ? "Seu pedido está na" : "Seus pedidos estão nas"} <strong>posição {minhas.map(x => "#" + x.pos).join(", ")}</strong> de {ordem.length} (ordem de chegada, sem contar cancelados).</>
                 : <>☆ Você ainda não tem pedido na fila.</>}
@@ -177,14 +178,14 @@ function PainelPublico({ aba, cfg, produtos, meuSocial = "" }) {
           );
         })()}
         {validos.length ? cartoes(validos, soMeu) : vazio}
-        {atualizado && <div style={{ fontFamily: mono, fontSize: 9, color: "rgba(245,240,232,.25)", textAlign: "center", marginTop: 14 }}>atualizado às {atualizado.toLocaleTimeString("pt-BR")}</div>}
+        {atualizado && <div style={{ fontFamily: mono, fontSize: 9, color: "var(--sm-t25, rgba(245,240,232,.25))", textAlign: "center", marginTop: 14 }}>atualizado às {atualizado.toLocaleTimeString("pt-BR")}</div>}
       </div>
     );
   }
 
   return (
     <div>
-      <div style={{ background: "rgba(255,92,26,.07)", border: "1px solid rgba(255,92,26,.2)", borderRadius: 10, padding: "12px 14px", marginBottom: 16, fontFamily: mono, fontSize: 11, lineHeight: 1.7, color: "rgba(245,240,232,.75)" }}>
+      <div style={{ background: "rgba(255,92,26,.07)", border: "1px solid rgba(255,92,26,.2)", borderRadius: 10, padding: "12px 14px", marginBottom: 16, fontFamily: mono, fontSize: 11, lineHeight: 1.7, color: "var(--sm-t75, rgba(245,240,232,.75))" }}>
         ☆ Seu item estará disponível para o pagamento <strong>somente após a confirmação da seller</strong>.
       </div>
       {soMeu ? (() => {
@@ -192,15 +193,15 @@ function PainelPublico({ aba, cfg, produtos, meuSocial = "" }) {
         const meus = publicos.filter(p => meusIds[p.id]);
         return (
           <>
-            <div style={{ fontFamily: mono, fontSize: 10, color: "rgba(245,240,232,.4)", marginBottom: 14 }}>MEUS PEDIDOS · {meus.length} pedido{meus.length !== 1 ? "s" : ""}</div>
+            <div style={{ fontFamily: mono, fontSize: 10, color: "var(--sm-t40, rgba(245,240,232,.4))", marginBottom: 14 }}>MEUS PEDIDOS · {meus.length} pedido{meus.length !== 1 ? "s" : ""}</div>
             {!meuSocial
-              ? <div style={{ fontFamily: mono, fontSize: 12, color: "rgba(245,240,232,.35)", textAlign: "center", padding: "30px 0" }}>Entre na sua conta para ver os seus pedidos.</div>
-              : meus.length ? cartoes(meus) : <div style={{ fontFamily: mono, fontSize: 12, color: "rgba(245,240,232,.35)", textAlign: "center", padding: "30px 0" }}>Você ainda não fez nenhum pedido.</div>}
+              ? <div style={{ fontFamily: mono, fontSize: 12, color: "var(--sm-t35, rgba(245,240,232,.35))", textAlign: "center", padding: "30px 0" }}>Entre na sua conta para ver os seus pedidos.</div>
+              : meus.length ? cartoes(meus) : <div style={{ fontFamily: mono, fontSize: 12, color: "var(--sm-t35, rgba(245,240,232,.35))", textAlign: "center", padding: "30px 0" }}>Você ainda não fez nenhum pedido.</div>}
           </>
         );
       })() : (
         <>
-          <div style={{ fontFamily: mono, fontSize: 10, color: "rgba(245,240,232,.4)", marginBottom: 14 }}>HISTÓRICO · {publicos.length} pedido{publicos.length !== 1 ? "s" : ""}</div>
+          <div style={{ fontFamily: mono, fontSize: 10, color: "var(--sm-t40, rgba(245,240,232,.4))", marginBottom: 14 }}>HISTÓRICO · {publicos.length} pedido{publicos.length !== 1 ? "s" : ""}</div>
           {publicos.length ? cartoes(publicos) : vazio}
         </>
       )}
@@ -231,6 +232,8 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
   const [secao,       setSecao]       = useState(cfg.secoes?.[0] || null);
   // cfg.confirmacao (opcional): texto de uma caixa que precisa estar marcada para enviar o pedido
   const [ciente,      setCiente]      = useState(false);
+  // cfg.observacoes (opcional): { rotulo, exemplo } = campo de texto livre, gravado na coluna "observacoes" do pedido
+  const [obs,         setObs]         = useState("");
   // cfg.dadosTravados: quem está logada vê os dados do cadastro travados, com o botão "Editar" (vale só para este pedido), como no DICON
   const [logado]                      = useState(() => { try { return !!JSON.parse(localStorage.getItem("anticeg_user_v2"))?.cog; } catch { return false; } });
   const [editando,    setEditando]    = useState(false);
@@ -342,6 +345,7 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
 
     const { error } = await criarPedidoLoja(cfg.tabela, {
       id, nome: nome.trim(), email: email.trim(), social: social.trim() || null,
+      ...(cfg.observacoes && obs.trim() ? { observacoes: obs.trim().slice(0, 500) } : {}),
       itens: escolhidos.map(o => ({ id: o.id, produto: o.produto, opcao: o.label, preco: o.preco, qtd: qtds[o.id], ...(preDe(o, qtds[o.id]) > 0 ? { prereserva: preDe(o, qtds[o.id]) } : {}) })),
       qtd_total: qtdTotal, valor_total: total,
       forma_pagamento: soPre ? "depois" : pagamento, comprovante_url: comprovanteUrl,
@@ -354,16 +358,16 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
     setStatus("sucesso");
   }
 
-  const inputStyle = { width: "100%", background: "rgba(245,240,232,.06)", border: "1px solid rgba(245,240,232,.12)", borderRadius: 8, padding: "10px 14px", color: "var(--offwhite)", fontFamily: mono, fontSize: 13, outline: "none", boxSizing: "border-box" };
-  const labelStyle = { fontFamily: mono, fontSize: 10, letterSpacing: "1.5px", color: "rgba(245,240,232,.4)", textTransform: "uppercase", marginBottom: 6, display: "block" };
+  const inputStyle = { width: "100%", background: "var(--sm-f06, rgba(245,240,232,.06))", border: "1px solid var(--sm-t12, rgba(245,240,232,.12))", borderRadius: 8, padding: "10px 14px", color: "var(--offwhite)", fontFamily: mono, fontSize: 13, outline: "none", boxSizing: "border-box" };
+  const labelStyle = { fontFamily: mono, fontSize: 10, letterSpacing: "1.5px", color: "var(--sm-t40, rgba(245,240,232,.4))", textTransform: "uppercase", marginBottom: 6, display: "block" };
   // campo travado fica mais apagado e sem cursor de digitação; sem nome ou e-mail (cadastro incompleto) os campos ficam livres
-  const campo = trava => trava ? { ...inputStyle, background: "rgba(245,240,232,.03)", color: "rgba(245,240,232,.7)", cursor: "default" } : inputStyle;
+  const campo = trava => trava ? { ...inputStyle, background: "var(--sm-f03, rgba(245,240,232,.03))", color: "var(--sm-t70, rgba(245,240,232,.7))", cursor: "default" } : inputStyle;
   const travado = !!cfg.dadosTravados && logado && cadastroCompleto && !editando && !!nome.trim() && !!email.trim();
-  const caixa = { background: "rgba(245,240,232,.04)", border: "1px solid rgba(245,240,232,.1)", borderRadius: 10, padding: "14px 16px", fontFamily: mono, fontSize: 11, color: "rgba(245,240,232,.6)", lineHeight: 1.7 };
+  const caixa = { background: "var(--sm-f04, rgba(245,240,232,.04))", border: "1px solid var(--sm-t10, rgba(245,240,232,.1))", borderRadius: 10, padding: "14px 16px", fontFamily: mono, fontSize: 11, color: "var(--sm-t60, rgba(245,240,232,.6))", lineHeight: 1.7 };
   // botão de reserva do pagamento no cartão (só no fluxo com comprovante do cartão): aparece na tela do cartão e junto de qualquer erro de envio
   const botaoLinkErro = (
     <a href={cfg.linkCartao || "https://linknabio.gg/anticeg-comu"} target="_blank" rel="noopener noreferrer"
-      style={{ display: "block", textAlign: "center", padding: "10px 12px", borderRadius: 8, border: "1px dashed rgba(245,240,232,.3)", color: "rgba(245,240,232,.8)", fontFamily: mono, fontSize: 11, lineHeight: 1.5, textDecoration: "none" }}>
+      style={{ display: "block", textAlign: "center", padding: "10px 12px", borderRadius: 8, border: "1px dashed var(--sm-t30, rgba(245,240,232,.3))", color: "var(--sm-t80, rgba(245,240,232,.8))", fontFamily: mono, fontSize: 11, lineHeight: 1.5, textDecoration: "none" }}>
       Em caso de erro, esse é o link do pagamento no cartão →
       <div style={{ marginTop: 4, color: "var(--laranja)", textDecoration: "underline", wordBreak: "break-all" }}>{cfg.linkCartao || "https://linknabio.gg/anticeg-comu"}</div>
     </a>
@@ -378,7 +382,7 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
         const on = secao === nome, c = contSecao(nome);
         return (
           <button key={nome} type="button" onClick={() => setSecao(nome)}
-            style={{ flex: "1 1 0", minWidth: 96, padding: "10px 8px", borderRadius: 8, border: `1px solid ${on ? "var(--laranja)" : "rgba(245,240,232,.15)"}`, background: on ? "rgba(255,92,26,.12)" : "transparent", color: on ? "var(--laranja)" : "rgba(245,240,232,.6)", fontFamily: mono, fontSize: 11, letterSpacing: "1px", cursor: "pointer" }}>
+            style={{ flex: "1 1 0", minWidth: 96, padding: "10px 8px", borderRadius: 8, border: `1px solid ${on ? "var(--laranja)" : "var(--sm-t15, rgba(245,240,232,.15))"}`, background: on ? "rgba(255,92,26,.12)" : "transparent", color: on ? "var(--laranja)" : "var(--sm-t60, rgba(245,240,232,.6))", fontFamily: mono, fontSize: 11, letterSpacing: "1px", cursor: "pointer" }}>
             {nome}{c > 0 ? ` (${c})` : ""}
           </button>
         );
@@ -387,7 +391,8 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
   );
 
   return (
-    <div style={{ minHeight: interno ? 0 : "100vh", background: "var(--bg)", color: "var(--offwhite)", display: "flex", flexDirection: "column", alignItems: "center", padding: interno ? "28px 16px 80px" : "40px 16px 80px" }}>
+    <div style={{ minHeight: interno ? 0 : "100vh", background: "var(--bg)", color: "var(--offwhite)", display: "flex", flexDirection: "column", alignItems: "center", padding: interno ? "28px 16px 80px" : "40px 16px 80px", ...estiloDoTema(cfg.tema) }}>
+      {cfg.tema && <div aria-hidden="true" style={{ position: "fixed", inset: 0, zIndex: -1, background: cfg.tema.fundo }} />}
       {lightbox && (
         <div onClick={() => setLightbox(null)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.85)", zIndex: 999, display: "flex", alignItems: "center", justifyContent: "center", cursor: "zoom-out" }}>
           <img src={lightbox} alt="produto" style={{ maxWidth: "92vw", maxHeight: "90vh", borderRadius: 8, objectFit: "contain" }} />
@@ -398,22 +403,22 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
         const precos = ps.opcoes.map(o => o.preco);
         const min = Math.min(...precos), max = Math.max(...precos);
         return (
-          <div onClick={() => setSeletor(null)} style={{ position: "fixed", inset: 0, zIndex: 9999, background: "rgba(0,0,0,.9)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, overflowY: "auto" }}>
-            <div onClick={e => e.stopPropagation()} style={{ maxWidth: 440, width: "100%", maxHeight: "92vh", overflowY: "auto", background: "#111", border: "1px solid rgba(245,240,232,.1)", borderRadius: 14, padding: 16 }}>
-              <img src={fotoDe(ps.foto)} alt={ps.nome} onError={e => { e.target.style.display = "none"; }} style={{ width: "100%", maxHeight: "28vh", objectFit: "contain", borderRadius: 10, display: "block", marginBottom: 12, background: "rgba(245,240,232,.04)" }} />
+          <div onClick={() => setSeletor(null)} style={{ position: "fixed", inset: 0, zIndex: 9999, background: "var(--sm-veu, rgba(0,0,0,.9))", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, overflowY: "auto" }}>
+            <div onClick={e => e.stopPropagation()} style={{ maxWidth: 440, width: "100%", maxHeight: "92vh", overflowY: "auto", background: "var(--sm-modal, #111)", border: "1px solid var(--sm-t10, rgba(245,240,232,.1))", borderRadius: 14, padding: 16 }}>
+              <img src={fotoDe(ps.foto)} alt={ps.nome} onError={e => { e.target.style.display = "none"; }} style={{ width: "100%", maxHeight: "28vh", objectFit: "contain", borderRadius: 10, display: "block", marginBottom: 12, background: "var(--sm-f04, rgba(245,240,232,.04))" }} />
               <div style={{ fontFamily: mono, fontSize: 12, color: "var(--offwhite)", lineHeight: 1.3 }}>{ps.nome}</div>
               <div style={{ fontFamily: mono, fontSize: 15, fontWeight: 700, color: "var(--verde)", margin: "6px 0 12px" }}>{min === max ? fmtReais(min) : `a partir de ${fmtReais(min)}`}</div>
-              <div style={{ fontFamily: mono, fontSize: 9, letterSpacing: "1.5px", color: "rgba(245,240,232,.35)", marginBottom: 8 }}>{(ps.botao || "ESCOLHER OPÇÃO").replace(/ →$/, "").toUpperCase()} (pode marcar mais de um)</div>
-              <div style={{ display: "flex", flexDirection: "column", marginBottom: 14, border: "1px solid rgba(245,240,232,.08)", borderRadius: 10, overflow: "hidden" }}>
+              <div style={{ fontFamily: mono, fontSize: 9, letterSpacing: "1.5px", color: "var(--sm-t35, rgba(245,240,232,.35))", marginBottom: 8 }}>{(ps.botao || "ESCOLHER OPÇÃO").replace(/ →$/, "").toUpperCase()} (pode marcar mais de um)</div>
+              <div style={{ display: "flex", flexDirection: "column", marginBottom: 14, border: "1px solid var(--sm-t08, rgba(245,240,232,.08))", borderRadius: 10, overflow: "hidden" }}>
                 {ps.opcoes.map((o, i) => {
                   const q = qtds[o.id] || 0;
                   const resta = restam(o);
                   return (
-                    <div key={o.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "9px 12px", borderTop: i ? "1px solid rgba(245,240,232,.06)" : "none", background: q > 0 ? "rgba(255,92,26,.06)" : "transparent" }}>
+                    <div key={o.id} style={{ display: "flex", alignItems: "center", gap: 12, padding: "9px 12px", borderTop: i ? "1px solid var(--sm-t06, rgba(245,240,232,.06))" : "none", background: q > 0 ? "rgba(255,92,26,.06)" : "transparent" }}>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 13, fontWeight: 600 }}>{o.label}</div>
-                        {min !== max && <div style={{ fontFamily: mono, fontSize: 11, color: "rgba(245,240,232,.45)", marginTop: 2 }}>{fmtReais(o.preco)}</div>}
-                        {o.maxTotal != null && <div style={{ fontFamily: mono, fontSize: 10, marginTop: 3, color: resta === 0 ? "#ff6b6b" : "rgba(245,240,232,.45)" }}>{resta === 0 ? "ESGOTADO" : `restam ${resta} de ${o.maxTotal}`}</div>}
+                        {min !== max && <div style={{ fontFamily: mono, fontSize: 11, color: "var(--sm-t45, rgba(245,240,232,.45))", marginTop: 2 }}>{fmtReais(o.preco)}</div>}
+                        {o.maxTotal != null && <div style={{ fontFamily: mono, fontSize: 10, marginTop: 3, color: resta === 0 ? "#ff6b6b" : "var(--sm-t45, rgba(245,240,232,.45))" }}>{resta === 0 ? "ESGOTADO" : `restam ${resta} de ${o.maxTotal}`}</div>}
                       </div>
                       <Qty valor={q} onMenos={() => ajustar(o.id, -1)} onMais={() => ajustar(o.id, 1)} maisDesligado={!o.prereserva && q >= resta} />
                     </div>
@@ -426,16 +431,18 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
         );
       })()}
       {cfg.cabecalho && !interno && (
-        <div style={{ width: "calc(100% + 32px)", margin: "-40px -16px 28px", padding: "14px 20px", display: "flex", alignItems: "center", justifyContent: "space-between", background: "rgba(245,240,232,.04)", borderBottom: "1px solid rgba(245,240,232,.1)", boxSizing: "border-box" }}>
+        <div style={{ width: "calc(100% + 32px)", margin: "-40px -16px 28px", padding: "14px 20px", display: "flex", alignItems: "center", justifyContent: "space-between", background: "var(--sm-f04, rgba(245,240,232,.04))", borderBottom: "1px solid var(--sm-t10, rgba(245,240,232,.1))", boxSizing: "border-box", ...(cfg.tema ? BARRA_DO_SITE : null) }}>
           <a href="/" style={{ fontFamily: "'Bebas Neue',sans-serif", fontSize: 26, letterSpacing: 1, textDecoration: "none", color: "var(--offwhite)", lineHeight: 1 }}>ANTI<span style={{ color: "var(--laranja)" }}>CEG</span></a>
-          <a href="/" style={{ fontFamily: mono, fontSize: 10, letterSpacing: "1px", color: "rgba(245,240,232,.55)", textDecoration: "none", border: "1px solid rgba(245,240,232,.15)", borderRadius: 6, padding: "6px 12px" }}>← VOLTAR AO SITE</a>
+          <a href="/" style={{ fontFamily: mono, fontSize: 10, letterSpacing: "1px", color: "var(--sm-t55, rgba(245,240,232,.55))", textDecoration: "none", border: "1px solid var(--sm-t15, rgba(245,240,232,.15))", borderRadius: 6, padding: "6px 12px" }}>← VOLTAR AO SITE</a>
         </div>
       )}
       <div style={{ width: "100%", maxWidth: (cfg.colunas || 1) > 1 ? 760 : 520 }}>
         <div style={{ marginBottom: 28, textAlign: "center" }}>
-          {cfg.selo !== "" && <div style={{ fontFamily: mono, fontSize: 9, letterSpacing: "4px", color: "rgba(245,240,232,.3)", marginBottom: 8 }}>{cfg.selo ?? "ANTI CEGS × PRÉ-VENDA"}</div>}
-          <div style={{ fontSize: "clamp(22px,6vw,32px)", fontWeight: 900, letterSpacing: "-1px", lineHeight: 1.1 }}>{cfg.titulo}</div>
-          {cfg.sub && <div style={{ fontFamily: mono, fontSize: 11, color: "rgba(245,240,232,.5)", marginTop: 6 }}>{cfg.sub}</div>}
+          {cfg.selo !== "" && <div style={{ fontFamily: mono, fontSize: 9, letterSpacing: "4px", color: "var(--sm-t30, rgba(245,240,232,.3))", marginBottom: 8 }}>{cfg.selo ?? "ANTI CEGS × PRÉ-VENDA"}</div>}
+          {cfg.capa
+            ? <img src={fotoDe(cfg.capa)} alt={cfg.titulo} style={{ display: "block", width: "100%", height: "auto", margin: "0 auto 4px", borderRadius: 12 }} />
+            : <div style={{ fontSize: "clamp(22px,6vw,32px)", fontWeight: 900, letterSpacing: "-1px", lineHeight: 1.1 }}>{cfg.titulo}</div>}
+          {cfg.sub && <div style={{ fontFamily: mono, fontSize: 11, color: "var(--sm-t50, rgba(245,240,232,.5))", marginTop: 6 }}>{cfg.sub}</div>}
           {!encerrado && cfg.pedidosAte && (
             <div style={{ marginTop: 10, fontFamily: mono, fontSize: 10, color: "rgba(255,92,26,.7)", letterSpacing: "1px" }}>PEDIDOS ATÉ {cfg.pedidosAte}</div>
           )}
@@ -445,14 +452,14 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
           <div style={{ display: "flex", gap: 6, marginBottom: 22 }}>
             {[["pedido", "PEDIDO"], ["aovivo", "AO VIVO ●"], ["historico", "HISTÓRICO"]].map(([v, l]) => (
               <button key={v} type="button" onClick={() => setAba(v)}
-                style={{ flex: 1, padding: "10px 0", borderRadius: 8, border: `1px solid ${aba === v ? "var(--laranja)" : "rgba(245,240,232,.15)"}`, background: aba === v ? "rgba(255,92,26,.12)" : "transparent", color: aba === v ? "var(--laranja)" : "rgba(245,240,232,.5)", fontFamily: mono, fontSize: 10, fontWeight: aba === v ? 700 : 400, letterSpacing: "1px", cursor: "pointer" }}>{l}</button>
+                style={{ flex: 1, padding: "10px 0", borderRadius: 8, border: `1px solid ${aba === v ? "var(--laranja)" : "var(--sm-t15, rgba(245,240,232,.15))"}`, background: aba === v ? "rgba(255,92,26,.12)" : "transparent", color: aba === v ? "var(--laranja)" : "var(--sm-t50, rgba(245,240,232,.5))", fontFamily: mono, fontSize: 10, fontWeight: aba === v ? 700 : 400, letterSpacing: "1px", cursor: "pointer" }}>{l}</button>
             ))}
           </div>
         )}
 
         {cfg.acesso && status !== "sucesso" && <AcessoConfirmado />}
         {cfg.aoVivo && aba !== "pedido" ? <PainelPublico aba={aba} cfg={cfg} produtos={produtos} meuSocial={logado ? social : ""} /> : (<>
-        <div style={{ background: "rgba(255,92,26,.07)", border: "1px solid rgba(255,92,26,.2)", borderRadius: 10, padding: "14px 16px", marginBottom: 28, fontSize: 12, lineHeight: 1.7, color: "rgba(245,240,232,.7)" }}>
+        <div style={{ background: "var(--sm-aviso, rgba(255,92,26,.07))", border: "1px solid rgba(255,92,26,.2)", borderRadius: 10, padding: "14px 16px", marginBottom: 28, fontSize: 12, lineHeight: 1.7, color: "var(--sm-t70, rgba(245,240,232,.7))" }}>
           <div style={{ fontFamily: mono, fontSize: 9, letterSpacing: "2px", color: "var(--laranja)", marginBottom: 8 }}>⚠ AVISOS IMPORTANTES</div>
           {cfg.avisos.map((a, i) => typeof a === "object" ? (
             <div key={i}>
@@ -461,7 +468,7 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
                 ☆ {avisoComLinks(a.texto)} <span style={{ color: "var(--laranja)", textDecoration: "underline", whiteSpace: "nowrap" }}>{avisoAberto === i ? "fechar ▴" : "abrir ▾"}</span>
               </button>
               {avisoAberto === i && (
-                <div style={{ margin: "8px 0 6px", padding: "10px 12px", borderRadius: 8, background: "rgba(245,240,232,.05)", border: "1px solid rgba(255,92,26,.3)" }}>
+                <div style={{ margin: "8px 0 6px", padding: "10px 12px", borderRadius: 8, background: "var(--sm-f05, rgba(245,240,232,.05))", border: "1px solid rgba(255,92,26,.3)" }}>
                   <div style={{ fontFamily: mono, fontSize: 9, letterSpacing: "2px", color: "var(--laranja)", marginBottom: 6 }}>{a.titulo}</div>
                   {a.detalhe.map((d, j) => <div key={j} style={{ marginBottom: j < a.detalhe.length - 1 ? 6 : 0 }}>{avisoComLinks(d)}</div>)}
                 </div>
@@ -480,19 +487,19 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
           <>
             <div style={{ textAlign: "center", padding: "10px 0 28px" }}>
               <div style={{ fontSize: 32, marginBottom: 12 }}>🔒</div>
-              <div style={{ fontFamily: mono, fontSize: 13, color: "rgba(245,240,232,.5)" }}>Pedidos encerrados em {cfg.pedidosAte}.</div>
+              <div style={{ fontFamily: mono, fontSize: 13, color: "var(--sm-t50, rgba(245,240,232,.5))" }}>Pedidos encerrados em {cfg.pedidosAte}.</div>
             </div>
             <div style={labelStyle}>Itens da pré-venda</div>
             {abasSecoes}
             <div style={(cfg.colunas || 1) > 1 ? { display: "grid", gridTemplateColumns: `repeat(${cfg.colunas}, minmax(0, 1fr))`, gap: 10, alignItems: "stretch" } : { display: "flex", flexDirection: "column", gap: 14 }}>
               {visiveis.map(p => (
-                <div key={p.id} style={{ background: "rgba(245,240,232,.03)", border: "1px solid rgba(245,240,232,.08)", borderRadius: 12, overflow: "hidden" }}>
+                <div key={p.id} style={{ background: "var(--sm-f03, rgba(245,240,232,.03))", border: "1px solid var(--sm-t08, rgba(245,240,232,.08))", borderRadius: 12, overflow: "hidden" }}>
                   <CabProduto p={p} fotoDe={fotoDe} grande={!!cfg.fotoGrande} onZoom={setLightbox} compacto={(cfg.colunas || 1) > 1} />
                   <div style={{ display: "flex", flexDirection: "column" }}>
                     {p.opcoes.map(o => (
-                      <div key={o.id} style={(cfg.colunas || 1) > 1 ? { display: "flex", flexDirection: "column", gap: 4, padding: "8px 8px", borderTop: "1px solid rgba(245,240,232,.06)" } : { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "10px 14px", borderTop: "1px solid rgba(245,240,232,.06)" }}>
+                      <div key={o.id} style={(cfg.colunas || 1) > 1 ? { display: "flex", flexDirection: "column", gap: 4, padding: "8px 8px", borderTop: "1px solid var(--sm-t06, rgba(245,240,232,.06))" } : { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "10px 14px", borderTop: "1px solid var(--sm-t06, rgba(245,240,232,.06))" }}>
                         {!((cfg.colunas || 1) > 1 && p.opcoes.length === 1 && o.label === p.nome) && <div style={{ fontSize: (cfg.colunas || 1) > 1 ? 11 : 13, fontWeight: 600 }}>{o.label}</div>}
-                        <div style={{ fontFamily: mono, fontSize: 11, color: "rgba(245,240,232,.45)" }}>{fmtReais(o.preco)}</div>
+                        <div style={{ fontFamily: mono, fontSize: 11, color: "var(--sm-t45, rgba(245,240,232,.45))" }}>{fmtReais(o.preco)}</div>
                       </div>
                     ))}
                   </div>
@@ -504,21 +511,21 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
           <div style={{ textAlign: "center", padding: "40px 0" }}>
             <div style={{ fontSize: 40, marginBottom: 16 }}>🎉</div>
             <div style={{ fontSize: 18, fontWeight: 700, marginBottom: 8 }}>Pedido registrado!</div>
-            <div style={{ fontFamily: mono, fontSize: 11, color: "rgba(245,240,232,.5)", lineHeight: 1.6, marginBottom: 24 }}>
+            <div style={{ fontFamily: mono, fontSize: 11, color: "var(--sm-t50, rgba(245,240,232,.5))", lineHeight: 1.6, marginBottom: 24 }}>
               {pagamento === "pix" ? "Comprovante enviado. Aguardando confirmação."
                 : pagamento === "cartao" && cfg.cartaoComprovante ? "Comprovante do cartão enviado. Aguardando confirmação."
                 : pagamento === "depois" ? "Pedido registrado! Avisaremos como pagar."
                 : "Abrimos o link de pagamento no cartão. Se não abriu, acesse linknabio.gg/anticeg-comu."}
-              {cfg.aposPedido && <div style={{ marginTop: 10, color: "rgba(245,240,232,.75)" }}>{cfg.aposPedido}</div>}
+              {cfg.aposPedido && <div style={{ marginTop: 10, color: "var(--sm-t75, rgba(245,240,232,.75))" }}>{cfg.aposPedido}</div>}
               {pedidoId && <div style={{ marginTop: 8, fontSize: 10, opacity: .5 }}>#{pedidoId}</div>}
             </div>
             {cfg.acesso && <div style={{ textAlign: "left", marginBottom: 24 }}><AcessoConfirmado /></div>}
             <a href={cfg.grupoWhatsapp || "https://chat.whatsapp.com/FqcEhq1039j3ZH0YntnCHD"} target="_blank" rel="noopener noreferrer"
-              style={{ display: "inline-block", padding: "12px 24px", borderRadius: 10, background: "rgba(37,211,102,.15)", border: "1px solid rgba(37,211,102,.35)", color: "#25d366", fontFamily: mono, fontSize: 12, fontWeight: 700, textDecoration: "none", letterSpacing: "0.5px" }}>
+              style={{ display: "inline-block", padding: "12px 24px", borderRadius: 10, background: "rgba(37,211,102,.15)", border: "1px solid rgba(37,211,102,.35)", color: "var(--sm-zap, #25d366)", fontFamily: mono, fontSize: 12, fontWeight: 700, textDecoration: "none", letterSpacing: "0.5px" }}>
               Entrar no grupo de atualizações
             </a>
             <div>
-              <button type="button" onClick={() => { setStatus("idle"); setQtds({}); setComprovante(null); setErro(""); setPedidoId(null); setCiente(false); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+              <button type="button" onClick={() => { setStatus("idle"); setQtds({}); setComprovante(null); setErro(""); setPedidoId(null); setCiente(false); setObs(""); window.scrollTo({ top: 0, behavior: "smooth" }); }}
                 style={{ marginTop: 14, padding: "12px 24px", borderRadius: 10, background: "transparent", border: "1px solid var(--laranja)", color: "var(--laranja)", fontFamily: mono, fontSize: 12, fontWeight: 700, letterSpacing: "0.5px", cursor: "pointer" }}>
                 + Comprar novamente
               </button>
@@ -527,19 +534,19 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
         ) : (
           <form onSubmit={handleSubmit}>
             {cadastrada ? (
-              <div style={{ marginBottom: 24, padding: "10px 14px", borderRadius: 10, background: "rgba(245,240,232,.04)", border: "1px solid rgba(245,240,232,.1)", fontFamily: mono, fontSize: 11, color: "rgba(245,240,232,.6)" }}>
+              <div style={{ marginBottom: 24, padding: "10px 14px", borderRadius: 10, background: "var(--sm-f04, rgba(245,240,232,.04))", border: "1px solid var(--sm-t10, rgba(245,240,232,.1))", fontFamily: mono, fontSize: 11, color: "var(--sm-t60, rgba(245,240,232,.6))" }}>
                 Pedido em nome de <strong style={{ color: "var(--offwhite)" }}>{nome}</strong>{social ? <> · {social}</> : null}
               </div>
             ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 16, marginBottom: 28 }}>
               {cfg.dadosTravados && logado && (
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-                  <div style={{ fontFamily: mono, fontSize: 10, color: "rgba(245,240,232,.4)", lineHeight: 1.5 }}>
+                  <div style={{ fontFamily: mono, fontSize: 10, color: "var(--sm-t40, rgba(245,240,232,.4))", lineHeight: 1.5 }}>
                     {travado ? "Dados do seu cadastro. Algo errado? Toque em Editar (vale só para este pedido)." : editando ? "Editando os dados deste pedido." : "Seu cadastro está sem nome do site ou e-mail: preencha para este pedido."}
                   </div>
                   {(travado || editando) && (
                     <button type="button" onClick={() => setEditando(e => !e)}
-                      style={{ flexShrink: 0, padding: "6px 12px", borderRadius: 6, border: "1px solid rgba(245,240,232,.2)", background: "transparent", color: editando ? "var(--laranja)" : "rgba(245,240,232,.75)", fontFamily: mono, fontSize: 10, cursor: "pointer" }}>
+                      style={{ flexShrink: 0, padding: "6px 12px", borderRadius: 6, border: "1px solid var(--sm-t20, rgba(245,240,232,.2))", background: "transparent", color: editando ? "var(--laranja)" : "var(--sm-t75, rgba(245,240,232,.75))", fontFamily: mono, fontSize: 10, cursor: "pointer" }}>
                       {editando ? "Travar" : "✎ Editar"}
                     </button>
                   )}
@@ -547,12 +554,12 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
               )}
               {claim && (
                 <div>
-                  <label style={labelStyle}>Nome de claim <span style={{ color: "rgba(245,240,232,.25)", fontWeight: 400 }}>· como está na planilha</span></label>
+                  <label style={labelStyle}>Nome de claim <span style={{ color: "var(--sm-t25, rgba(245,240,232,.25))", fontWeight: 400 }}>· como está na planilha</span></label>
                   <input style={campo(travado)} readOnly={travado} value={claim} onChange={e => setClaim(e.target.value)} placeholder="Seu claim" />
                 </div>
               )}
               <div>
-                <label style={labelStyle}>Nome do site <span style={{ color: "rgba(245,240,232,.25)", fontWeight: 400 }}>· como você quer aparecer aqui</span></label>
+                <label style={labelStyle}>Nome do site <span style={{ color: "var(--sm-t25, rgba(245,240,232,.25))", fontWeight: 400 }}>· como você quer aparecer aqui</span></label>
                 <input style={campo(travado)} readOnly={travado} value={nome} onChange={e => setNome(e.target.value)} placeholder="Seu nome" required />
               </div>
               <div>
@@ -568,11 +575,11 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
 
             <div style={{ marginBottom: 28 }}>
               <div style={labelStyle}>Escolha os itens</div>
-              {cfg.legendaItens && <div style={{ fontFamily: mono, fontSize: 10, lineHeight: 1.7, color: "rgba(245,240,232,.5)", margin: "-4px 0 12px" }}>{avisoComLinks(cfg.legendaItens)}</div>}
+              {cfg.legendaItens && <div style={{ fontFamily: mono, fontSize: 10, lineHeight: 1.7, color: "var(--sm-t50, rgba(245,240,232,.5))", margin: "-4px 0 12px" }}>{avisoComLinks(cfg.legendaItens)}</div>}
               {abasSecoes}
               <div style={(cfg.colunas || 1) > 1 ? { display: "grid", gridTemplateColumns: `repeat(${cfg.colunas}, minmax(0, 1fr))`, gap: 10, alignItems: "stretch" } : { display: "flex", flexDirection: "column", gap: 14 }}>
                 {visiveis.map(p => (
-                  <div key={p.id} style={{ background: "rgba(245,240,232,.03)", border: "1px solid rgba(245,240,232,.08)", borderRadius: 12, overflow: "hidden", ...((cfg.colunas || 1) > 1 ? { display: "flex", flexDirection: "column" } : {}) }}>
+                  <div key={p.id} style={{ background: "var(--sm-f03, rgba(245,240,232,.03))", border: "1px solid var(--sm-t08, rgba(245,240,232,.08))", borderRadius: 12, overflow: "hidden", ...((cfg.colunas || 1) > 1 ? { display: "flex", flexDirection: "column" } : {}) }}>
                     <CabProduto p={p} fotoDe={fotoDe} grande={!!cfg.fotoGrande} onZoom={setLightbox} compacto={(cfg.colunas || 1) > 1} />
                     {(cfg.colunas || 1) > 1 && p.opcoes.length > 1 ? (() => {
                       const n = p.opcoes.reduce((t, o) => t + (qtds[o.id] || 0), 0);
@@ -581,7 +588,7 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
                       return (
                         <div style={{ padding: "2px 8px 10px", display: "flex", flexDirection: "column", gap: 8 }}>
                           <div style={{ fontFamily: mono, fontSize: 13, fontWeight: 700, color: "var(--verde)", letterSpacing: "0.5px" }}>{min === max ? fmtReais(min) : `a partir de ${fmtReais(min)}`}</div>
-                          <button type="button" onClick={() => setSeletor(p)} style={{ width: "100%", minHeight: 34, padding: "4px 0", background: n > 0 ? "rgba(255,92,26,.15)" : "rgba(245,240,232,.05)", border: `1px solid ${n > 0 ? "rgba(255,92,26,.4)" : "rgba(245,240,232,.12)"}`, borderRadius: 6, fontFamily: mono, fontSize: 10, color: n > 0 ? "var(--laranja)" : "rgba(245,240,232,.6)", letterSpacing: "1px", cursor: "pointer" }}>
+                          <button type="button" onClick={() => setSeletor(p)} style={{ width: "100%", minHeight: 34, padding: "4px 0", background: n > 0 ? "rgba(255,92,26,.15)" : "var(--sm-t05, rgba(245,240,232,.05))", border: `1px solid ${n > 0 ? "rgba(255,92,26,.4)" : "var(--sm-t12, rgba(245,240,232,.12))"}`, borderRadius: 6, fontFamily: mono, fontSize: 10, color: n > 0 ? "var(--laranja)" : "var(--sm-t60, rgba(245,240,232,.6))", letterSpacing: "1px", cursor: "pointer" }}>
                             {n > 0 ? `${n} no carrinho ✓` : (p.botao || "ESCOLHER OPÇÃO →")}
                           </button>
                         </div>
@@ -592,11 +599,11 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
                         const q = qtds[o.id] || 0;
                         const resta = restam(o);
                         return (
-                          <div key={o.id} style={{ display: "flex", ...((cfg.colunas || 1) > 1 ? (p.opcoes.length === 1 ? { flexDirection: "column", alignItems: "stretch", gap: 8, padding: "2px 8px 10px" } : { flexWrap: "wrap", alignItems: "center", gap: 6, padding: "8px 8px" }) : { alignItems: "center", gap: 12, padding: "10px 14px" }), borderTop: (cfg.colunas || 1) > 1 && p.opcoes.length === 1 ? "none" : "1px solid rgba(245,240,232,.06)", background: q > 0 ? "rgba(255,92,26,.06)" : "transparent", transition: "background .15s" }}>
+                          <div key={o.id} style={{ display: "flex", ...((cfg.colunas || 1) > 1 ? (p.opcoes.length === 1 ? { flexDirection: "column", alignItems: "stretch", gap: 8, padding: "2px 8px 10px" } : { flexWrap: "wrap", alignItems: "center", gap: 6, padding: "8px 8px" }) : { alignItems: "center", gap: 12, padding: "10px 14px" }), borderTop: (cfg.colunas || 1) > 1 && p.opcoes.length === 1 ? "none" : "1px solid var(--sm-t06, rgba(245,240,232,.06))", background: q > 0 ? "rgba(255,92,26,.06)" : "transparent", transition: "background .15s" }}>
                             <div style={{ flex: (cfg.colunas || 1) > 1 ? (p.opcoes.length === 1 ? "none" : "1 1 78px") : 1, minWidth: 0 }}>
                               {!((cfg.colunas || 1) > 1 && p.opcoes.length === 1 && o.label === p.nome) && <div style={{ fontSize: (cfg.colunas || 1) > 1 ? 11 : 13, fontWeight: 600, lineHeight: (cfg.colunas || 1) > 1 ? 1.3 : undefined }}>{o.label}</div>}
-                              <div style={(cfg.colunas || 1) > 1 && p.opcoes.length === 1 ? { fontFamily: mono, fontSize: 13, fontWeight: 700, color: "var(--verde)", letterSpacing: "0.5px" } : { fontFamily: mono, fontSize: 11, color: "rgba(245,240,232,.45)", marginTop: 2 }}>{fmtReais(o.preco)}</div>
-                              {o.maxTotal != null && <div style={{ fontFamily: mono, fontSize: 10, marginTop: 3, color: resta === 0 ? (o.prereserva ? "#FF9F40" : "#ff6b6b") : "rgba(245,240,232,.45)" }}>{resta === 0 ? (o.prereserva ? "ESTOQUE ESGOTADO · PRÉ-RESERVA" : "ESGOTADO") : `restam ${resta} de ${o.maxTotal}`}</div>}
+                              <div style={(cfg.colunas || 1) > 1 && p.opcoes.length === 1 ? { fontFamily: mono, fontSize: 13, fontWeight: 700, color: "var(--verde)", letterSpacing: "0.5px" } : { fontFamily: mono, fontSize: 11, color: "var(--sm-t45, rgba(245,240,232,.45))", marginTop: 2 }}>{fmtReais(o.preco)}</div>
+                              {o.maxTotal != null && <div style={{ fontFamily: mono, fontSize: 10, marginTop: 3, color: resta === 0 ? (o.prereserva ? "#FF9F40" : "#ff6b6b") : "var(--sm-t45, rgba(245,240,232,.45))" }}>{resta === 0 ? (o.prereserva ? "ESTOQUE ESGOTADO · PRÉ-RESERVA" : "ESGOTADO") : `restam ${resta} de ${o.maxTotal}`}</div>}
                               {preDe(o, q) > 0 && <div style={{ fontFamily: mono, fontSize: 10, marginTop: 3, color: "#FF9F40" }}>{preDe(o, q)} un em pré-reserva: só vale se sobrar estoque, não é cobrada agora</div>}
                               {o.exigeTodos && <div style={{ fontFamily: mono, fontSize: 10, color: "var(--laranja)", marginTop: 3 }}>{o.exigeTodosTexto || "só sai fechando o set completo"}</div>}
                             </div>
@@ -610,7 +617,7 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
                 ))}
               </div>
               {cfg.resumoPedido && escolhidos.length > 0 && (
-                <div style={{ marginTop: 18, background: "rgba(245,240,232,.04)", border: "1px solid rgba(245,240,232,.1)", borderRadius: 12, padding: "14px 16px" }}>
+                <div style={{ marginTop: 18, background: "var(--sm-f04, rgba(245,240,232,.04))", border: "1px solid var(--sm-t10, rgba(245,240,232,.1))", borderRadius: 12, padding: "14px 16px" }}>
                   <div style={{ ...labelStyle, marginBottom: 10 }}>Seu pedido · confira antes de enviar</div>
                   {produtos.map(p => {
                     const linhas = escolhidos.filter(o => o.produto === p.nome);
@@ -619,15 +626,15 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
                       <div key={p.id} style={{ marginBottom: 10 }}>
                         <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>{p.nome}</div>
                         {linhas.map(o => (
-                          <div key={o.id} style={{ display: "flex", justifyContent: "space-between", gap: 12, fontFamily: mono, fontSize: 11, lineHeight: 1.8, color: "rgba(245,240,232,.7)" }}>
+                          <div key={o.id} style={{ display: "flex", justifyContent: "space-between", gap: 12, fontFamily: mono, fontSize: 11, lineHeight: 1.8, color: "var(--sm-t70, rgba(245,240,232,.7))" }}>
                             <span>☆ {o.label}{qtds[o.id] > 1 ? ` × ${qtds[o.id]}` : ""}{preDe(o, qtds[o.id]) > 0 && <span style={{ color: "#FF9F40" }}> ({preDe(o, qtds[o.id])} pré-reserva)</span>}</span>
-                            <span style={{ color: "rgba(245,240,232,.5)", whiteSpace: "nowrap" }}>{o.preco == null ? "—" : fmtReais((qtds[o.id] - preDe(o, qtds[o.id])) * o.preco)}</span>
+                            <span style={{ color: "var(--sm-t50, rgba(245,240,232,.5))", whiteSpace: "nowrap" }}>{o.preco == null ? "—" : fmtReais((qtds[o.id] - preDe(o, qtds[o.id])) * o.preco)}</span>
                           </div>
                         ))}
                       </div>
                     );
                   })}
-                  <div style={{ borderTop: "1px solid rgba(245,240,232,.1)", paddingTop: 10, display: "flex", justifyContent: "space-between", fontFamily: mono, fontSize: 13, fontWeight: 700, color: "var(--laranja)" }}>
+                  <div style={{ borderTop: "1px solid var(--sm-t10, rgba(245,240,232,.1))", paddingTop: 10, display: "flex", justifyContent: "space-between", fontFamily: mono, fontSize: 13, fontWeight: 700, color: "var(--laranja)" }}>
                     <span>Total a pagar · {qtdTotal - qtdPre} unidade{qtdTotal - qtdPre !== 1 ? "s" : ""}</span>
                     <span>{fmtReais(total)}</span>
                   </div>
@@ -653,7 +660,7 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
               <div style={{ display: "flex", gap: 10, marginBottom: 16 }}>
                 {(cfg.soPix || cfg.soAgora ? [] : [["agora", "Pagar agora", agora], ["depois", "Pagar depois", !agora]]).map(([v, l, ativo]) => (
                   <button key={v} type="button" onClick={() => setPagamento(v === "agora" ? "pix" : "depois")}
-                    style={{ flex: 1, padding: "12px 0", borderRadius: 8, border: `1px solid ${ativo ? "var(--laranja)" : "rgba(245,240,232,.15)"}`, background: ativo ? "rgba(255,92,26,.12)" : "transparent", color: ativo ? "var(--laranja)" : "rgba(245,240,232,.6)", fontFamily: mono, fontSize: 11, cursor: "pointer", fontWeight: ativo ? 700 : 400 }}>
+                    style={{ flex: 1, padding: "12px 0", borderRadius: 8, border: `1px solid ${ativo ? "var(--laranja)" : "var(--sm-t15, rgba(245,240,232,.15))"}`, background: ativo ? "rgba(255,92,26,.12)" : "transparent", color: ativo ? "var(--laranja)" : "var(--sm-t60, rgba(245,240,232,.6))", fontFamily: mono, fontSize: 11, cursor: "pointer", fontWeight: ativo ? 700 : 400 }}>
                     {l}
                   </button>
                 ))}
@@ -672,7 +679,7 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
                   <div style={{ display: "flex", gap: 8, marginBottom: 14 }}>
                     {(cfg.soPix ? [] : [["pix", "PIX"], ["cartao", "Cartão"]]).map(([v, l]) => (
                       <button key={v} type="button" onClick={() => setPagamento(v)}
-                        style={{ flex: 1, padding: "9px 0", borderRadius: 8, border: `1px solid ${pagamento === v ? "rgba(255,92,26,.6)" : "rgba(245,240,232,.1)"}`, background: pagamento === v ? "rgba(255,92,26,.08)" : "transparent", color: pagamento === v ? "var(--laranja)" : "rgba(245,240,232,.5)", fontFamily: mono, fontSize: 11, cursor: "pointer", fontWeight: pagamento === v ? 700 : 400 }}>
+                        style={{ flex: 1, padding: "9px 0", borderRadius: 8, border: `1px solid ${pagamento === v ? "rgba(255,92,26,.6)" : "var(--sm-t10, rgba(245,240,232,.1))"}`, background: pagamento === v ? "rgba(255,92,26,.08)" : "transparent", color: pagamento === v ? "var(--laranja)" : "var(--sm-t50, rgba(245,240,232,.5))", fontFamily: mono, fontSize: 11, cursor: "pointer", fontWeight: pagamento === v ? 700 : 400 }}>
                         {l}
                       </button>
                     ))}
@@ -680,11 +687,11 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
                   {pagamento === "pix" && (
                     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                       <div style={{ ...caixa, padding: "14px 16px" }}>
-                        <div style={{ fontSize: 9, letterSpacing: "1.5px", color: "rgba(245,240,232,.4)", marginBottom: 6 }}>CHAVE PIX</div>
+                        <div style={{ fontSize: 9, letterSpacing: "1.5px", color: "var(--sm-t40, rgba(245,240,232,.4))", marginBottom: 6 }}>CHAVE PIX</div>
                         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
                           <span style={{ fontSize: 11, wordBreak: "break-all", color: "var(--offwhite)" }}>{pixKey}</span>
                           <button type="button" onClick={() => { navigator.clipboard.writeText(pixKey); setPixCopiado(true); setTimeout(() => setPixCopiado(false), 2000); }}
-                            style={{ flexShrink: 0, padding: "6px 12px", borderRadius: 6, border: "1px solid rgba(245,240,232,.2)", background: "transparent", color: pixCopiado ? "#4ade80" : "rgba(245,240,232,.7)", fontFamily: mono, fontSize: 10, cursor: "pointer" }}>
+                            style={{ flexShrink: 0, padding: "6px 12px", borderRadius: 6, border: "1px solid var(--sm-t20, rgba(245,240,232,.2))", background: "transparent", color: pixCopiado ? "#4ade80" : "var(--sm-t70, rgba(245,240,232,.7))", fontFamily: mono, fontSize: 10, cursor: "pointer" }}>
                             {pixCopiado ? "✓ copiado" : "copiar"}
                           </button>
                         </div>
@@ -693,13 +700,13 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
                         <label style={labelStyle}>Comprovante PIX</label>
                         <input type="file" accept="image/*,application/pdf" onChange={e => setComprovante(e.target.files[0] || null)} style={{ ...inputStyle, padding: "8px 14px", fontSize: 12 }} />
                       </div>
-                      {cfg.avisoPix && <div style={{ fontSize: 11, lineHeight: 1.6, color: "rgba(245,240,232,.6)" }}>☆ {cfg.avisoPix}</div>}
+                      {cfg.avisoPix && <div style={{ fontSize: 11, lineHeight: 1.6, color: "var(--sm-t60, rgba(245,240,232,.6))" }}>☆ {cfg.avisoPix}</div>}
                     </div>
                   )}
                   {pagamento === "cartao" && cfg.cartaoComprovante && (
                     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                       <div style={{ ...caixa, padding: "14px 16px" }}>
-                        <div style={{ fontSize: 9, letterSpacing: "1.5px", color: "rgba(245,240,232,.4)", marginBottom: 8 }}>PAGAMENTO NO CARTÃO · 2 PASSOS</div>
+                        <div style={{ fontSize: 9, letterSpacing: "1.5px", color: "var(--sm-t40, rgba(245,240,232,.4))", marginBottom: 8 }}>PAGAMENTO NO CARTÃO · 2 PASSOS</div>
                         <div style={{ lineHeight: 1.7 }}>
                           <div><strong style={{ color: "var(--offwhite)" }}>1.</strong> Pague no link do cartão. Valor dos itens: <strong style={{ color: "var(--offwhite)" }}>{fmtReais(total)}</strong> (o link pode incluir a taxa da máquina).</div>
                           <a href={cfg.linkCartao || "https://linknabio.gg/anticeg-comu"} target="_blank" rel="noopener noreferrer"
@@ -723,15 +730,22 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
             </div>
             )}
 
+            {cfg.observacoes && (
+              <div style={{ marginBottom: 20 }}>
+                <label htmlFor="obs-pedido" style={labelStyle}>{cfg.observacoes.rotulo} <span style={{ color: "var(--sm-t25, rgba(245,240,232,.25))", fontWeight: 400 }}>· opcional</span></label>
+                <textarea id="obs-pedido" value={obs} maxLength={500} onChange={e => setObs(e.target.value)} placeholder={cfg.observacoes.exemplo} style={{ ...inputStyle, minHeight: 76, resize: "vertical", lineHeight: 1.6 }} />
+              </div>
+            )}
+
             {cfg.confirmacao && (
-              <label style={{ display: "flex", alignItems: "flex-start", gap: 10, marginBottom: 16, padding: "12px 14px", borderRadius: 10, border: `1px solid ${ciente ? "var(--laranja)" : "rgba(245,240,232,.15)"}`, background: ciente ? "rgba(255,92,26,.08)" : "rgba(245,240,232,.03)", fontSize: 13, lineHeight: 1.5, cursor: "pointer" }}>
+              <label style={{ display: "flex", alignItems: "flex-start", gap: 10, marginBottom: 16, padding: "12px 14px", borderRadius: 10, border: `1px solid ${ciente ? "var(--laranja)" : "var(--sm-t15, rgba(245,240,232,.15))"}`, background: ciente ? "rgba(255,92,26,.08)" : "var(--sm-t03, rgba(245,240,232,.03))", fontSize: 13, lineHeight: 1.5, cursor: "pointer" }}>
                 <input type="checkbox" checked={ciente} onChange={e => setCiente(e.target.checked)} style={{ marginTop: 3, width: 18, height: 18, accentColor: "var(--laranja)", flexShrink: 0 }} />
                 <span>{cfg.confirmacao}</span>
               </label>
             )}
-            {erro && <div style={{ color: "#ff6b6b", fontFamily: mono, fontSize: 11, marginBottom: 16 }}>{erro}{pagamento === "cartao" && cfg.cartaoComprovante && <div style={{ marginTop: 10 }}>{botaoLinkErro}</div>}</div>}
+            {erro && <div style={{ color: "var(--sm-erro, #ff6b6b)", fontFamily: mono, fontSize: 11, marginBottom: 16 }}>{erro}{pagamento === "cartao" && cfg.cartaoComprovante && <div style={{ marginTop: 10 }}>{botaoLinkErro}</div>}</div>}
             <button type="submit" disabled={status === "enviando" || !qtdTotal || cfg.bloqueado || aindaNaoAbriu}
-              style={{ width: "100%", padding: "14px 0", borderRadius: 10, background: qtdTotal && !cfg.bloqueado && !aindaNaoAbriu ? "var(--laranja)" : "rgba(245,240,232,.1)", color: qtdTotal && !cfg.bloqueado && !aindaNaoAbriu ? "#fff" : "rgba(245,240,232,.3)", fontFamily: mono, fontSize: 13, fontWeight: 700, border: "none", cursor: qtdTotal && !cfg.bloqueado && !aindaNaoAbriu ? "pointer" : "not-allowed", letterSpacing: "1px" }}>
+              style={{ width: "100%", padding: "14px 0", borderRadius: 10, background: qtdTotal && !cfg.bloqueado && !aindaNaoAbriu ? "var(--laranja)" : "var(--sm-t10, rgba(245,240,232,.1))", color: qtdTotal && !cfg.bloqueado && !aindaNaoAbriu ? "#fff" : "var(--sm-t30, rgba(245,240,232,.3))", fontFamily: mono, fontSize: 13, fontWeight: 700, border: "none", cursor: qtdTotal && !cfg.bloqueado && !aindaNaoAbriu ? "pointer" : "not-allowed", letterSpacing: "1px" }}>
               {cfg.bloqueado ? "AINDA NÃO DISPONÍVEL" : aindaNaoAbriu ? `ABRE ÀS ${cfg.abreEmRotulo || "—"} · ${contagem}` : status === "enviando" ? "ENVIANDO..." : "CONFIRMAR PEDIDO →"}
             </button>
           </form>
@@ -875,6 +889,7 @@ export function AdminSmolMerch({ onCountChange, cfg = SMOLMERCH_CFG, produtos = 
                   <span style={{ fontFamily: mono, fontSize: 9, color: "rgba(245,240,232,.2)" }}>#{String(p.id).slice(0, 8)}</span>
                 </div>
                 <div style={{ fontFamily: mono, fontSize: 11, color: "rgba(245,240,232,.45)" }}>{p.email}</div>
+                {p.observacoes && <div style={{ fontFamily: mono, fontSize: 11, color: "#FFD166", marginTop: 4, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>Obs.: {p.observacoes}</div>}
                 <div style={{ display: "flex", flexDirection: "column", gap: 2, marginTop: 6 }}>
                   {(p.itens || []).map((i, k) => (
                     <span key={k} style={{ fontFamily: mono, fontSize: 10, color: "rgba(245,240,232,.6)" }}>{i.qtd}x {i.produto} — {i.opcao}{Number(i.prereserva) > 0 ? ` · PRÉ-RESERVA ×${i.prereserva}` : ""}{i.loja ? ` · ${/^sem/i.test(i.loja) ? "" : "POB "}${i.loja}` : ""}{i.prazo ? ` · ${i.prazo}` : ""}</span>

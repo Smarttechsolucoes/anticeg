@@ -52,6 +52,8 @@ export const FORMS_PREVENDA = [
     linhas: p => lista(p.itens).map(i => itemQtd(i.produto, i.qtd, i.opcao)) },
   { chave: "fans-promo", rotulo: "FANS PROMO", tabela: "pedidos_fans_promo", dono: ["email", "social"],
     linhas: p => lista(p.itens).map(i => itemQtd(i.produto, i.qtd, i.opcao)) },
+  { chave: "skzoo-bubble", rotulo: "SKZOO INSIDE BUBBLE", tabela: "pedidos_skzoo_bubble", dono: ["email", "social"],
+    linhas: p => lista(p.itens).map(i => itemQtd(i.produto, i.qtd, i.opcao)) },
   { chave: "bazaar-v", rotulo: "BAZAAR · V", tabela: "pedidos_bazaar_v", dono: ["email", "social"],
     linhas: p => [cap("Versão A", p.capa_a), cap("Versão B", p.capa_b), cap("Versão C", p.capa_c), cap("Versão D", p.capa_d), cap("Versão E", p.capa_e), cap("Versão F", p.capa_f)].filter(Boolean) },
   { chave: "formularios", rotulo: "FORMULÁRIOS (Promo 13, Odd & Fresh, Paper Tale, Run It, Wave Maker)", tabela: "formulario_pedidos", dono: ["joiner_cog"],
