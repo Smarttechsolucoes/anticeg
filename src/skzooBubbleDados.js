@@ -17,7 +17,7 @@ const tamanhos = { botao: "ESCOLHER TAMANHO →" };
 const SEMANA_2 = "DROP DA SEMANA 2";
 
 export const SKZOO_BUBBLE_PRODUTOS = [
-  produto("01", "SKZOO & TASY Bubble Plush Keychain", 230, [...MEMBROS, "TASY"], membros),
+  produto("01", "SKZOO & TASY Bubble Plush Keychain", 230, [...MEMBROS, "TASY"], { ...membros, foto: "01-pelucias.jpg" }),   // foto real, na pop-up
   produto("02", "SKZOO Ornament Ball Keychain", 230, MEMBROS, membros),
   produto("03", "SKZOO Pull Up Plush Keychain", 230, MEMBROS, membros),
   produto("04", "SKZOO Plush Mirror & Comb Keychain", 213, MEMBROS, membros),
