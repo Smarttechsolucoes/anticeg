@@ -1,0 +1,77 @@
+// Modelo do e-mail de pagamentos em atraso. Função pura: recebe as linhas já conferidas e devolve assunto, HTML e texto simples.
+// Quem escolhe destinatário e linhas é o servidor; nada aqui envia.
+
+export interface LinhaAviso { ceg: string; item: string; parte: string; venc: string; valor: number; multa: number }
+export interface DadosAviso { nome: string; arroba: string; linhas: LinhaAviso[]; prazo: string; calculadoEm: string; urlPagamento: string; whatsapp: string; teste?: boolean }
+
+const esc = (v: unknown) => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
+const brl = (n: number) => "R$ " + Number(n || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const dataBR = (iso: string) => String(iso).slice(0, 10).split("-").reverse().join("/");
+const cent = (n: number) => Math.round(Number(n || 0) * 100);
+
+export function montarAvisoPendencias(d: DadosAviso): { assunto: string; html: string; texto: string } {
+  const base = d.linhas.reduce((s, l) => s + cent(l.valor), 0) / 100;
+  const multa = d.linhas.reduce((s, l) => s + cent(l.multa), 0) / 100;
+  const total = (cent(base) + cent(multa)) / 100;
+  const prazo = dataBR(d.prazo), hoje = dataBR(d.calculadoEm);
+  const nome = String(d.nome || "").trim() || d.arroba;
+  const marca = d.teste ? "[TESTE] " : "";
+  const assunto = `${marca}Pagamento em atraso: regularize até ${prazo}`;
+
+  const intro = `Identificamos pagamentos em aberto no seu cadastro (@${d.arroba}) com vencimento entre 01/08/2026 e 15/11/2026:`;
+  const jaPagou = "Se algum destes pagamentos já foi feito e não foi informado ou identificado, é necessário apresentar o comprovante.";
+  const alerta = `Após ${prazo}, todos os itens que permanecerem com pagamento em aberto serão repassados, sem possibilidade de recompra.`;
+  const comoPagar = "Para pagar ou enviar o comprovante, entre no site e abra Meu Perfil → Pagamentos. Se ainda não tem senha, use “Primeiro acesso” na tela inicial.";
+
+  const C = "background:#111111;padding:";
+  const P = "margin:0;font-family:'Courier New',Courier,monospace;";
+  const bloco = (conteudo: string, espaco = "8px 22px") => `<tr><td style="${C}${espaco}">${conteudo}</td></tr>`;
+  const par = (txt: string, extra = "") => `<p style="${P}font-size:13px;line-height:1.6;color:#cfc9bf;${extra}">${txt}</p>`;
+
+  const linhas = d.linhas.map(l => `<tr>
+<td valign="top" style="padding:12px 8px 12px 0;border-bottom:1px solid #2a2a26;font-family:'Courier New',Courier,monospace">
+<div style="font-size:13px;font-weight:700;color:#F5F0E8;line-height:1.4;word-break:break-word">${esc(l.item)}</div>
+<div style="font-size:11px;color:#8d887e;line-height:1.5">${esc(l.ceg)}</div>
+<div style="font-size:11px;color:#ff9f95;line-height:1.5">${esc(l.parte)} · venceu ${esc(dataBR(l.venc))}</div></td>
+<td valign="top" align="right" style="padding:12px 0;border-bottom:1px solid #2a2a26;font-family:'Courier New',Courier,monospace;white-space:nowrap">
+<div style="font-size:13px;font-weight:700;color:#F5F0E8">${brl(l.valor)}</div>${l.multa > 0 ? `<div style="font-size:11px;color:#ff9f95">+ multa ${brl(l.multa)}</div>` : ""}</td></tr>`).join("");
+
+  const somas = [
+    `<tr><td style="font-size:12px;color:#bdb8ae;padding:3px 0">Em aberto</td><td align="right" style="font-size:12px;color:#bdb8ae">${brl(base)}</td></tr>`,
+    multa > 0 ? `<tr><td style="font-size:12px;color:#bdb8ae;padding:3px 0">Multa por atraso até ${hoje}</td><td align="right" style="font-size:12px;color:#bdb8ae">${brl(multa)}</td></tr>` : "",
+    `<tr><td style="font-size:16px;font-weight:700;color:#BAFF39;padding:8px 0 0">Total em ${hoje}</td><td align="right" style="font-size:16px;font-weight:700;color:#BAFF39;padding:8px 0 0">${brl(total)}</td></tr>`,
+  ].join("");
+
+  const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>${esc(assunto)}</title></head>
+<body style="margin:0;padding:0;background:#1a1a1a">
+<div style="display:none;max-height:0;overflow:hidden">Confira os itens pendentes. Prazo para regularizar: ${prazo}.</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#1a1a1a"><tr><td align="center" style="padding:20px 10px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px">
+${d.teste ? bloco(par("TESTE — dados fictícios. Nenhuma cobrança real.", "font-size:11px;color:#BAFF39;text-align:center;font-weight:700"), "10px 22px") : ""}
+${bloco(`<div style="${P}font-size:24px;font-weight:700;color:#F5F0E8;letter-spacing:2px">ANTI<span style="color:#FF5C1A">CEG</span></div>`, "24px 22px 6px")}
+${bloco(`<h1 style="${P}font-size:19px;color:#ff8a80;line-height:1.35">Você tem pagamentos em atraso</h1>`)}
+${bloco(par(`Oi, <b style="color:#F5F0E8">${esc(nome)}</b>!`) + par(esc(intro), "margin-top:8px;"))}
+${bloco(`<div style="border:1px solid #FF5C1A;background:#2a170d;border-radius:8px;padding:14px 16px;font-family:'Courier New',Courier,monospace">
+<div style="font-size:10px;letter-spacing:1.5px;color:#e5b49b">PRAZO FINAL PARA REGULARIZAR</div>
+<div style="font-size:28px;font-weight:700;color:#ffffff;padding-top:4px">${prazo}</div></div>`, "10px 22px")}
+${bloco(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${linhas}</table>`, "4px 22px")}
+${bloco(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="font-family:'Courier New',Courier,monospace">${somas}</table>${multa > 0 ? par("A multa continua somando por dia até o pagamento.", "font-size:11px;color:#8d887e;margin-top:6px;") : ""}`)}
+${bloco(par(`<b style="color:#F5F0E8">Já pagou?</b> ${esc(jaPagou)}`), "14px 22px 6px")}
+${bloco(`<div style="border-left:3px solid #ff6b6b;background:#2a1210;padding:12px 14px;font-family:'Courier New',Courier,monospace;font-size:13px;line-height:1.6;color:#ffd9d4"><b>Atenção:</b> ${esc(alerta)}</div>`)}
+${bloco(`<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center"><tr><td style="background:#FF5C1A;border-radius:8px"><a href="${esc(d.urlPagamento)}" style="display:inline-block;padding:14px 26px;font-family:'Courier New',Courier,monospace;font-size:13px;font-weight:700;color:#111111;text-decoration:none">VER PENDÊNCIAS E PAGAR</a></td></tr></table>`, "14px 22px")}
+${bloco(par(esc(comoPagar), "font-size:12px;"))}
+${bloco(par(`Dúvidas? Fale com a administração pelo WhatsApp: <a href="https://wa.me/${esc(d.whatsapp)}" style="color:#BAFF39">wa.me/${esc(d.whatsapp)}</a>`, "font-size:12px;"))}
+${bloco(par("Esta é uma mensagem automática da Anti CEG.", "font-size:11px;color:#6f6a62;"), "16px 22px 24px")}
+</table></td></tr></table></body></html>`;
+
+  const texto = [
+    d.teste ? "TESTE — dados fictícios. Nenhuma cobrança real.\n" : "",
+    `Oi, ${nome}!`, "", intro, "",
+    ...d.linhas.map(l => `- ${l.item} (${l.ceg}) · ${l.parte} · venceu ${dataBR(l.venc)} · ${brl(l.valor)}${l.multa > 0 ? ` + multa ${brl(l.multa)}` : ""}`),
+    "", `Em aberto: ${brl(base)}`, ...(multa > 0 ? [`Multa por atraso até ${hoje}: ${brl(multa)} (continua somando por dia)`] : []), `Total em ${hoje}: ${brl(total)}`,
+    "", `PRAZO FINAL PARA REGULARIZAR: ${prazo}`, "", `Já pagou? ${jaPagou}`, "", `Atenção: ${alerta}`, "", comoPagar, d.urlPagamento, "",
+    `Dúvidas: https://wa.me/${d.whatsapp}`,
+  ].join("\n").trim();
+
+  return { assunto, html, texto };
+}

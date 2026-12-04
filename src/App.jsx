@@ -27,6 +27,7 @@ import { CASHBACK_LIBERADO } from "./cashbackLiberado.js";
 import { smolmerchLinhas, SMOLMERCH_OPCOES, SMOLMERCH_CFG } from "./smolmerchDados.js";
 import { PHOTOCARD_PRODUTOS, PHOTOCARD_PRODUTOS_ABERTOS, PHOTOCARD_CFG, fotoPc } from "./photocardDados.js";
 import { lerPlanilha } from "./csvSimples.js";
+import AvisoPendenciasSite from "./AvisoPendenciasSite.jsx";
 import { diasAtraso, diasCobradosMulta, multaPorDia, multaAtraso, multaDoItem, isentoMulta, diasParaVencer } from "./multa.js";
 import { JoinerAtivacaoGate, AreaProtegida, ExigeContaAtiva, RecuperacaoSenhaGate, DefinirSenhaPorCodigo, TrocarSenhaJoiner, AvisoAjudaPerfil, AtivacaoPorEmail } from "./JoinerAuth.jsx";
 import { enviarComprovante as enviarArquivoSeguro, abrirComprovante, resolverComprovantesNoHtml, useUrlComprovante } from "./comprovantes.js";
@@ -29087,6 +29088,10 @@ function AppPrincipal() {
           }}>⚙ Admin</button>
         )}
       </div>
+      {!user.guest && !user.pre_cadastro && !isDemoUser && tab !== "admin" && (
+        <AvisoPendenciasSite user={user} itens={itens} ehAdmin={isAdmin} contaCompleta={!(JOINERS_AUTH_ATIVO && user.acesso_simples)}
+          onPagar={() => { changeTab("perfil"); setOpenPagamentosSignal(s => s + 1); }} />
+      )}
       {!PUSH_DESLIGADO && !nudgeDismissed && !user.guest && !user.pre_cadastro && !isAdminUser(user) && (() => {
         const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
         const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);

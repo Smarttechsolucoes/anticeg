@@ -1,0 +1,59 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { lerConfigAviso, pendenciasDoAviso, totaisAviso, pendenciasFicticias } from "./avisoPendenciasPuro.js";
+import { montarAvisoPendencias } from "../supabase/functions/_shared/aviso_pendencias.ts";
+import { prepararEmail } from "../supabase/functions/_shared/notificacoes.ts";
+
+const AGORA = new Date("2026-12-05T15:00:00Z");
+const cfg = itens => lerConfigAviso(JSON.stringify({ ativo: true, prazo: "2026-12-10", ate: "2026-11-15", itens }));
+const item = (id, extra = {}) => ({ id, cog: "ana", ceg: "CEG", nome_do_item: "Card", valor_item: 40, frete_inter: 10, taxa_rf: 0, pago_item: false, pago_frete: false, pago_rf: false, venc_item: "2026-10-31", venc_frete: "2026-11-10", venc_rf: null, ...extra });
+
+test("config ausente, desligada ou malformada não mostra nada", () => {
+  for (const t of [undefined, "", "x", "{}", JSON.stringify({ ativo: false, prazo: "2026-12-10", ate: "2026-11-15", itens: ["1:item"] }), JSON.stringify({ ativo: true, prazo: "2026-12-10", ate: "2026-11-15", itens: [] })]) assert.equal(lerConfigAviso(t), null);
+  assert.deepEqual(pendenciasDoAviso({ itens: [item(1)], config: null, agora: AGORA }), []);
+});
+
+test("só aparece o que está na lista aprovada e continua em aberto", () => {
+  const l = pendenciasDoAviso({ itens: [item(1), item(2)], config: cfg(["1:item", "1:frete"]), agora: AGORA });
+  assert.deepEqual(l.map(x => [x.id, x.parte]), [[1, "Item"], [1, "Frete"]]);
+  assert.equal(pendenciasDoAviso({ itens: [item(1, { pago_item: true })], config: cfg(["1:item"]), agora: AGORA }).length, 0);
+  assert.equal(pendenciasDoAviso({ itens: [item(1, { venc_item: "2026-12-20" })], config: cfg(["1:item"]), agora: AGORA }).length, 0, "prazo prorrogado sai do aviso");
+});
+
+test("comprovante em análise ou aprovado para a própria linha tira a cobrança; de item igual em outra linha, não", () => {
+  const dem = (status, id) => [{ status, itens: [{ id, ceg: "CEG", nome_do_item: "Card", valor_item: 40 }] }];
+  const base = { itens: [item(1)], config: cfg(["1:item"]), agora: AGORA };
+  assert.equal(pendenciasDoAviso({ ...base, demandas: dem("em_analise", 1) }).length, 0);
+  assert.equal(pendenciasDoAviso({ ...base, demandas: dem("pago", 1) }).length, 0);
+  assert.equal(pendenciasDoAviso({ ...base, demandas: dem("pago", 99) }).length, 1);
+  assert.equal(pendenciasDoAviso({ ...base, demandas: dem("rejeitado", 1) }).length, 1);
+});
+
+test("depois do prazo o aviso some; no dia do prazo ainda aparece", () => {
+  const base = { itens: [item(1)], config: cfg(["1:item"]) };
+  assert.equal(pendenciasDoAviso({ ...base, agora: new Date("2026-12-11T02:00:00Z") }).length, 1);   // ainda dia 10 em Brasília
+  assert.equal(pendenciasDoAviso({ ...base, agora: new Date("2026-12-11T04:00:00Z") }).length, 0);
+});
+
+test("totais somam em centavos", () => {
+  assert.deepEqual(totaisAviso([{ valor: 0.1, multa: 0.2 }, { valor: 0.2, multa: 0 }]), { base: 0.3, multa: 0.2, total: 0.5, quantidade: 2 });
+  assert.ok(pendenciasFicticias(AGORA).every(l => l.id < 0), "dados de teste nunca usam id real");
+});
+
+test("e-mail traz itens, prazo, comprovante e repasse, com texto escapado", () => {
+  const m = montarAvisoPendencias({ nome: "<b>Ana</b>", arroba: "ana", prazo: "2026-12-10", calculadoEm: "2026-12-05", urlPagamento: "https://exemplo.test/p", whatsapp: "5500", linhas: [{ ceg: "CEG", item: "Card <x>", parte: "Frete", venc: "2026-11-10", valor: 10, multa: 6 }] });
+  for (const t of ["10/12/2026", "apresentar o comprovante", "sem possibilidade de recompra", "R$"]) { assert.ok(m.html.includes(t), t); assert.ok(m.texto.includes(t), t); }
+  assert.ok(m.html.includes("Card &lt;x&gt;") && !m.html.includes("<b>Ana</b>"));
+});
+
+test("e-mail de teste: só a administradora, dados fictícios, vai para o cadastro do @ informado", async () => {
+  const registros = [];
+  const db = { joinersPorCog: async () => [{ cog: "adm", nome: "Adm", email: "adm@exemplo.test" }], contarEnvios: async () => 0, registrarEnvio: async e => (registros.push(e), true) };
+  const pedido = { evento: "aviso_pendencias_teste", joiner_cog: "adm" };
+  assert.equal((await prepararEmail(pedido, "anonimo", db, AGORA)).status, 401);
+  assert.equal((await prepararEmail(pedido, "joiner", db, AGORA)).status, 403);
+  const r = await prepararEmail(pedido, "admin", db, AGORA);
+  assert.equal(r.para, "adm@exemplo.test");
+  assert.ok(r.assunto.startsWith("[TESTE]") && r.html.includes("dados fictícios"));
+  assert.equal(registros.length, 1);
+});
