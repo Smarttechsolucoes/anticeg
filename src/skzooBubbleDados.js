@@ -18,8 +18,8 @@ const SEMANA_2 = "DROP DA SEMANA 2";
 
 export const SKZOO_BUBBLE_PRODUTOS = [
   produto("01", "SKZOO & TASY Bubble Plush Keychain", 230, [...MEMBROS, "TASY"], { ...membros, foto: "01-pelucias.jpg" }),   // foto real, na pop-up
-  produto("02", "SKZOO Ornament Ball Keychain", 230, MEMBROS, membros),
-  produto("03", "SKZOO Pull Up Plush Keychain", 230, MEMBROS, membros),
+  produto("02", "SKZOO Ornament Ball Keychain", 230, MEMBROS, { ...membros, foto: "02-na-loja.jpg" }),
+  produto("03", "SKZOO Pull Up Plush Keychain", 230, MEMBROS, { ...membros, foto: "03-na-loja.jpg" }),
   produto("04", "SKZOO Plush Mirror & Comb Keychain", 213, MEMBROS, membros),
   produto("05", "SKZOO Secret Acrylic Stand A (New York Ver.)", 82, ["Aleatório"], { avisos: ["Aleatório: 1 de 8 designs"] }),
   produto("06", "SKZOO Secret Acrylic Stand B (bubble Ver.)", 82, ["Aleatório"], { avisos: ["Aleatório: 1 de 8 designs"] }),
