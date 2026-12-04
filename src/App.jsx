@@ -13114,9 +13114,10 @@ const SUIATSU_POPUP_CFG = {
   kits: [],
 };
 
-// PROMO 13 — itens do Paper Tale e do Wave Maker com 13% de desconto, estoque limitado, sem data de fechamento.
+// PROMO 13 — itens do Paper Tale e do Wave Maker com 13% de desconto, estoque limitado. Encerrada em 04/12/2026.
 const PROMO13_CFG = {
   slug: "promo-13",
+  fechado: true,
   evento: "PROMO 13",
   tabelaEstoque: "promo_13_estoque",
   titulo: "PROMO 13",
@@ -25907,7 +25908,7 @@ function AdminTodosDrops({ onNav, revistaCount, wmagCount, wmagLkCount, wmagDzCo
     { id:"run-it-admin",     label:"RUN IT VOL 2",        icon:"◈", count:runItCount,       tipo:"forms",    cor:"var(--lilas)",         evento:"RUN IT VOL 2" , aberto:false },
     { id:"paper-tales-admin", label:PT_CFG.titulo,        icon:"📜", count:paperTalesCount, tipo:"forms",    cor:"var(--lilas)",  aberto:!PT_CFG.fechado },
     { id:"odd-fresh-admin",   label:ODD_CFG.titulo,       icon:"🍋", count:oddFreshCount,   tipo:"forms",    cor:"var(--lilas)",  aberto:agora <= new Date("2026-10-16T23:59:59-03:00") },
-    { id:"promo-13-admin",    label:PROMO13_CFG.titulo,   icon:"🏷️", count:promo13Count,    tipo:"forms",    cor:"var(--lilas)",         evento:PROMO13_CFG.evento , aberto:true },
+    { id:"promo-13-admin",    label:PROMO13_CFG.titulo,   icon:"🏷️", count:promo13Count,    tipo:"forms",    cor:"var(--lilas)",         evento:PROMO13_CFG.evento , aberto:!PROMO13_CFG.fechado },
     { id:"odd-fresh-popup-admin", label:ODD_POPUP_CFG.titulo, icon:"🍋", count:oddPopupCount, tipo:"forms",    cor:"var(--lilas)",         evento:ODD_POPUP_CFG.evento , aberto:!ODD_POPUP_CFG.fechado },
     { id:"suiatsu-admin", label:SUIATSU_CFG.titulo, icon:"💿", count:suiatsuCount, tipo:"forms", cor:"var(--lilas)", evento:SUIATSU_CFG.evento , aberto:agora <= SUIATSU_PRAZO },
     { id:"suiatsu-popup-admin", label:SUIATSU_POPUP_CFG.titulo, icon:"💿", count:suiatsuPopupCount, tipo:"forms", cor:"var(--lilas)", evento:SUIATSU_POPUP_CFG.evento , aberto:!SUIATSU_POPUP_CFG.fechado },
