@@ -24,9 +24,9 @@ test("filtro: cada tabela só usa as colunas de dono que ela tem; curingas do il
 test("nenhuma tabela é consultada por uma coluna que ela não tem (colunas de dono conferidas contra o esquema real de 17/10 + MURCE-ITENS)", () => {
   const colunas = { pedidos_smolmerch: ["email", "social"], pedidos_murce_itens: ["email", "social"], pedidos_wmag: ["email", "social"], pedidos_wmag_leeknow: ["email", "social"], pedidos_dazed_seungmin: ["email", "social"], pedidos_dazed_han: ["email", "social"], pedidos_esquire_hyunjin: ["email", "social"], pedidos_bazaar_in: ["email", "social"],
     pedidos_revista: ["email", "social", "joiner_cog"], pedidos_singba: ["joiner_cog"], pedidos_popcorn_sleeve: ["joiner_cog"], pedidos_lightstick: ["joiner_cog"], pedidos_skzoo_rio: ["cog"], pedidos_popup: ["email", "social", "claim"], mercari_pedidos: ["joiner_cog"], formulario_pedidos: ["joiner_cog"],
-    pedidos_dicon_origin: ["email", "social"], pedidos_promo_murce_50: ["email", "social"], pedidos_promo_makestar: ["email", "social"], pedidos_promo_50_murcekaly: ["email", "social"], pedidos_weverse_black_friday: ["email", "social"], pedidos_fans_promo: ["email", "social"], pedidos_bazaar_v: ["email", "social"] };
+    pedidos_dicon_origin: ["email", "social"], pedidos_promo_murce_50: ["email", "social"], pedidos_promo_makestar: ["email", "social"], pedidos_promo_50_murcekaly: ["email", "social"], pedidos_weverse_black_friday: ["email", "social"], pedidos_fans_promo: ["email", "social"], pedidos_skzoo_bubble: ["email", "social"], pedidos_bazaar_v: ["email", "social"] };
   for (const f of FORMS_PREVENDA) { assert.ok(colunas[f.tabela], f.tabela); assert.deepEqual([...f.dono].sort(), [...colunas[f.tabela]].sort(), f.tabela); }
-  assert.equal(FORMS_PREVENDA.length, 23);
+  assert.equal(FORMS_PREVENDA.length, 24);
 });
 test("resumo: SMOL MERCH lista item e quantidade; capas só as pedidas; valor e pagamento", () => {
   const s = normalizarPedido(F("smolmerch"), { id: 7, created_at: "2026-10-17T12:00:00Z", status: "pendente", valor_total: 62, qtd_total: 2, forma_pagamento: "depois", itens: [{ produto: "Miso PVC Candy Pouch", opcao: "Candy Pouch", qtd: 2, preco: 32 }, { produto: "Han BDAY", opcao: "Adesivo", qtd: 1 }] });

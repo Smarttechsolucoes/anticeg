@@ -1,0 +1,60 @@
+// ── Formulário SKZOO Inside bubble (pop-up bubble HOUSE NYC, 4 a 26/12/2026) ─────────────────────
+// Catálogo e preços da order sheet enviada pela dona (R$, sem frete). Fotos em public/skzoo-bubble/.
+// Usa o mesmo formulário e o mesmo painel dos outros forms de loja (SmolMerchFormPage / AdminSmolMerch).
+export const fotoBubble = arq => `/skzoo-bubble/${encodeURIComponent(arq)}`;
+
+const MEMBROS = ["Wolf Chan", "Leebit", "DWAEKKI", "Jiniret", "HAN QUOKKA", "BbokAri", "PuppyM", "FoxI.Ny"];
+
+// o id da opção vai gravado no pedido: não mudar depois que o formulário abrir
+const slug = t => t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const produto = (n, nome, preco, rotulos, extra = {}) => ({
+  id: `sb${n}`, nome, foto: `${n}.jpg`, ...extra,
+  opcoes: rotulos.map(label => ({ id: `sb${n}-${slug(label)}`, label, preco })),
+});
+
+const membros = { botao: "ESCOLHER MEMBRO →" };
+const tamanhos = { botao: "ESCOLHER TAMANHO →" };
+const SEMANA_2 = "DROP DA SEMANA 2";
+
+export const SKZOO_BUBBLE_PRODUTOS = [
+  produto("01", "SKZOO & TASY Bubble Plush Keychain", 230, [...MEMBROS, "TASY"], membros),
+  produto("02", "SKZOO Ornament Ball Keychain", 230, MEMBROS, membros),
+  produto("03", "SKZOO Pull Up Plush Keychain", 230, MEMBROS, membros),
+  produto("04", "SKZOO Plush Mirror & Comb Keychain", 213, MEMBROS, membros),
+  produto("05", "SKZOO Secret Acrylic Stand A (New York Ver.)", 82, ["Aleatório"], { avisos: ["Aleatório: 1 de 8 designs"] }),
+  produto("06", "SKZOO Secret Acrylic Stand B (bubble Ver.)", 82, ["Aleatório"], { avisos: ["Aleatório: 1 de 8 designs"] }),
+  produto("07", "SKZOO Pop Up Can Socks", 158, ["Aleatório"], { avisos: ["Lata com 2 tipos, meia aleatória (1 de 8) + 1 SKZOO message card"] }),
+  produto("08", "T-Shirt", 341, ["S", "M", "L", "XL"], tamanhos),
+  produto("09", "Zip-Up Hoodie", 655, ["S", "M", "L"], { ...tamanhos, avisos: ["Acompanha 8 photocards"] }),
+  produto("10", "Drawstring Bag", 308, ["Unidade"], { avisos: ["Acompanha 8 polaroid cards"] }),
+  produto("11", "Beanie", 262, ["Unidade"]),
+  produto("12", "SKZOO Lanyard Set", 125, MEMBROS, { ...membros, etiqueta: SEMANA_2 }),
+  produto("13", "SKZOO Secret Glitter Button Pin", 62, ["Aleatório"], { etiqueta: SEMANA_2, avisos: ["Aleatório: 1 de 8 designs"] }),
+];
+
+export const SKZOO_BUBBLE_CFG = {
+  tabela: "pedidos_skzoo_bubble", pasta: "skzoo-bubble", produto: "SKZOO INSIDE BUBBLE",
+  titulo: "SKZOO Inside bubble", sub: "bubble HOUSE NYC · pop-up de 4 a 26 de dezembro de 2026",
+  capa: "capa.png",              // a arte do evento entra no lugar do título escrito
+  // o fundo da order sheet: céu azul -> rosa algodão-doce, com quadros brancos (ver temaForm.js)
+  tema: { fundo: "linear-gradient(180deg,#bfe2f6 0%,#f8c9dd 55%,#f8c9dd 100%)", texto: "#3f3150", tinta: "63,49,80", preco: "#c2357a" },
+  deadline: null, pedidosAte: null, pagarAte: null,
+  bloqueado: false,
+  cabecalho: true,               // barra ANTICEG no topo
+  dadosTravados: true,           // joiner cadastrada: dados do cadastro travados, com o botão "Editar"
+  colunas: 2,                    // produtos em duas colunas; membro/tamanho numa janela
+  fotoGrande: true,
+  resumoPedido: true,            // lista o que foi marcado antes de pagar
+  itensComFoto: true,            // painel admin: visão por item, para fazer a compra
+  pagamentoAgora: true,
+  soAgora: true,                 // pagamento no ato (PIX ou cartão), sem "pagar depois"
+  cartaoComprovante: true,       // cartão: paga no link e anexa o comprovante
+  observacoes: { rotulo: "Observações", exemplo: "Ex.: se esgotar, pode trocar por outro membro" },
+  // **texto** = negrito
+  avisos: [
+    "Pagamento **no ato do pedido** (PIX ou cartão), com comprovante.",
+    "Alguns itens podem **esgotar** antes.",
+    "Itens **aleatórios** não podem ser devolvidos nem trocados depois de abertos.",
+    "Preços em reais, **sem frete**.",
+  ],
+};
