@@ -17,19 +17,19 @@ const tamanhos = { botao: "ESCOLHER TAMANHO →" };
 const SEMANA_2 = "DROP DA SEMANA 2";
 
 export const SKZOO_BUBBLE_PRODUTOS = [
-  produto("01", "SKZOO & TASY Bubble Plush Keychain", 230, [...MEMBROS, "TASY"], { ...membros, foto: "01-pelucias.jpg" }),   // foto real, na pop-up
-  produto("02", "SKZOO Ornament Ball Keychain", 230, MEMBROS, { ...membros, foto: "02-na-loja.jpg" }),
-  produto("03", "SKZOO Pull Up Plush Keychain", 230, MEMBROS, { ...membros, foto: "03-na-loja.jpg" }),
-  produto("04", "SKZOO Plush Mirror & Comb Keychain", 213, MEMBROS, membros),
-  produto("05", "SKZOO Secret Acrylic Stand A (New York Ver.)", 82, ["Aleatório"], { avisos: ["Aleatório: 1 de 8 designs"] }),
-  produto("06", "SKZOO Secret Acrylic Stand B (bubble Ver.)", 82, ["Aleatório"], { avisos: ["Aleatório: 1 de 8 designs"] }),
-  produto("07", "SKZOO Pop Up Can Socks", 158, ["Aleatório"], { avisos: ["Lata com 2 tipos, meia aleatória (1 de 8) + 1 SKZOO message card"] }),
-  produto("08", "T-Shirt", 341, ["S", "M", "L", "XL"], tamanhos),
+  produto("01", "SKZOO & TASY Bubble Plush Keychain", 250, [...MEMBROS, "TASY"], { ...membros, foto: "01-pelucias.jpg" }),   // foto real, na pop-up
+  produto("02", "SKZOO Ornament Ball Keychain", 250, MEMBROS, { ...membros, foto: "02-na-loja.jpg" }),
+  produto("03", "SKZOO Pull Up Plush Keychain", 250, MEMBROS, { ...membros, foto: "03-na-loja.jpg" }),
+  produto("04", "SKZOO Plush Mirror & Comb Keychain", 236, MEMBROS, membros),
+  produto("05", "SKZOO Secret Acrylic Stand A (New York Ver.)", 86, ["Aleatório"], { avisos: ["Aleatório: 1 de 8 designs"] }),
+  produto("06", "SKZOO Secret Acrylic Stand B (bubble Ver.)", 86, ["Aleatório"], { avisos: ["Aleatório: 1 de 8 designs"] }),
+  produto("07", "SKZOO Pop Up Can Socks", 177, ["Aleatório"], { avisos: ["Lata com 2 tipos, meia aleatória (1 de 8) + 1 SKZOO message card"] }),
+  produto("08", "T-Shirt", 342, ["S", "M", "L", "XL"], tamanhos),
   produto("09", "Zip-Up Hoodie", 655, ["S", "M", "L"], { ...tamanhos, avisos: ["Acompanha 8 photocards"] }),
-  produto("10", "Drawstring Bag", 308, ["Unidade"], { avisos: ["Acompanha 8 polaroid cards"] }),
-  produto("11", "Beanie", 262, ["Unidade"]),
-  produto("12", "SKZOO Lanyard Set", 125, MEMBROS, { ...membros, etiqueta: SEMANA_2 }),
-  produto("13", "SKZOO Secret Glitter Button Pin", 62, ["Aleatório"], { etiqueta: SEMANA_2, avisos: ["Aleatório: 1 de 8 designs"] }),
+  produto("10", "Drawstring Bag", 336, ["Unidade"], { avisos: ["Acompanha 8 polaroid cards"] }),
+  produto("11", "Beanie", 263, ["Unidade"]),
+  produto("12", "SKZOO Lanyard Set", 136, MEMBROS, { ...membros, etiqueta: SEMANA_2 }),
+  produto("13", "SKZOO Secret Glitter Button Pin", 65, ["Aleatório"], { etiqueta: SEMANA_2, avisos: ["Aleatório: 1 de 8 designs"] }),
 ];
 
 export const SKZOO_BUBBLE_CFG = {
