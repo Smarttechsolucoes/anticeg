@@ -218,6 +218,7 @@ const campoEm = (page, n, rotulo) => produto(page, n).getByLabel(rotulo, { exact
   await page.goto(`http://localhost:${PORTA}/na-coreia/`, { waitUntil: "networkidle" }); await page.waitForTimeout(500);   // com barra no fim
   const corpo = await page.locator("body").innerText();
   ok(/NA\s+COREIA/i.test(corpo) && await page.getByTestId("na-coreia-item").count() === 1, "/na-coreia mostra a página com o Personal Shopper");
+  ok(/ANTICEG SEOUL VERSION/i.test(await page.locator("h1").innerText()), "o título da capa tem o subtítulo 'antiCEG Seoul Version'");
   ok(await page.getByTestId("na-coreia-embreve").count() === 3, "os outros 3 cartões do passaporte aparecem como 'Em breve'");
   ok((await page.getByTestId("na-coreia-item").getAttribute("href")) === "/na-coreia/personal-shop" && /EM BREVE · abre 15\/12/i.test(corpo) && /15 dez a 3 jan/i.test(corpo), "o cartão leva ao formulário e diz 'EM BREVE · abre 15/12' com o período");
   const cta = page.getByTestId("na-coreia-cta");

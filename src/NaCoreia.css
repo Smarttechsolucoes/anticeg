@@ -19,6 +19,7 @@
 .nc-hero h1 { position: relative; z-index: 1; margin: 30px 0 10px; font-family: 'Bebas Neue', 'Arial Black', sans-serif; font-weight: 400; font-size: clamp(76px, 21vw, 168px); line-height: .84; letter-spacing: -.01em; text-transform: uppercase; }
 .nc-hero h1 i { font-style: normal; color: var(--lilas); }
 .nc-hero h1 span { display: block; color: var(--laranja); font-size: .62em; line-height: .95; }
+.nc-hero h1 span b { font-weight: inherit; white-space: nowrap; }
 .nc-hangul { font-family: 'DM Mono', monospace; font-size: 13px; letter-spacing: 4px; color: var(--lilas); margin-bottom: 14px; position: relative; z-index: 1; }
 .nc-hero p { position: relative; z-index: 1; max-width: 480px; margin: 0 0 22px; font-size: 16px; line-height: 1.6; color: rgba(245,240,232,.8); }
 .nc-cta { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 10px; padding: 14px 22px; background: var(--verde); color: #0D0D0D; border-radius: 10px; font-family: 'Bebas Neue', sans-serif; font-size: 20px; letter-spacing: .08em; text-decoration: none; box-shadow: 4px 4px 0 var(--laranja); }

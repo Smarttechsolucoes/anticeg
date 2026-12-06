@@ -50,7 +50,7 @@ export function NaCoreiaPage({ agora }) {
         <section className="nc-hero" aria-labelledby="nc-titulo">
           <div className="nc-eyebrow">antiCEG ☆ viagem à Coreia</div>
           <span className="nc-flag" aria-hidden="true">🇰🇷</span>
-          <h1 id="nc-titulo"><i>Na</i> Coreia<span>com a antiCEG ☆</span></h1>
+          <h1 id="nc-titulo"><i>Na</i> Coreia<span>antiCEG <b>Seoul Version</b></span></h1>
           <div className="nc-hangul" aria-hidden="true">대한민국 · SEOUL</div>
           <p>Wishlists, encomendas e achadinhos direto da Coreia do Sul. Tudo o que a gente abrir durante a viagem aparece aqui.</p>
           {principal && sp && sp.chave !== "encerrado" && (
