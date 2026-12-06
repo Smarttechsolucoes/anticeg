@@ -2,6 +2,8 @@
 // Nada aqui olha outras joiners: ranking, comunidade e "gêmea de CEG" ficam para uma 2ª etapa (precisam de função SQL e de decisão de privacidade).
 // Funções puras, sem rede: a tela (Wrapped.jsx) busca os dados e entrega para montarWrapped().
 
+import { tipoDoItem, membrosDoItem, skzooDoItem, ehProduto } from "./wrappedCategorias.js";
+
 export const ANO_WRAPPED = 2026;
 
 const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
@@ -37,16 +39,22 @@ export function linhasDoAno(itens, ano = ANO_WRAPPED) {
 
 const normNome = s => txt(s).toLowerCase().replace(/\s+/g, " ");
 
-/** Um grupo por CEG: nome, mês (do vencimento mais antigo), quantidade de itens e total em R$. Em ordem de data. */
+/**
+ * Um grupo por CEG: nome, mês (do vencimento mais antigo), quantidade de itens, total em R$ e o `destaque` (o item mais caro da CEG, só o nome).
+ * Em ordem de data. O total existe só para o relevo: o recibo mostra o destaque e NÃO mostra valores.
+ */
 export function cegsDoAno(linhas) {
   const por = new Map();
+  const melhor = new Map();   // CEG -> valor e total do item que hoje é o destaque (só para comparar)
   for (const i of linhas) {
     const nome = txt(i.ceg);
-    const g = por.get(nome) || { nome, qtd: 0, total: 0, data: "9999-99-99" };
+    const g = por.get(nome) || { nome, qtd: 0, total: 0, data: "9999-99-99", destaque: "" };
     g.qtd += 1;
     g.total += totalDaLinha(i);
     const d = datasDaLinha(i)[0];
     if (d && d < g.data) g.data = d;
+    const item = txt(i.nome_do_item), v = num(i.valor_item), t = totalDaLinha(i), m = melhor.get(nome) || { v: -1, t: -1 };
+    if (ehProduto(item) && (v > m.v || (v === m.v && (t > m.t || (t === m.t && item.localeCompare(g.destaque) < 0))))) { g.destaque = item; melhor.set(nome, { v, t }); }
     por.set(nome, g);
   }
   return [...por.values()]
@@ -66,6 +74,45 @@ export function itensMaisPedidos(linhas, limite = 3) {
     por.set(k, g);
   }
   return [...por.values()].sort((a, b) => b.qtd - a.qtd || b.total - a.total || a.nome.localeCompare(b.nome)).slice(0, limite);
+}
+
+const TIPOS = ["photocard", "pelucia", "roupa", "chaveiro"];
+
+/**
+ * Top 3 por tipo de produto, só dos tipos em que a joiner tem itens:
+ *   photocard → por membro (o card de unit conta para os dois membros; card sem membro no nome não entra)
+ *   pelúcia   → por SKZOO (sem SKZOO no nome, pelo nome do item)
+ *   roupa e chaveiro → pelo nome do item
+ * Cada linha da masterlist é 1 unidade. Ordem: mais unidades; empate: maior valor (só para desempatar, nunca aparece), depois nome.
+ * Devolve [{ tipo, qtdTotal, top: [{ nome, qtd }] }] na ordem photocard, pelúcia, roupa, chaveiro.
+ */
+export function topPorTipo(linhas, limite = 3) {
+  const grupos = Object.fromEntries(TIPOS.map(t => [t, new Map()]));
+  const qtdTotal = Object.fromEntries(TIPOS.map(t => [t, 0]));
+  const soma = (tipo, chave, nome, total) => {
+    const g = grupos[tipo].get(chave) || { nome, qtd: 0, total: 0 };
+    g.qtd += 1; g.total += total;
+    grupos[tipo].set(chave, g);
+  };
+  for (const i of linhas) {
+    const nome = txt(i.nome_do_item);
+    const tipo = tipoDoItem(nome);
+    if (!tipo) continue;
+    const total = totalDaLinha(i);
+    if (tipo === "photocard") {
+      const membros = membrosDoItem(nome);
+      if (!membros.length) continue;
+      membros.forEach(m => soma(tipo, m, m, total));
+    } else if (tipo === "pelucia") {
+      const skzoo = skzooDoItem(nome);
+      soma(tipo, skzoo || normNome(nome), skzoo || nome, total);
+    } else soma(tipo, normNome(nome), nome, total);
+    qtdTotal[tipo] += 1;
+  }
+  return TIPOS.filter(t => grupos[t].size > 0).map(tipo => ({
+    tipo, qtdTotal: qtdTotal[tipo],
+    top: [...grupos[tipo].values()].sort((a, b) => b.qtd - a.qtd || b.total - a.total || a.nome.localeCompare(b.nome)).slice(0, limite).map(({ nome, qtd }) => ({ nome, qtd })),
+  }));
 }
 
 /** Linhas do ano com algum valor ainda em aberto (item, frete ou taxa com valor e sem baixa). */
@@ -111,6 +158,7 @@ export function montarWrapped({ joiner = {}, itens = [], badges = [], ano = ANO_
     vazio: doAno.length === 0, semData,
     cegs, itens: doAno.length, total, abertos,
     cartas: itensMaisPedidos(doAno, 3),
+    categorias: topPorTipo(doAno, 3),
     relevo,
     badge: melhorBadge(badges),
     status: status({ cegs: cegs.length, itens: doAno.length, abertos }),

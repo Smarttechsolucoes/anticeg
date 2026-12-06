@@ -54,7 +54,11 @@ export const TEMA_DA_STORY = {
   abertura: "fogo",
   cegs: "pessego",
   recibo: "sunset",
-  itens: "ondas",
+  photocards: "ondas",
+  pelucias: "lilas",
+  roupas: "pessego",
+  chaveiros: "sunset",
+  itens: "ondas",     // top 3 geral, só para quem não tem item de nenhum tipo acima
   relevo: "lilas",
   skzoo: "ondas",
   status: "fogo",
