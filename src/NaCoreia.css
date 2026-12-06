@@ -76,12 +76,30 @@
 @media (prefers-reduced-motion: reduce) { .nc-painel, .nc-marco.proximo::before, .nc-marco.agora::before { animation: none; } .nc-aba { transition: none; } }
 
 /* perguntas */
+.nc-faq-barra { display: grid; gap: 12px; margin-bottom: 10px; }
+.nc-busca { width: 100%; padding: 12px 14px; font: 14px 'DM Mono', monospace; color: inherit; background: #1b1b17; border: 1px solid rgba(245,240,232,.18); border-radius: 12px; }
+.nc-busca::placeholder { color: rgba(245,240,232,.4); }
+.nc-busca:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
+.nc-cats { display: flex; flex-wrap: wrap; gap: 8px; }
+.nc-cat { flex-shrink: 0; padding: 8px 14px; font: 500 11px 'DM Mono', monospace; letter-spacing: 1px; text-transform: uppercase; white-space: nowrap; color: rgba(245,240,232,.75); cursor: pointer; background: transparent; border: 1px solid rgba(245,240,232,.22); border-radius: 20px; }
+.nc-cat span { margin-left: 4px; opacity: .55; }
+.nc-cat:hover { color: var(--offwhite); border-color: rgba(245,240,232,.5); }
+.nc-cat.sel { color: #0D0D0D; background: var(--laranja); border-color: var(--laranja); }
+.nc-cat:focus-visible { outline: 2px solid var(--verde); outline-offset: 2px; }
+.nc-faq-cont { margin: 6px 0 4px; font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 1px; color: rgba(245,240,232,.5); }
+.nc-faq-vazio { margin: 14px 0; font-size: 14px; line-height: 1.6; color: rgba(245,240,232,.7); }
 .nc-faq details { border-bottom: 1px solid rgba(245,240,232,.12); }
-.nc-faq summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 2px; cursor: pointer; list-style: none; font-size: 16px; font-weight: 600; }
+.nc-faq summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 2px; cursor: pointer; list-style: none; font-size: 16px; font-weight: 600; line-height: 1.4; }
 .nc-faq summary::-webkit-details-marker { display: none; }
 .nc-faq summary::after { content: "+"; font-family: 'DM Mono', monospace; font-size: 20px; color: var(--laranja); flex-shrink: 0; }
 .nc-faq details[open] summary::after { content: "−"; }
-.nc-faq details p { margin: 0 0 16px; padding: 0 2px; max-width: 620px; font-size: 14px; line-height: 1.6; color: rgba(245,240,232,.72); }
+.nc-faq-tag { display: block; margin-bottom: 4px; font: 500 9px 'DM Mono', monospace; letter-spacing: 2px; text-transform: uppercase; color: var(--lilas); }
+.nc-faq-r { max-width: 640px; padding: 0 2px 16px; }
+.nc-faq-r p { margin: 0 0 10px; font-size: 14px; line-height: 1.6; color: rgba(245,240,232,.75); }
+.nc-faq-r p:last-child, .nc-faq-r ul:last-child { margin-bottom: 0; }
+.nc-faq-r ul { margin: 0 0 10px; padding: 0; list-style: none; display: grid; gap: 6px; }
+.nc-faq-r li { position: relative; padding-left: 22px; font-size: 14px; line-height: 1.55; color: rgba(245,240,232,.75); }
+.nc-faq-r li::before { content: "☆"; position: absolute; left: 0; color: var(--laranja); }
 
 .nc-rodape { margin-top: 48px; padding-top: 18px; border-top: 1px solid rgba(245,240,232,.12); text-align: center; font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 2px; color: rgba(245,240,232,.35); }
 
@@ -100,6 +118,8 @@
   .nc-hero h1 { margin-top: 26px; }
   .nc-grid { grid-template-columns: 1fr; }
   .nc-top small { display: none; }
+  .nc-cats { flex-wrap: nowrap; overflow-x: auto; margin: 0 -14px; padding: 2px 14px 8px; scroll-snap-type: x proximity; scrollbar-width: thin; }
+  .nc-cat { scroll-snap-align: start; }
   .nc-tempo { grid-template-columns: 1fr; gap: 20px; }
   .nc-tempo::before { left: 8px; right: auto; top: 0; bottom: 0; width: 2px; height: auto; }
   .nc-marco { padding: 0 0 0 38px; }

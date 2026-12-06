@@ -41,7 +41,7 @@ export const EXPLORAR = [
     passos: cfg => [
       "Monte a wishlist: cada produto com foto, quantidade e, se tiver, o link.",
       `Envie de ${diaMes(cfg.abre)} a ${diaMes(cfg.fecha)}, com até ${cfg.maxItens} produtos por pessoa.`,
-      "As orientações de confirmação e pagamento saem no grupo no início de janeiro.",
+      "As orientações de confirmação e pagamento são divulgadas no grupo de avisos e aqui no site.",
     ],
     nota: "A wishlist não garante a compra: ela depende da disponibilidade e da logística." },
   { id: "cool-hunting", cor: "lilas", glifo: "✳", titulo: "Cool Hunting", quando: "Em breve",
@@ -94,10 +94,3 @@ export const ACOMPANHE = [
 ];
 
 export const AGENDA_AVISO = "As próximas etapas e oportunidades serão anunciadas no grupo conforme a disponibilidade e a logística da viagem. Acompanhe os comunicados, sem calendário fixo de compras ou visitas.";
-
-export const FAQ = [
-  { p: "A wishlist garante a compra?", r: "Não. A aquisição depende da disponibilidade e viabilidade logística." },
-  { p: "Preciso pagar agora?", r: "Não. As orientações serão divulgadas no grupo no início de janeiro." },
-  { p: "Preços e brindes são garantidos?", r: "Não. Os preços online são referências e promoções podem variar." },
-  { p: "Como será o envio?", r: "Modalidade e prazos serão definidos posteriormente." },
-];

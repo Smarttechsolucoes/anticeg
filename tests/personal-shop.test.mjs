@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { FORMS_PREVENDA, normalizarPedido, filtroDoDono } from "../src/historicoPreVenda.js";
-import { NA_COREIA_ITENS, CAMINHO_NA_COREIA, ehCaminho, linkCompleto, situacaoDoItem, periodoCurto, EXPLORAR, LINHA_DO_TEMPO, linhaDoTempo, rotuloDias, rotuloCurtoDoItem, ACOMPANHE, FAQ } from "../src/naCoreia.js";
+import { NA_COREIA_ITENS, CAMINHO_NA_COREIA, ehCaminho, linkCompleto, situacaoDoItem, periodoCurto, EXPLORAR, LINHA_DO_TEMPO, linhaDoTempo, rotuloDias, rotuloCurtoDoItem, ACOMPANHE } from "../src/naCoreia.js";
 import { PERSONAL_SHOP_CFG as CFG, janelaDeEnvio, linkSeguro, validarProduto, itemParaPedido, montarPedido, tamanhoEmBytes, produtoVazio, tituloDoProduto, LIMITES } from "../src/personalShopDados.js";
 
 const prod = campos => ({ ...produtoVazio(1), foto: {}, ...campos });
@@ -109,8 +109,9 @@ test("Na Coreia: abas de 'O que vem por aí' (nomes, textos e vínculo com os it
   // passos do Personal Shopper: período e limite vêm da configuração
   const passos = por("personal-shop").passos(ps.cfg);
   assert.equal(passos.length, 3);
+  assert.ok(!passos.join(" ").includes("janeiro"), "o painel não fixa mês para as orientações de pagamento (a FAQ manda: ainda em dezembro)");
   assert.ok(passos[1].includes("15 dez a 3 jan") && passos[1].includes(`${ps.cfg.maxItens} produtos`));
-  assert.ok(ACOMPANHE.length && FAQ.length === 4 && new Set(FAQ.map(f => f.p)).size === FAQ.length);
+  assert.ok(ACOMPANHE.length);
 });
 
 test("Na Coreia: linha do tempo (passado / agora / próximo / futuro) e rótulos de dias", () => {

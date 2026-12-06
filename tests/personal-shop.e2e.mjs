@@ -267,10 +267,32 @@ const colunas = (page, sel) => page.evaluate(s => getComputedStyle(document.quer
   ok(await semRolagemLateral(page), "celular de 360px: sem rolagem para os lados");
   const fundo = await page.evaluate(() => getComputedStyle(document.querySelector(".nc")).backgroundColor);
   ok(fundo === "rgb(19, 19, 16)", "fundo escuro da identidade (" + fundo + ")");
-  const faq = page.locator(".nc-faq details");
-  ok(await faq.count() === 4 && await page.locator(".nc-faq details[open]").count() === 0, "4 perguntas, todas fechadas no começo");
-  await faq.first().locator("summary").click();
-  ok(await page.locator(".nc-faq details[open]").count() === 1 && /Não\. A aquisição depende/.test(await faq.first().innerText()), "tocar numa pergunta abre a resposta");
+  // FAQ: categorias + busca
+  const cats = page.getByTestId("na-coreia-cat"), perguntasFaq = page.getByTestId("na-coreia-faq-item"), contFaq = page.getByTestId("na-coreia-faq-cont"), campoBusca = page.getByTestId("na-coreia-busca");
+  ok(await cats.count() === 7 && await cats.first().getAttribute("aria-pressed") === "true", "FAQ: 7 categorias, a primeira (Sobre o projeto) já escolhida");
+  ok(await perguntasFaq.count() === 7 && await page.locator(".nc-faq details[open]").count() === 0, "FAQ: as 7 perguntas de 'Sobre o projeto' começam fechadas");
+  await perguntasFaq.first().locator("summary").click();
+  ok(await page.locator(".nc-faq details[open]").count() === 1 && /Uma edição especial da antiCEG/.test(await perguntasFaq.first().innerText()), "FAQ: tocar numa pergunta abre a resposta");
+  await perguntasFaq.nth(1).locator("summary").click();
+  ok(await perguntasFaq.nth(1).locator("li").count() === 5, "FAQ: 'Quais serão as modalidades do projeto?' vira uma lista de 5 itens");
+  ok(await page.evaluate(() => { const c = document.querySelector(".nc-cats"); return c.scrollWidth > c.clientWidth; }) && await semRolagemLateral(page), "FAQ: no celular as categorias rolam para o lado dentro da fileira, sem esticar a página");
+  await cats.nth(1).click();
+  ok(await perguntasFaq.count() === 19 && /19 perguntas em Personal Shopper/.test(await contFaq.innerText()) && await page.locator(".nc-faq details[open]").count() === 0, "FAQ: Personal Shopper tem 19 perguntas");
+  const pagamento = perguntasFaq.filter({ hasText: "Quando precisarei realizar o pagamento?" });
+  await pagamento.locator("summary").click();
+  ok(/ainda em dezembro/.test(await pagamento.innerText()) && !/início de janeiro/.test(await pagamento.innerText()), "FAQ: o pagamento do Personal Shopper diz 'ainda em dezembro'");
+  await campoBusca.fill("reembolso");
+  ok(await perguntasFaq.count() >= 3 && await page.locator(".nc-faq-tag").count() === await perguntasFaq.count() && /resultados para “reembolso”/.test(await contFaq.innerText()) && (await cats.evaluateAll(l => l.every(b => b.getAttribute("aria-pressed") === "false"))), "FAQ: a busca 'reembolso' olha todas as categorias, mostra a categoria de cada resultado e desmarca as categorias");
+  await campoBusca.fill("DESISTENCIA");
+  ok(await perguntasFaq.count() >= 1 && /desist/i.test(await page.locator(".nc-faq").innerText()), "FAQ: a busca ignora acento e maiúsculas ('DESISTENCIA' acha 'desistências')");
+  await campoBusca.fill("zzzxxx");
+  ok(await perguntasFaq.count() === 0 && /Nenhuma pergunta encontrada/.test(await page.locator(".nc-faq-vazio").innerText()), "FAQ: busca sem resultado mostra a mensagem 'Nenhuma pergunta encontrada'");
+  await cats.nth(2).click();
+  ok(await campoBusca.inputValue() === "" && await perguntasFaq.count() === 7 && /7 perguntas em Merch & Events/.test(await contFaq.innerText()), "FAQ: escolher uma categoria limpa a busca (Merch & Events: 7 perguntas)");
+  await cats.nth(1).click(); await perguntasFaq.first().locator("summary").click();
+  if (FOTOS) await page.locator(".nc-faq").screenshot({ path: `${FOTOS}/na-coreia-faq-celular.png` });
+  await cats.first().click();
+  ok(await semRolagemLateral(page), "celular de 360px: sem rolagem para os lados");
   if (FOTOS) await fotoInteira(page, `${FOTOS}/na-coreia-celular.png`);
   await page.getByTestId("na-coreia-item").click(); await page.waitForURL("**/na-coreia/personal-shop");
   await page.waitForTimeout(500);
@@ -288,6 +310,8 @@ const colunas = (page, sel) => page.evaluate(s => getComputedStyle(document.quer
   ok(estados.join() === "passado,proximo,futuro" && /EM 12 DIAS/.test(await page.locator(".nc-marco").nth(1).innerText()), "em 20/12: a abertura já passou (✓) e o RUN IT TOUR é o próximo (EM 12 DIAS) (" + estados.join() + ")");
   ok(await semRolagemLateral(page), "computador: sem rolagem para os lados");
   ok(await colunas(page, ".nc-explorar") === 2 && await colunas(page, ".nc-abas") === 1 && await colunas(page, ".nc-tempo") === 3, "no computador: abas ao lado do detalhe e linha do tempo em 3 colunas");
+  ok(await page.evaluate(() => { const c = document.querySelector(".nc-cats"); return c.scrollWidth <= c.clientWidth; }), "no computador: as categorias da FAQ quebram em linhas, sem rolagem lateral");
+  if (FOTOS) { await page.getByTestId("na-coreia-cat").nth(1).click(); await page.getByTestId("na-coreia-faq-item").first().locator("summary").click(); await page.locator(".nc-faq").screenshot({ path: `${FOTOS}/na-coreia-faq-computador.png` }); await page.getByTestId("na-coreia-cat").first().click(); }
   if (FOTOS) await fotoInteira(page, `${FOTOS}/na-coreia-computador.png`);
   ok(!erros.length, "sem erro de página (Na Coreia, computador)"); await ctx.close();
 }
