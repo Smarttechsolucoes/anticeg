@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useRef, useMemo, Fragment } from "react";
+﻿import { useState, useEffect, useRef, useMemo, Fragment, lazy, Suspense } from "react";
 import supabase, { SUPABASE_URL } from "./supabase.js";
 import { chamarPlanilha, mensagemPlanilha, esperadosConfirmacao } from "./planilhaApi.js";
 import HistoricoForms from "./HistoricoForms.jsx";
@@ -607,6 +607,22 @@ function computeBadges({ itens = [], envios = [], pagamentos = [], reports = [],
     };
   });
 }
+
+// Wrapped: os badges da PRÓPRIA joiner, calculados como no perfil (só com dados dela). Devolve só os conquistados, já com a arte.
+async function badgesParaWrapped(cog, itens) {
+  const [{ data: envios }, { data: reports }, { data: pagamentos }, { count: multasPagas }] = await Promise.all([
+    supabase.from("envio_solicitacoes").select("status").eq("joiner_cog", cog),
+    supabase.from("reports").select("id").eq("joiner_cog", cog),
+    supabase.from("pagamento_demandas").select("id").eq("joiner_cog", cog),
+    supabase.from("multas_pagas").select("id", { count: "exact", head: true }).eq("joiner_cog", cog).gte("created_at", BADGE_MULTAS_DESDE),
+  ]);
+  const recrutados = await contarRecrutados(cog);
+  return computeBadges({ itens: itens || [], envios: envios || [], pagamentos: pagamentos || [], reports: reports || [], multasPagas: multasPagas || 0, recrutados, cog })
+    .filter(b => b.earned)
+    .map(b => ({ id: b.id, label: b.label, titulo: b.titulo, tier: b.tier, img: badgeImg(b, b.tier) }));
+}
+// carregada só quando alguém abre /wrapped (traz as fontes e o CSS da retrospectiva junto)
+const WrappedPage = lazy(() => import("./Wrapped.jsx").then(m => ({ default: m.WrappedPage })));
 
 function NovoBadgePopup({ badge, onClose }) {
   useEffect(() => {
@@ -28743,6 +28759,7 @@ function AppPrincipal() {
   if (window.location.pathname === "/promo-50-murcekaly") return <ExigeContaAtiva><SmolMerchFormPage pixKey={PIX_KEY} cfg={PROMO_50_MURCEKALY_CFG} produtos={PROMO_50_MURCEKALY_PRODUTOS} fotoDe={fotoP50} /></ExigeContaAtiva>;
   if (window.location.pathname === "/promo-makestar") return <ExigeContaAtiva><PromoMakestarFormPage pixKey={PIX_KEY} /></ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, "/na-coreia/personal-shop")) return <ExigeContaAtiva><PersonalShopFormPage /></ExigeContaAtiva>;
+  if (ehCaminho(window.location.pathname, "/wrapped")) return <ExigeContaAtiva><Suspense fallback={null}><WrappedPage carregarBadges={badgesParaWrapped} /></Suspense></ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, CAMINHO_NA_COREIA)) return <ExigeContaAtiva><NaCoreiaPage cabecalho={<CabecalhoSite usuario={user} ehAdmin={isAdminUser(user)} onlineUsers={onlineUsers} onSair={handleLogout} />} /></ExigeContaAtiva>;
   if (window.location.pathname === "/promo-murce-50") return <ExigeContaAtiva><SmolMerchFormPage pixKey={PIX_KEY} cfg={PROMO_MURCE_50_CFG} produtos={PROMO_MURCE_50_PRODUTOS} fotoDe={fotoPm} /></ExigeContaAtiva>;
   if (window.location.pathname === "/murce-itens" && !user) return <ExigeContaAtiva><SmolMerchFormPage pixKey={PIX_KEY} cfg={PHOTOCARD_CFG} produtos={PHOTOCARD_PRODUTOS_ABERTOS} fotoDe={fotoPc} /></ExigeContaAtiva>;
