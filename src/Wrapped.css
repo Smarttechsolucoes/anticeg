@@ -19,11 +19,7 @@
 .wr-top span i{width:22px;height:22px;border-radius:50%;background:var(--tinta);display:inline-block}
 .wr-top button{background:rgba(255,255,255,.55);color:var(--tinta);border:0;border-radius:99px;min-width:44px;height:44px;padding:0 14px}
 .wr-slide{position:absolute;z-index:1;inset:0;padding:84px 22px 26px;display:flex;flex-direction:column;overflow:hidden}
-.wr-slide>*:not(.wr-topo){position:relative}
-.wr-topo{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.wr-topo .wr-mv{transform:translate(var(--px,0px),var(--py,0px));transition:transform .5s cubic-bezier(.2,.8,.2,1)}
-.wr-slide.on .wr-topo .wr-br{animation:wr-breathe 5s ease-in-out infinite alternate;transform-box:view-box}
-@keyframes wr-breathe{from{transform:scale(1) rotate(0)}to{transform:scale(1.06) rotate(4deg)}}
+.wr-slide>*{position:relative}
 /* fundo animado: um tema por story (.wr-tema), manchas de luz que flutuam (.wr-bl), brilhinhos (.wr-bf) e granulado por cima (.wr-grao) */
 .wr-bgs{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;transform:translate(calc(var(--px,0px)*.5),calc(var(--py,0px)*.5)) scale(1.08);transition:transform .5s cubic-bezier(.2,.8,.2,1)}
 .wr-tema{position:absolute;inset:0;opacity:0;visibility:hidden;transition:opacity 0s .9s,visibility 0s .9s}
@@ -75,17 +71,22 @@
 .wr-tk span{font-weight:700;color:var(--lime)}
 .wr-tk b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* recibo */
-.wr-rc{background:#f6f4ee;color:#16151a;font:13px/1.45 "JetBrains Mono",ui-monospace,monospace;padding:16px 16px 22px;margin-top:6px;border-radius:4px 4px 0 0;position:relative;-webkit-mask:radial-gradient(circle 6px at 8px 100%,#0000 98%,#000) 0 0/16px 100% repeat-x;mask:radial-gradient(circle 6px at 8px 100%,#0000 98%,#000) 0 0/16px 100% repeat-x}
-.wr-rc h3{font-family:Nunito,system-ui,sans-serif;font-weight:1000;font-size:22px;letter-spacing:-.02em;margin:0 0 2px;text-align:center}
-.wr-rc .c{text-align:center;margin:0 0 10px;font-size:12px}
-.wr-rc .l{padding:4px 0}
+/* o recibo tem SEMPRE 12 meses (até 24 linhas): tudo em em, e o corpo da letra acompanha a ALTURA da story para a última linha e o código de barras sempre
+   caberem. O recibo cheio mede ≈ 44,5 vezes o corpo da letra; sobram (altura da story − 181px de topo, título, legenda e rodapé) para ele.
+   Computador: a story é 9:16, a altura vale 1,78 x a largura (3,99cqw = 1,78/44,5 x 100). Celular (≤480px): a altura é a da tela (2,244 = 100/44,56). */
+.wr-rc{background:#f6f4ee;color:#16151a;font:12.5px/1.3 "JetBrains Mono",ui-monospace,monospace;font-size:min(12.5px,calc(3.99vw - 4.5px));font-size:min(12.5px,calc(3.99cqw - 4.5px));padding:.96em 1.12em 1.28em;margin-top:6px;border-radius:4px 4px 0 0;position:relative;-webkit-mask:radial-gradient(circle 6px at 8px 100%,#0000 98%,#000) 0 0/16px 100% repeat-x;mask:radial-gradient(circle 6px at 8px 100%,#0000 98%,#000) 0 0/16px 100% repeat-x}
+@media(max-width:480px){.wr-rc{font-size:min(12.5px,calc(2.244vh - 4.5px));font-size:min(12.5px,calc(2.244svh - 4.5px))}}   /* celular: a story tem a altura da tela, não 9:16 */
+.wr-rc h3{font-family:Nunito,system-ui,sans-serif;font-weight:1000;font-size:1.6em;letter-spacing:-.02em;margin:0 0 .16em;text-align:center}
+.wr-rc .c{text-align:center;margin:0 0 .48em;font-size:.92em}
+.wr-rc .l{padding:.16em 0}
 .wr-rc .l span{display:block;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.wr-rc .l small{display:block;font-size:12px;line-height:1.35;color:#4a4850;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wr-rc .l.vazio span{font-weight:400;color:#5f5d66}
+.wr-rc .l small{display:block;font-size:.88em;line-height:1.3;color:#4a4850;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wr-rc .l small::before{content:"› "}
 .wr-rc .t span:last-child{white-space:nowrap}
-.wr-rc hr{border:0;border-top:1.5px dashed #16151a66;margin:8px 0}
-.wr-rc .t{display:grid;grid-template-columns:minmax(0,1fr) auto;font-weight:700;font-size:15px}
-.wr-rc .bc{height:34px;margin-top:12px;background:repeating-linear-gradient(90deg,#16151a 0 2px,#0000 2px 4px,#16151a 4px 7px,#0000 7px 8px,#16151a 8px 9px,#0000 9px 12px)}
+.wr-rc hr{border:0;border-top:1.5px dashed #16151a66;margin:.48em 0}
+.wr-rc .t{display:grid;grid-template-columns:minmax(0,1fr) auto;font-weight:700;font-size:1.12em}
+.wr-rc .bc{height:2.08em;margin-top:.64em;background:repeating-linear-gradient(90deg,#16151a 0 2px,#0000 2px 4px,#16151a 4px 7px,#0000 7px 8px,#16151a 8px 9px,#0000 9px 12px)}
 /* itens mais pedidos: um cartão por item, nome inteiro e quantidade */
 .wr-top3{display:flex;flex-direction:column;gap:10px;margin-top:auto}
 .wr-pd{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px;align-items:center;border-radius:16px;padding:12px 16px;background:rgba(11,11,14,.86);border:1px solid #ffffff2e;backdrop-filter:blur(6px)}

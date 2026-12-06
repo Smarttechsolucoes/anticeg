@@ -15,6 +15,7 @@ const sessao = (t = Date.now()) => ({ access_token: jwt(t), token_type: "bearer"
   user: { id: UID, aud: "authenticated", role: "authenticated", email: ANA.email, app_metadata: {}, user_metadata: {}, created_at: "2026-01-01T00:00:00Z" } });
 
 const pago = { pago_item: true, pago_frete: true, pago_rf: true };
+const MES12 = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const ITENS = [
   { id: 1, cog: "ana", ceg: "6th Fanmeeting", nome_do_item: "SKZOO PLUSH MINI Ver.", valor_item: 120, frete_inter: 10, taxa_rf: 5, ...pago, venc_item: "2026-07-10" },
   { id: 2, cog: "ana", ceg: "6th Fanmeeting", nome_do_item: "SKZOO PLUSH MINI Ver.", valor_item: 120, frete_inter: 10, taxa_rf: 5, ...pago, venc_item: "2026-07-10" },
@@ -95,12 +96,14 @@ const proximo = page => page.getByRole("button", { name: "Próximo →" }).click
   ok(await atual(page) === 0 && /Oi, Ana · @ana/.test(await textoAtual(page)) && /2026\s*Wrapped/.test(await textoAtual(page)), "abre na capa: 'Oi, Ana · @ana' e '2026 Wrapped'");
   await proximo(page);
   let t = await textoAtual(page); todos += t;
+  ok(/Uma a cada 4 meses, mais ou menos\./.test(t), "CEGs do ano: com poucas CEGs (3) a frase continua 'Uma a cada 4 meses, mais ou menos.'");
   ok(await atual(page) === 1 && /3 CEGs/.test(t) && /jul\s*6th Fanmeeting/.test(t) && /ago\s*RUN IT pop-up/.test(t) && /dez\s*SKZOO Inside bubble/.test(t) && !/Comeback|Sem data/.test(t), "CEGs do ano: 3 (jul, ago, dez), sem a CEG de 2025 e sem a linha sem data");
   await proximo(page);
   t = await textoAtual(page); todos += t;
   const recibo = (await page.getByTestId("wrapped-recibo").innerText()).replace(/\s+/g, " ");
-  ok(/Seu recibo de 2026/.test(t) && /jul 6th Fanmeeting SKZOO PLUSH MINI Ver./.test(recibo) && /ago RUN IT pop-up Keyring/.test(recibo) && /dez SKZOO Inside bubble SKZOO CITY MUG/.test(recibo) && /CEGs no ano 3/.test(recibo), "recibo: um item de destaque (o mais caro) de cada CEG: PLUSH MINI, Keyring e CITY MUG (" + recibo + ")");
-  ok(!/R\$|TOTAL|Itens/.test(t) && await page.locator(".wr-slide.on .wr-rc .l").count() === 3, "recibo: nenhum valor em reais, sem total e sem contagem de itens");
+  const mesesRecibo = await page.locator(".wr-slide.on .wr-rc .l span").allInnerTexts(), itensRecibo = await page.locator(".wr-slide.on .wr-rc .l small").allInnerTexts();
+  ok(/Seu recibo de 2026/.test(t) && mesesRecibo.join("|") === "jan —|fev —|mar —|abr —|mai —|jun —|jul 6th Fanmeeting|ago RUN IT pop-up|set —|out —|nov —|dez SKZOO Inside bubble" && itensRecibo.join("|") === "SKZOO PLUSH MINI Ver.|Keyring|SKZOO CITY MUG" && /CEGs no ano 3/.test(recibo), "recibo: os 12 meses (jan a dez), com o destaque do mês em jul, ago e dez (PLUSH MINI, Keyring e CITY MUG) e '—' nos meses sem CEG (" + recibo + ")");
+  ok(!/R\$|TOTAL|Itens/.test(t) && await page.locator(".wr-slide.on .wr-rc .l").count() === 12 && /O destaque de cada mês/.test(t), "recibo: 12 linhas, nenhum valor em reais, sem total e sem contagem de itens");
   await proximo(page);
   t = await textoAtual(page); todos += t;
   const cartas = async () => (await page.locator("[data-testid=wrapped-story].on [data-testid=wrapped-carta]").allInnerTexts()).map(x => x.replace(/\s+/g, " ").trim());
@@ -142,7 +145,8 @@ const proximo = page => page.getByRole("button", { name: "Próximo →" }).click
   ok(/6th Fanmeeting/.test(t) && /75% do que você gastou/.test(t) && /SKZOO Inside bubble 15%/.test(t) && /RUN IT pop-up 10%/.test(t), "relevo: 6th Fanmeeting com 75% do gasto; as outras com 15% e 10%");
   const legenda = page.getByTestId("wrapped-legenda");
   const fundoLegenda = await legenda.evaluate(e => getComputedStyle(e).backgroundColor);
-  ok(/^rgba\(11, 11, 14, 0\.8\d*\)$/.test(fundoLegenda) && await legenda.locator(".row").count() === 3, "relevo: a legenda fica num painel escuro (legível sobre o mapa), uma linha por CEG (" + fundoLegenda + ")");
+  ok(/^rgba\(11, 11, 14, 0\.8\d*\)$/.test(fundoLegenda) && await legenda.locator(".row").count() === 3, "relevo: a legenda fica num painel escuro, uma linha por CEG (" + fundoLegenda + ")");
+  ok(await page.locator("[data-testid=wrapped-story].on svg").count() === 0 && !/mapa/i.test(t), "relevo: sem o mapa de anéis (nenhum desenho na story) e sem a frase 'Cada faixa do mapa é uma CEG'");
   await proximo(page);
   t = await textoAtual(page); todos += t;
   ok(/Seu SKZOO mais alto/.test(t) && /Jiniret/.test(t) && /ouro/i.test(t) && await page.locator("[data-testid=wrapped-story].on image").count() === 1, "SKZOO: o badge mais alto do perfil (Jiniret, Ouro), com a arte real do badge (" + t + ")");
@@ -232,8 +236,40 @@ const proximo = page => page.getByRole("button", { name: "Próximo →" }).click
   await page.locator(".wr-list button").nth(nomes.findIndex(x => x.includes("Recibo"))).click();
   await page.waitForTimeout(300);
   const reciboMuitas = (await page.getByTestId("wrapped-recibo").innerText()).replace(/\s+/g, " ");
-  ok(await page.locator(".wr-slide.on .wr-rc .l").count() === 8 && /jan CEG número 1.*\+ 2 outras CEGs CEGs no ano 9/.test(reciboMuitas) && !/R\$/.test(reciboMuitas), "9 CEGs: o recibo lista 7, resume as outras ('+ 2 outras CEGs') e continua sem valores");
+  const mesesMuitas = await page.locator(".wr-slide.on .wr-rc .l span").allInnerTexts();
+  ok(mesesMuitas.length === 12 && mesesMuitas.slice(0, 9).every((x, i) => x.startsWith(`${MES12[i]} CEG número ${i + 1} `)) && mesesMuitas.slice(9).join("|") === "out —|nov —|dez —" && /CEGs no ano 9/.test(reciboMuitas) && !/R\$/.test(reciboMuitas), "9 CEGs: o recibo mostra os 12 meses (jan a set com a CEG de cada mês, out/nov/dez com '—') e continua sem valores");
   ok(!erros.length, "sem erro de página (9 CEGs)"); await ctx.close();
+}
+
+// ── 3d) recibo dos 12 meses cheio: mês com 2 CEGs mostra só a do item mais caro; a última linha, o código de barras e a legenda cabem em qualquer tamanho ──
+{
+  const itens = MES12.map((m, i) => ({ id: 500 + i, cog: "ana", ceg: `CEG de ${m} com nome bem comprido para o recibo`, nome_do_item: `Item de ${m} com nome bem comprido também`, valor_item: 50, pago_item: true, venc_item: `2026-${String(i + 1).padStart(2, "0")}-10` }));
+  itens.push({ id: 520, cog: "ana", ceg: "CEG barata de janeiro", nome_do_item: "Item barato", valor_item: 5, pago_item: true, venc_item: "2026-01-20" });
+  itens.push({ id: 521, cog: "ana", ceg: "CEG cara de março", nome_do_item: "Item caro de março", valor_item: 500, pago_item: true, venc_item: "2026-03-20" });
+  for (const [rotulo, tela] of [["computador 1280", { width: 1280, height: 800 }], ["celular 390", { width: 390, height: 844 }], ["celular 375", { width: 375, height: 667 }], ["celular 360", { width: 360, height: 780 }], ["celular 360 baixo (barra do navegador)", { width: 360, height: 600 }], ["celular 320", { width: 320, height: 640 }]]) {
+    const { ctx, page, erros } = await nova({ itens, tela });
+    await page.getByTestId("wrapped-fone").waitFor({ timeout: 10000 });
+    await page.getByTestId("wrapped-pausar").click();
+    const nomes = (await page.locator(".wr-list button").allInnerTexts()).map(x => x.split("\n").join(" ").trim());
+    await page.locator(".wr-list button").nth(nomes.findIndex(x => x.includes("Recibo"))).click();
+    await page.waitForTimeout(1100);
+    const r = await page.evaluate(() => {
+      const fone = document.querySelector("[data-testid=wrapped-fone]").getBoundingClientRect(), rc = document.querySelector(".wr-slide.on .wr-rc");
+      const bc = rc.querySelector(".bc").getBoundingClientRect(), cap = document.querySelector(".wr-slide.on .wr-sm").getBoundingClientRect();
+      return { fonte: parseFloat(getComputedStyle(rc).fontSize), bcFolga: Math.round(fone.bottom - bc.bottom), capFolga: Math.round(fone.bottom - cap.bottom), capTopo: Math.round(cap.top - rc.getBoundingClientRect().bottom), linhas: rc.querySelectorAll(".l").length,
+        meses: [...rc.querySelectorAll(".l span")].map(e => e.textContent), cortada: [...rc.querySelectorAll(".l span,.l small")].filter(e => e.scrollWidth > e.clientWidth + 1).length };
+    });
+    ok(r.linhas === 12 && r.meses[0].startsWith("jan CEG de jan") && r.meses[2] === "mar CEG cara de março" && !r.meses.some(x => /barata/.test(x)), `${rotulo}: 12 meses; janeiro (2 CEGs) mostra a do item mais caro e março também, a mais barata fica fora (${r.meses.slice(0, 3).join(" | ")})`);
+    ok(r.bcFolga >= 26 - 1 && r.capFolga >= 8 && r.capTopo >= 4, `${rotulo}: o código de barras e a frase de baixo cabem na story (folga do código ${r.bcFolga}px, da frase ${r.capFolga}px; letra do recibo ${Math.round(r.fonte * 10) / 10}px)`);
+    ok(r.fonte >= 8, `${rotulo}: a letra do recibo não fica pequena demais (${Math.round(r.fonte * 10) / 10}px)`);
+    if (rotulo === "celular 390") {
+      await page.locator(".wr-list button").nth(1).click(); await page.waitForTimeout(300);
+      ok(/Tipo 1 CEG por mês, mais ou menos\./.test(await textoAtual(page)), "14 CEGs: 'Tipo 1 CEG por mês, mais ou menos.'");
+      if (FOTOS) { await page.locator(".wr-list button").nth(nomes.findIndex(x => x.includes("Recibo"))).click(); await page.waitForTimeout(1100); await page.getByTestId("wrapped-fone").screenshot({ path: `${FOTOS}/wrapped-recibo-12-meses.png` }); }
+    }
+    if (FOTOS && rotulo === "celular 320") await page.getByTestId("wrapped-fone").screenshot({ path: `${FOTOS}/wrapped-recibo-12-meses-320.png` });
+    ok(!erros.length, `sem erro de página (${rotulo}, recibo de 12 meses)`); await ctx.close();
+  }
 }
 
 // ── 3c) photocards por membro: o top 3 vem dos membros que ela mais pediu, e o card de unit conta para os dois ───────────────
