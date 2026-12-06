@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { FORMS_PREVENDA, normalizarPedido, filtroDoDono } from "../src/historicoPreVenda.js";
+import { FAQ_GRUPOS } from "../src/naCoreiaFaq.js";
 import { NA_COREIA_ITENS, CAMINHO_NA_COREIA, ehCaminho, linkCompleto, situacaoDoItem, periodoCurto, EXPLORAR, LINHA_DO_TEMPO, linhaDoTempo, rotuloDias, rotuloCurtoDoItem, ACOMPANHE } from "../src/naCoreia.js";
 import { PERSONAL_SHOP_CFG as CFG, janelaDeEnvio, linkSeguro, validarProduto, itemParaPedido, montarPedido, tamanhoEmBytes, produtoVazio, tituloDoProduto, LIMITES } from "../src/personalShopDados.js";
 
@@ -91,25 +92,29 @@ test("Na Coreia: endereços, barra no fim e situação de cada item (em breve / 
   assert.equal(new Set(NA_COREIA_ITENS.map(i => i.id)).size, NA_COREIA_ITENS.length, "ids únicos");
 });
 
-test("Na Coreia: abas de 'O que vem por aí' (nomes, textos e vínculo com os itens abertos)", () => {
+test("Na Coreia: abas de 'O que vem por aí' (iguais às modalidades da FAQ, textos e vínculo com os itens abertos)", () => {
   const ps = NA_COREIA_ITENS.find(i => i.id === "personal-shop");
   assert.equal(periodoCurto(ps.cfg), "15 dez a 3 jan");
-  assert.deepEqual(EXPLORAR.map(e => e.titulo), ["Personal Shopper", "Cool Hunting", "Claims ao vivo", "Poca Market Shop"]);
+  assert.deepEqual(EXPLORAR.map(e => e.titulo), ["Personal Shopper", "Merch & Events", "Claims ao vivo", "Pocamarket", "Seoul Coolhunting"]);
+  // as abas têm os mesmos nomes, na mesma ordem, da lista "Quais serão as modalidades do projeto?" da FAQ
+  const modalidades = FAQ_GRUPOS.find(g => g.id === "sobre").perguntas.find(q => q.p.startsWith("Quais serão as modalidades")).r[0];
+  assert.deepEqual(EXPLORAR.map(e => e.titulo), modalidades, "abas e FAQ falam das mesmas modalidades");
   assert.equal(new Set(EXPLORAR.map(e => e.id)).size, EXPLORAR.length, "ids únicos (são a chave do React e do foco do teclado)");
-  assert.equal(new Set(EXPLORAR.map(e => e.titulo)).size, EXPLORAR.length);
   // toda aba que aponta para um item precisa apontar para um item que existe (senão viraria "em breve" sem querer); e todo item aberto tem aba
   for (const e of EXPLORAR) { if (e.item) assert.ok(NA_COREIA_ITENS.some(i => i.id === e.item), `item inexistente: ${e.item}`); else assert.ok(e.quando, `aba sem situação: ${e.titulo}`); }
   assert.ok(NA_COREIA_ITENS.every(i => EXPLORAR.some(e => e.item === i.id)), "todo item aberto aparece nas abas");
-  // textos pedidos pela dona do produto
   const por = id => EXPLORAR.find(e => e.id === id);
-  assert.match(por("cool-hunting").resumo, /lugares para ir, lojas para visitar e lugares para gastar em Seoul/);
+  assert.match(por("merch-events").resumo, /Encomendas antecipadas de merchs e produtos de shows, eventos, pop-ups e lançamentos/);
   assert.match(por("claims").resumo, /Achadinhos diretamente das lojas/);
-  assert.match(por("poca-market").resumo, /compra é feita online e a retirada, dentro da loja/);
-  assert.ok(!JSON.stringify(EXPLORAR).match(/Encomendas antecipadas|Photocards especiais/));
-  // passos do Personal Shopper: período e limite vêm da configuração
+  assert.match(por("pocamarket").resumo, /vendedores participantes dos eventos presenciais do Pocamarket/);
+  assert.match(por("coolhunting").resumo, /lugares para ir, lojas para visitar e lugares para gastar em Seoul/);
+  assert.match(por("coolhunting").resumo, /você indica, a gente explora!/);
+  assert.ok(!EXPLORAR.some(e => /Cool Hunting|Poca Market Shop|Photocards especiais/.test(e.titulo)), "nomes antigos das abas saíram");
+  // passos do Personal Shopper: período e limite vêm da configuração; pagamento "ainda em dezembro", como na FAQ e no formulário
   const passos = por("personal-shop").passos(ps.cfg);
   assert.equal(passos.length, 3);
-  assert.ok(!passos.join(" ").includes("janeiro"), "o painel não fixa mês para as orientações de pagamento (a FAQ manda: ainda em dezembro)");
+  assert.ok(!passos.join(" ").includes("janeiro, ") && !/início de janeiro/.test(passos.join(" ")), "o painel não diz mais 'início de janeiro'");
+  assert.match(passos[2], /ainda em dezembro/);
   assert.ok(passos[1].includes("15 dez a 3 jan") && passos[1].includes(`${ps.cfg.maxItens} produtos`));
   assert.ok(ACOMPANHE.length);
 });

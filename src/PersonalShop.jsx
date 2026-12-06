@@ -196,12 +196,12 @@ export function PersonalShopFormPage({ cfg = PERSONAL_SHOP_CFG, agora }) {
           <div style={secao}>COMO FUNCIONA?</div>
           <div><strong>1.</strong> Envie os itens que você realmente tem interesse em adquirir.</div>
           <div><strong>2.</strong> Avaliaremos disponibilidade, preço e viabilidade logística.</div>
-          <div><strong>3.</strong> As orientações sobre confirmação e pagamento serão divulgadas no grupo no início de janeiro.</div>
+          <div><strong>3.</strong> A programação de compras e os prazos de pagamento serão divulgados ainda em dezembro, no grupo de avisos da comunidade antiCEG e no nosso site.</div>
         </div>
 
         <div style={{ background: "rgba(255,92,26,.07)", border: "1px solid rgba(255,92,26,.2)", borderRadius: 10, padding: "14px 16px", marginBottom: 14, fontSize: 12, lineHeight: 1.7, color: "rgba(245,240,232,.7)" }}>
           <div style={{ fontFamily: mono, fontSize: 9, letterSpacing: "2px", color: "var(--laranja)", marginBottom: 8 }}>⚠ IMPORTANTE</div>
-          Este formulário é uma <strong>manifestação de interesse</strong>, não uma garantia de compra. Preencha com responsabilidade: seus pedidos serão considerados no planejamento. A aquisição e o envio dependem de disponibilidade e viabilidade logística. <strong>Nenhum pagamento será solicitado neste formulário.</strong>
+          Este formulário funciona como uma <strong>pré-reserva</strong>, sujeita à disponibilidade dos produtos e à viabilidade logística. O envio não garante a compra. Preencha com responsabilidade, pois suas solicitações serão consideradas no planejamento das compras. <strong>Nenhum pagamento será solicitado neste formulário.</strong>
         </div>
 
         <div style={{ ...caixa, marginBottom: 28 }}>
@@ -230,7 +230,7 @@ export function PersonalShopFormPage({ cfg = PERSONAL_SHOP_CFG, agora }) {
             <div style={{ fontSize: 40, marginBottom: 16 }}>🎉</div>
             <div style={{ fontSize: 18, fontWeight: 700, marginBottom: 8 }}>Wishlist enviada!</div>
             <div style={{ fontFamily: mono, fontSize: 11, color: "rgba(245,240,232,.5)", lineHeight: 1.7, marginBottom: 24 }}>
-              Recebemos seus produtos. Vamos avaliar disponibilidade, preço e viabilidade; as orientações de confirmação e pagamento saem no grupo no início de janeiro. Nenhum pagamento foi solicitado.
+              Recebemos seus produtos. Vamos avaliar disponibilidade, preço e viabilidade; a programação de compras e os prazos de pagamento serão divulgados ainda em dezembro, no grupo de avisos e no nosso site. Nenhum pagamento foi solicitado.
               {pedidoId && <div style={{ marginTop: 8, fontSize: 10, opacity: .5 }}>#{pedidoId}</div>}
             </div>
             {cfg.grupoWhatsapp && (
@@ -382,7 +382,7 @@ export function PersonalShopFormPage({ cfg = PERSONAL_SHOP_CFG, agora }) {
                 </label>
                 <label style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 12, lineHeight: 1.6, color: "rgba(245,240,232,.75)", cursor: "pointer" }}>
                   <input type="checkbox" checked={ciente2} onChange={e => setCiente2(e.target.checked)} style={{ marginTop: 3, accentColor: "var(--laranja)", flexShrink: 0 }} />
-                  <span>Tenho interesse real nos itens solicitados e acompanharei as orientações de confirmação e pagamento no grupo no início de janeiro.</span>
+                  <span>Tenho interesse real nos itens solicitados e acompanharei a programação de compras e os prazos de pagamento, divulgados ainda em dezembro no grupo de avisos e no nosso site.</span>
                 </label>
               </div>
             </div>

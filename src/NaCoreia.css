@@ -37,7 +37,7 @@
 /* o que vem por aí: abas + detalhe */
 .nc-explorar { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 20px; align-items: stretch; }
 .nc-abas { display: grid; grid-auto-rows: 1fr; gap: 10px; }
-.nc .laranja { --c: var(--laranja); } .nc .lilas { --c: var(--lilas); } .nc .verde { --c: var(--verde); } .nc .offwhite { --c: var(--offwhite); }
+.nc .laranja { --c: var(--laranja); } .nc .lilas { --c: var(--lilas); } .nc .verde { --c: var(--verde); } .nc .offwhite { --c: var(--offwhite); } .nc .amarelo { --c: #FFD166; }
 .nc-aba { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; padding: 14px 14px 14px 12px; text-align: left; font: inherit; color: inherit; cursor: pointer; background: #1b1b17; border: 1px solid rgba(245,240,232,.14); border-left: 5px solid var(--c); border-radius: 14px; opacity: .8; transition: transform .12s, box-shadow .12s, opacity .12s, background .12s; }
 .nc-aba:hover { opacity: 1; }
 .nc-aba.sel { opacity: 1; background: #26211a; border-color: var(--c); transform: translate(-2px, -2px); box-shadow: 4px 4px 0 var(--c); }
@@ -106,6 +106,7 @@
 @media (max-width: 760px) {
   .nc-explorar { grid-template-columns: 1fr; gap: 16px; }
   .nc-abas { grid-template-columns: 1fr 1fr; grid-auto-rows: auto; }
+  .nc-aba:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .nc-aba { grid-template-columns: 1fr; justify-items: start; gap: 6px; padding: 12px 12px 12px 12px; }
   .nc-aba-tit { font-size: 22px; }
   .nc-painel { min-height: 0; padding: 18px 18px 20px; box-shadow: 4px 4px 0 var(--c); }

@@ -41,17 +41,20 @@ export const EXPLORAR = [
     passos: cfg => [
       "Monte a wishlist: cada produto com foto, quantidade e, se tiver, o link.",
       `Envie de ${diaMes(cfg.abre)} a ${diaMes(cfg.fecha)}, com até ${cfg.maxItens} produtos por pessoa.`,
-      "As orientações de confirmação e pagamento são divulgadas no grupo de avisos e aqui no site.",
+      "A programação de compras e os prazos de pagamento são divulgados ainda em dezembro, no grupo de avisos e aqui no site.",
     ],
     nota: "A wishlist não garante a compra: ela depende da disponibilidade e da logística." },
-  { id: "cool-hunting", cor: "lilas", glifo: "✳", titulo: "Cool Hunting", quando: "Em breve",
-    resumo: "Indicações de lugares para ir, lojas para visitar e lugares para gastar em Seoul.",
-    tags: ["Lugares para ir", "Lojas para visitar", "Onde gastar em Seoul"] },
+  { id: "merch-events", cor: "lilas", glifo: "✳", titulo: "Merch & Events", quando: "Em breve",
+    resumo: "Encomendas antecipadas de merchs e produtos de shows, eventos, pop-ups e lançamentos específicos na Coreia.",
+    tags: ["Shows e eventos", "Pop-ups", "RUN IT TOUR — SEOUL"] },
   { id: "claims", cor: "verde", glifo: "◉", titulo: "Claims ao vivo", quando: "Durante a viagem",
     resumo: "Achadinhos diretamente das lojas, conforme oportunidades divulgadas no grupo." },
-  { id: "poca-market", cor: "offwhite", glifo: "◧", titulo: "Poca Market Shop", quando: "Formulário em breve",
-    resumo: "Formulário para pedidos do Poca Market: a compra é feita online e a retirada, dentro da loja.",
-    tags: ["Compra online", "Retirada na loja"] },
+  { id: "pocamarket", cor: "offwhite", glifo: "◧", titulo: "Pocamarket", quando: "Formulário em breve",
+    resumo: "Formulário exclusivo para pedir photocards dos vendedores participantes dos eventos presenciais do Pocamarket. As compras e retiradas seguem a programação dos eventos.",
+    tags: ["Formulário exclusivo", "Photocards"] },
+  { id: "coolhunting", cor: "amarelo", glifo: "◎", titulo: "Seoul Coolhunting", quando: "Em breve",
+    resumo: "Indicações de lugares para ir, lojas para visitar e lugares para gastar em Seoul. Uma área colaborativa para participar das descobertas da ANTIGOM na Coreia: você indica, a gente explora!",
+    tags: ["Lojas e pop-ups", "Tendências", "Achadinhos"] },
 ];
 
 const MAIUSC = t => t.toUpperCase();

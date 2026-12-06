@@ -100,6 +100,8 @@ const campoEm = (page, n, rotulo) => produto(page, n).getByLabel(rotulo, { exact
   const { ctx, page, reg, erros } = await nova({ data: ABERTA });
   const corpo0 = await page.locator("body").innerText();
   ok(!/EM BREVE/.test(corpo0) && await page.getByRole("button", { name: /ENVIAR WISHLIST/ }).isEnabled(), "aberta: sem faixa 'em breve' e botão habilitado");
+  { const c = corpo0.replace(/\s+/g, " ");
+    ok(/pré-reserva/i.test(c) && /serão divulgados ainda em dezembro, no grupo de avisos da comunidade antiCEG e no nosso site/.test(c) && /acompanharei a programação de compras e os prazos de pagamento, divulgados ainda em dezembro/.test(c) && !/início de janeiro|manifestação de interesse/i.test(c), "formulário: aviso 'pré-reserva', passo 3 e caixa de ciência com o mesmo texto da FAQ (pagamento 'ainda em dezembro')"); }
   ok(await page.getByLabel("Nome completo").inputValue() === "Ana Souza Lima" && await page.getByLabel("E-mail").inputValue() === "ana@exemplo.com" && await page.getByLabel("@ cadastrado na antiCEG").inputValue() === "@ana", "nome, e-mail e @ vêm do cadastro");
   ok(await page.getByLabel("Nome completo").evaluate(e => e.readOnly) && await page.getByLabel("E-mail").evaluate(e => e.readOnly), "ficam travados (com 'Editar')");
   ok((await page.locator("a", { hasText: "Daiso Mall" }).getAttribute("href")) === "https://www.daisomall.co.kr/" && (await page.locator("a", { hasText: "Daiso Mall" }).getAttribute("rel")).includes("noopener"), "links de pesquisa abrem em nova aba com segurança");
@@ -148,6 +150,7 @@ const campoEm = (page, n, rotulo) => produto(page, n).getByLabel(rotulo, { exact
   await page.getByLabel(/Tenho interesse real/).check();
   await enviar();
   await page.getByText("Wishlist enviada!").waitFor({ timeout: 10000 });
+  { const t = (await page.locator("body").innerText()).replace(/\s+/g, " "); ok(/ainda em dezembro/.test(t) && !/início de janeiro/.test(t), "tela de sucesso: pagamento 'ainda em dezembro' (igual à FAQ)"); }
   if (FOTOS) await page.screenshot({ path: `${FOTOS}/personal-shop-sucesso-celular.png` });
 
   ok(reg.uploads.length === 2 && reg.uploads.every(c => c.bucket === "comprovantes" && /^personal-shop\/[0-9a-f-]{36}\.jpg$/.test(c.path) && c.tipo === "image/jpeg"), "2 fotos autorizadas pela função de envio, como JPEG em personal-shop/<uuid>.jpg");
@@ -234,28 +237,31 @@ const colunas = (page, sel) => page.evaluate(s => getComputedStyle(document.quer
 
   // abas
   const abas = page.getByRole("tab");
-  ok(await abas.count() === 4, "4 abas em 'O que vem por aí'");
+  ok(await abas.count() === 5, "5 abas em 'O que vem por aí' (as modalidades da FAQ)");
   const nomes = (await abas.allInnerTexts()).map(t => t.replace(/\s+/g, " "));
-  ok(/Personal Shopper/i.test(nomes[0]) && /Cool Hunting/i.test(nomes[1]) && /Claims ao vivo/i.test(nomes[2]) && /Poca Market Shop/i.test(nomes[3]), "abas: Personal Shopper, Cool Hunting, Claims ao vivo e Poca Market Shop (" + nomes.join(" | ") + ")");
-  ok(!/Encomendas antecipadas|Photocards especiais/i.test(corpo), "os nomes antigos (Encomendas antecipadas, Photocards especiais) saíram");
-  ok(await page.locator(".nc-num").count() === 0 && !/\b0[1-4]\b/.test(await page.locator(".nc-abas").innerText()), "sem numeração 01–04 nas abas");
-  ok(await colunas(page, ".nc-abas") === 2, "no celular as abas ficam em 2 colunas");
+  ok(/Personal Shopper/i.test(nomes[0]) && /Merch & Events/i.test(nomes[1]) && /Claims ao vivo/i.test(nomes[2]) && /Pocamarket/i.test(nomes[3]) && /Seoul Coolhunting/i.test(nomes[4]), "abas: Personal Shopper, Merch & Events, Claims ao vivo, Pocamarket e Seoul Coolhunting (" + nomes.join(" | ") + ")");
+  ok(!/Cool Hunting|Poca Market Shop|Photocards especiais/i.test(corpo), "os nomes antigos (Cool Hunting, Poca Market Shop, Photocards especiais) saíram");
+  ok(await page.locator(".nc-num").count() === 0 && !/\b0[1-5]\b/.test(await page.locator(".nc-abas").innerText()), "sem numeração nas abas");
+  ok(await colunas(page, ".nc-abas") === 2 && await page.evaluate(() => { const l = [...document.querySelectorAll(".nc-aba")], u = l[l.length - 1].getBoundingClientRect(), a = document.querySelector(".nc-abas").getBoundingClientRect(); return Math.abs(u.width - a.width) < 2; }), "no celular as abas ficam em 2 colunas e a quinta ocupa a linha inteira");
   ok(await abas.nth(0).getAttribute("aria-selected") === "true" && await page.getByTestId("na-coreia-item").count() === 1, "começa no Personal Shopper, com o link para o formulário");
   const painel = page.getByTestId("na-coreia-painel");
   const txtPS = (await painel.innerText()).replace(/\s+/g, " ");
-  ok((await page.getByTestId("na-coreia-item").getAttribute("href")) === "/na-coreia/personal-shop" && /EM BREVE · abre 15\/12/i.test(txtPS) && /15 dez a 3 jan/i.test(txtPS) && /até 30 produtos/i.test(txtPS) && /não garante a compra/i.test(txtPS), "o painel do Personal Shopper leva ao formulário e traz a situação, o período, o limite e o aviso");
+  ok((await page.getByTestId("na-coreia-item").getAttribute("href")) === "/na-coreia/personal-shop" && /EM BREVE · abre 15\/12/i.test(txtPS) && /15 dez a 3 jan/i.test(txtPS) && /até 30 produtos/i.test(txtPS) && /ainda em dezembro/i.test(txtPS) && /não garante a compra/i.test(txtPS), "o painel do Personal Shopper leva ao formulário e traz a situação, o período, o limite, 'ainda em dezembro' e o aviso");
   await abas.nth(1).click();
-  const txtCH = (await painel.innerText()).replace(/\s+/g, " ");
-  ok(await abas.nth(1).getAttribute("aria-selected") === "true" && /Cool Hunting/i.test(txtCH) && /lugares para ir, lojas para visitar e lugares para gastar em Seoul/i.test(txtCH) && await page.getByTestId("na-coreia-item").count() === 0, "Cool Hunting: indicações de lugares, lojas e onde gastar em Seoul (sem link, ainda não existe)");
+  const txtME = (await painel.innerText()).replace(/\s+/g, " ");
+  ok(await abas.nth(1).getAttribute("aria-selected") === "true" && /Merch & Events/i.test(txtME) && /Encomendas antecipadas de merchs e produtos de shows, eventos, pop-ups e lançamentos/i.test(txtME) && /RUN IT TOUR/i.test(txtME) && await page.getByTestId("na-coreia-item").count() === 0, "Merch & Events: encomendas antecipadas de merchs (sem link, ainda não existe)");
   await abas.nth(2).click();
   ok(/Achadinhos diretamente das lojas, conforme oportunidades divulgadas no grupo/i.test(await painel.innerText()), "Claims ao vivo: texto mantido");
   await abas.nth(3).click();
   const txtPM = (await painel.innerText()).replace(/\s+/g, " ");
-  ok(/Poca Market Shop/i.test(txtPM) && /formulário para pedidos do Poca Market/i.test(txtPM) && /compra é feita online/i.test(txtPM) && /retirada, dentro da loja/i.test(txtPM), "Poca Market Shop: formulário, compra online e retirada dentro da loja");
+  ok(/Pocamarket/i.test(txtPM) && /vendedores participantes dos eventos presenciais do Pocamarket/i.test(txtPM) && /formulário exclusivo/i.test(txtPM), "Pocamarket: formulário exclusivo para os vendedores participantes dos eventos");
+  await abas.nth(4).click();
+  const txtCH = (await painel.innerText()).replace(/\s+/g, " ");
+  ok(/Seoul Coolhunting/i.test(txtCH) && /lugares para ir, lojas para visitar e lugares para gastar em Seoul/i.test(txtCH) && /você indica, a gente explora!/i.test(txtCH), "Seoul Coolhunting: indicações de lugares, lojas e onde gastar em Seoul; você indica, a gente explora");
   await abas.nth(0).click(); await abas.nth(0).focus(); await page.keyboard.press("ArrowRight");
-  ok(await abas.nth(1).getAttribute("aria-selected") === "true" && await page.evaluate(() => document.activeElement && document.activeElement.id) === "nc-aba-cool-hunting", "seta para a direita passa para a próxima aba e leva o foco");
+  ok(await abas.nth(1).getAttribute("aria-selected") === "true" && await page.evaluate(() => document.activeElement && document.activeElement.id) === "nc-aba-merch-events", "seta para a direita passa para a próxima aba e leva o foco");
   await page.keyboard.press("End");
-  ok(await abas.nth(3).getAttribute("aria-selected") === "true", "a tecla End vai para a última aba");
+  ok(await abas.nth(4).getAttribute("aria-selected") === "true", "a tecla End vai para a última aba");
   await abas.nth(0).click();
 
   // linha do tempo
