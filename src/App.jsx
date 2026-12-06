@@ -35,6 +35,7 @@ import { lerPlanilha } from "./csvSimples.js";
 import AvisoPendenciasSite from "./AvisoPendenciasSite.jsx";
 import { diasAtraso, diasCobradosMulta, multaDoItem, isentoMulta, vencimentoDaMulta, diasParaVencer, temDescontoMulta, MULTA_DESCONTO } from "./multa.js";
 import { casadorDeDemandas } from "./demandaItem.js";
+import { BottomNav, CabecalhoSite } from "./NavegacaoSite.jsx";
 import { JoinerAtivacaoGate, AreaProtegida, ExigeContaAtiva, RecuperacaoSenhaGate, DefinirSenhaPorCodigo, TrocarSenhaJoiner, AvisoAjudaPerfil, AtivacaoPorEmail } from "./JoinerAuth.jsx";
 import { enviarComprovante as enviarArquivoSeguro, abrirComprovante, resolverComprovantesNoHtml, useUrlComprovante } from "./comprovantes.js";
 import { JOINERS_AUTH_ATIVO, criarJoinerAuth, itensDoCeg, resumoDosCegs, vencimentosDosCegs, AREAS_PROTEGIDAS, buscarAcessoSimples, carregarDadosPrivados, listarJoinersPublicos, fotosDeJoiners, meusRecrutados as buscarMeusRecrutados, joinersOnline, gravarAssinaturaPush, consultarGrupoEnvio, quadroDeClaims, claimsVendidos, criarPedidoLoja, TABELA_FORMULARIO_PUBLICA } from "./joinerAuth.js";
@@ -21802,78 +21803,6 @@ function EnvioTab({ user, proximoEnvio = "", envioAberturaInicio = "", envioAber
   );
 }
 
-function BottomNav({ tab, setTab, isGuest, isAdmin }) {
-  const isClaimPage = window.location.pathname === "/claim";
-  const [maisOpen, setMaisOpen] = useState(false);
-
-  const pinned = [
-    { id:"masterlist", icon:"☰", label:"Lista" },
-    ...(!isGuest ? [
-      { id:"perfil", icon:"○", label:"Perfil" },
-      { id:"envio",  icon:"▢", label:"Envio"  },
-    ] : [
-      { id:"cegs",      icon:"◈", label:"CEGs"  },
-      { id:"calendario",icon:"◫", label:"Datas" },
-    ]),
-    { id:"claim", icon:"◉", label:"Claims" },
-  ];
-
-  const overflow = [
-    ...(!isGuest ? [{ id:"cegs",       icon:"◈", label:"CEGs"       }] : []),
-    { id:"calendario",  icon:"◫", label:"Datas"       },
-    { id:"prevenda",    icon:"✦", label:"Pré-vendas"  },
-    ...(!isGuest ? [{ id:"disponiveis", icon:"◱", label:"Loja"       }] : []),
-    { id:"regras",      icon:"☆", label:"Regras"      },
-    ...(isAdmin ? [{ id:"admin", icon:"⚙", label:"Admin" }] : []),
-  ];
-
-  const overflowActive = !isClaimPage && overflow.some(i => i.id === tab);
-
-  return (
-    <div className="bottom-nav-wrap">
-      <nav className="bottom-nav">
-        {pinned.map(item => {
-          const active = item.id === "claim" ? isClaimPage : (tab === item.id && !isClaimPage);
-          const handleClick = item.id === "claim"
-            ? () => { window.location.href = "/claim"; }
-            : () => { setTab(item.id); setMaisOpen(false); };
-          return (
-            <button key={item.id} className={`bottom-nav-btn ${active ? "active" : ""}`} onClick={handleClick}>
-              <span className="bottom-nav-icon">{item.icon}</span>
-              <span className="bottom-nav-label">{item.label}</span>
-            </button>
-          );
-        })}
-        <button className={`bottom-nav-btn ${maisOpen || overflowActive ? "active" : ""}`} onClick={() => setMaisOpen(v => !v)}>
-          <span className="bottom-nav-icon" style={{ fontSize:18, letterSpacing:2 }}>{maisOpen ? "✕" : "•••"}</span>
-          <span className="bottom-nav-label">Mais</span>
-        </button>
-      </nav>
-
-      {maisOpen && (
-        <>
-          <div className="bottom-nav-mais-overlay" onClick={() => setMaisOpen(false)} />
-          <div className="bottom-nav-mais-sheet">
-            <div className="bottom-nav-mais-handle" />
-            <div className="bottom-nav-mais-grid">
-              {overflow.map(item => {
-                const active = tab === item.id && !isClaimPage;
-                return (
-                  <button key={item.id} className={`bottom-nav-mais-item${active ? " active" : ""}`}
-                    onClick={() => { setTab(item.id); setMaisOpen(false); }}>
-                    <span className="bottom-nav-icon">{item.icon}</span>
-                    <span className="bottom-nav-label">{item.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
-
 function TutorialModal({ onClose }) {
   const [step, setStep] = useState(0);
   const s = TUTORIAL_STEPS[step];
@@ -28814,7 +28743,7 @@ function AppPrincipal() {
   if (window.location.pathname === "/promo-50-murcekaly") return <ExigeContaAtiva><SmolMerchFormPage pixKey={PIX_KEY} cfg={PROMO_50_MURCEKALY_CFG} produtos={PROMO_50_MURCEKALY_PRODUTOS} fotoDe={fotoP50} /></ExigeContaAtiva>;
   if (window.location.pathname === "/promo-makestar") return <ExigeContaAtiva><PromoMakestarFormPage pixKey={PIX_KEY} /></ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, "/na-coreia/personal-shop")) return <ExigeContaAtiva><PersonalShopFormPage /></ExigeContaAtiva>;
-  if (ehCaminho(window.location.pathname, CAMINHO_NA_COREIA)) return <ExigeContaAtiva><NaCoreiaPage /></ExigeContaAtiva>;
+  if (ehCaminho(window.location.pathname, CAMINHO_NA_COREIA)) return <ExigeContaAtiva><NaCoreiaPage cabecalho={<CabecalhoSite usuario={user} ehAdmin={isAdminUser(user)} onlineUsers={onlineUsers} onSair={handleLogout} />} /></ExigeContaAtiva>;
   if (window.location.pathname === "/promo-murce-50") return <ExigeContaAtiva><SmolMerchFormPage pixKey={PIX_KEY} cfg={PROMO_MURCE_50_CFG} produtos={PROMO_MURCE_50_PRODUTOS} fotoDe={fotoPm} /></ExigeContaAtiva>;
   if (window.location.pathname === "/murce-itens" && !user) return <ExigeContaAtiva><SmolMerchFormPage pixKey={PIX_KEY} cfg={PHOTOCARD_CFG} produtos={PHOTOCARD_PRODUTOS_ABERTOS} fotoDe={fotoPc} /></ExigeContaAtiva>;
   if (window.location.pathname === "/popup-this-that") return <ExigeContaAtiva><PopupThisAndThatPage /></ExigeContaAtiva>;

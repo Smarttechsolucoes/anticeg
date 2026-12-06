@@ -4,12 +4,8 @@
 .nc-wrap { width: 100%; max-width: 1000px; margin: 0 auto; padding: 22px 18px 72px; }
 .nc a:focus-visible, .nc summary:focus-visible { outline: 2px solid var(--verde); outline-offset: 3px; border-radius: 6px; }
 
-/* topo */
-.nc-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid rgba(245,240,232,.12); }
-.nc-logo { font-family: 'Bebas Neue', sans-serif; font-size: 28px; letter-spacing: .08em; color: var(--offwhite); text-decoration: none; }
-.nc-logo span { color: var(--laranja); }
+/* o topo e as abas são os do painel (CabecalhoSite / App.css) */
 .nc-mono { font-family: 'DM Mono', monospace; }
-.nc-top small { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 3px; color: rgba(245,240,232,.45); text-transform: uppercase; text-align: right; }
 
 /* capa */
 .nc-hero { position: relative; overflow: hidden; margin: 22px 0 0; padding: 38px 28px 34px; background: #0D0D0D; border: 1px solid rgba(245,240,232,.12); border-bottom: 8px solid var(--laranja); border-radius: 22px; }
@@ -103,6 +99,7 @@
 
 .nc-rodape { margin-top: 48px; padding-top: 18px; border-top: 1px solid rgba(245,240,232,.12); text-align: center; font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 2px; color: rgba(245,240,232,.35); }
 
+@media (max-width: 768px) { .nc-wrap { padding-bottom: 110px; } }   /* a barra de baixo do painel aparece até 768px */
 @media (max-width: 760px) {
   .nc-explorar { grid-template-columns: 1fr; gap: 16px; }
   .nc-abas { grid-template-columns: 1fr 1fr; grid-auto-rows: auto; }
@@ -112,14 +109,13 @@
   .nc-painel { min-height: 0; padding: 18px 18px 20px; box-shadow: 4px 4px 0 var(--c); }
 }
 @media (max-width: 640px) {
-  .nc-wrap { padding: 16px 14px 56px; }
+  .nc-wrap { padding: 16px 14px 110px; }
   .nc-hero { padding: 26px 20px 26px; border-radius: 18px; }
   .nc-hero::after { font-size: 200px; right: -40px; bottom: -50px; }
   .nc-eyebrow { font-size: 10px; letter-spacing: 3px; }
   .nc-hero h1 { margin-top: 26px; }
   .nc-grid { grid-template-columns: 1fr; }
-  .nc-top small { display: none; }
-  .nc-cats { flex-wrap: nowrap; overflow-x: auto; margin: 0 -14px; padding: 2px 14px 8px; scroll-snap-type: x proximity; scrollbar-width: thin; }
+    .nc-cats { flex-wrap: nowrap; overflow-x: auto; margin: 0 -14px; padding: 2px 14px 8px; scroll-snap-type: x proximity; scrollbar-width: thin; }
   .nc-cat { scroll-snap-align: start; }
   .nc-tempo { grid-template-columns: 1fr; gap: 20px; }
   .nc-tempo::before { left: 8px; right: auto; top: 0; bottom: 0; width: 2px; height: auto; }

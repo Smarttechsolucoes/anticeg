@@ -118,17 +118,15 @@ function Faq() {
 
 // Página dos joiners: tudo o que está aberto (ou vai abrir) para compras na Coreia.
 // Os textos e as abas vêm de naCoreia.js; `agora` só existe para os testes simularem a data.
-export function NaCoreiaPage({ agora }) {
+// `cabecalho` = a barra do topo e as abas do painel (CabecalhoSite), montada pelo App com o usuário logado.
+export function NaCoreiaPage({ agora, cabecalho }) {
   const hoje = agora || new Date();
 
   return (
+    <>
+    {cabecalho}
     <div className="nc">
       <div className="nc-wrap">
-        <header className="nc-top">
-          <a className="nc-logo" href="/" aria-label="antiCEG, página inicial">ANTI<span>CEG</span> ☆</a>
-          <small>South Korea · 2027</small>
-        </header>
-
         <section className="nc-hero" aria-labelledby="nc-titulo">
           <div className="nc-eyebrow">antiCEG ☆ viagem à Coreia</div>
           <h1 id="nc-titulo">antiCEG<span>Seoul Version</span></h1>
@@ -173,5 +171,6 @@ export function NaCoreiaPage({ agora }) {
         </footer>
       </div>
     </div>
+    </>
   );
 }

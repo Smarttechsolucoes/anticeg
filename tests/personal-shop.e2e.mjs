@@ -25,7 +25,7 @@ async function nova(cen = {}) {
     localStorage.setItem("anticeg_session_at_v2", String(t0));
     localStorage.setItem("anticeg_session_v", "6"); localStorage.setItem("anticeg_tutorial_v1", "1"); localStorage.setItem("anticeg_push_asked", "1"); localStorage.setItem("anticeg_a2hs_asked", "1");
     localStorage.setItem(`sb-${ref}-auth-token`, JSON.stringify(s));
-  }, [ANA, REF, sessao(cen.data ? cen.data.getTime() : Date.now()), true, cen.data ? cen.data.getTime() : Date.now()]);   // o token vale a partir da data simulada da página
+  }, [{ ...ANA, ...(cen.usuario || {}) }, REF, sessao(cen.data ? cen.data.getTime() : Date.now()), true, cen.data ? cen.data.getTime() : Date.now()]);   // o token vale a partir da data simulada da página
   const reg = { uploads: [], puts: [], pedidos: [], escritas: [], tentativasPedido: 0 };
   await ctx.route("**/*", async route => {
     const req = route.request(), u = req.url(), m = req.method();
@@ -46,7 +46,7 @@ async function nova(cen = {}) {
       reg.pedidos.push(corpo);
       return json(200, { ok: true, id: corpo.p_dados?.id });
     }
-    if (rpc) return json(200, rpc[1] === "meu_estado_conta" ? { vinculada: true, concluido: true, joiner_id: 7, cog: "ana", nome_site: "Ana", arroba: "@ana", email_mascarado: "a***@exemplo.com" } : rpc[1] === "meu_cog" ? "ana" : rpc[1] === "is_admin" ? false : null);
+    if (rpc) return json(200, rpc[1] === "meu_estado_conta" ? { vinculada: true, concluido: true, joiner_id: 7, cog: "ana", nome_site: "Ana", arroba: "@ana", email_mascarado: "a***@exemplo.com" } : rpc[1] === "meu_cog" ? "ana" : rpc[1] === "is_admin" ? false : rpc[1] === "joiners_online" ? (cen.online || []) : null);
     if (u.includes("/rest/v1/joiners")) { const j = cen.cadastroIncompleto ? { nome: "", nome_site: "", twitter: "", email: "" } : { nome: ANA.nome, nome_site: ANA.nome_site, twitter: ANA.twitter, email: ANA.email }; return json(200, objeto ? j : [j]); }
     return json(200, objeto ? {} : [], { "content-range": "*/0" });
   });
@@ -218,11 +218,24 @@ const campoEm = (page, n, rotulo) => produto(page, n).getByLabel(rotulo, { exact
 // ── 7) página dos joiners (/na-coreia) ──────────────────────────────────────────────────────────────────────────────────────
 const cabeNaCapa = page => page.evaluate(() => { const s = document.querySelector(".nc-hero h1 span").getBoundingClientRect(), h = document.querySelector(".nc-hero").getBoundingClientRect(); return s.left >= h.left && s.right <= h.right - 8; });
 const semRolagemLateral = page => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+const rotulosDe = l => l.map(t => t.replace(/s+/g, " ").trim()).join();
 const colunas = (page, sel) => page.evaluate(s => getComputedStyle(document.querySelector(s)).gridTemplateColumns.split(" ").length, sel);
 {
   const { ctx, page, erros } = await nova({ data: new Date("2026-12-10T12:00:00-03:00"), tela: { width: 360, height: 780 } });
   await page.goto(`http://localhost:${PORTA}/na-coreia/`, { waitUntil: "networkidle" }); await page.waitForTimeout(500);   // com barra no fim
   const corpo = await page.locator("body").innerText();
+
+  // cabeçalho: o mesmo do painel (barra do topo; no celular as abas viram a barra de baixo) e nenhuma entrada "Na Coreia" no painel
+  const topo = await page.locator(".topbar").evaluate(e => ({ bg: getComputedStyle(e).backgroundColor, h: Math.round(e.getBoundingClientRect().height), logo: e.querySelector(".topbar-logo")?.textContent, email: e.querySelector(".user-email")?.textContent, sair: e.querySelector(".logout-btn")?.textContent }));
+  ok(topo.logo === "ANTICEG" && topo.h === 52 && topo.bg === "rgb(8, 8, 8)" && topo.sair === "Sair ↗" && topo.email === "ana@exemplo.com", "cabeçalho igual ao do painel: logo ANTICEG, barra de 52px, e-mail da conta e Sair (" + JSON.stringify(topo) + ")");
+  ok(await page.locator(".nc-top, .nc-logo").count() === 0 && !/SOUTH KOREA/i.test(corpo), "o cabeçalho antigo (ANTICEG ☆ / South Korea · 2027) saiu");
+  ok(!(await page.locator(".tabs-bar").isVisible()) && await page.locator(".bottom-nav").isVisible(), "celular: as abas do painel viram a barra de baixo, como no site");
+  ok((await page.locator(".bottom-nav-label").allInnerTexts()).map(t => t.trim().toLowerCase()).join() === "lista,perfil,envio,claims,mais", "barra de baixo igual à do painel: Lista, Perfil, Envio, Claims, Mais");
+  if (FOTOS) await page.screenshot({ path: `${FOTOS}/na-coreia-cabecalho-celular.png` });
+  await page.locator(".bottom-nav-btn").last().click();
+  const maisItens = (await page.locator(".bottom-nav-mais-item .bottom-nav-label").allInnerTexts()).map(t => t.trim().toLowerCase());
+  ok(maisItens.join() === "cegs,datas,pré-vendas,loja,regras" && !/coreia/i.test(maisItens.join() + rotulosDe(await page.locator(".bottom-nav-btn .bottom-nav-label").allInnerTexts())), "no \"Mais\" só as entradas do painel; nada de \"Na Coreia\" no painel dos joiners (" + maisItens.join() + ")");
+  await page.locator(".bottom-nav-mais-overlay").click({ position: { x: 5, y: 5 } });   // como no painel: tocar fora fecha
 
   // capa
   const tituloCapa = await page.locator("h1").innerText();
@@ -309,8 +322,18 @@ const colunas = (page, sel) => page.evaluate(s => getComputedStyle(document.quer
   ok(!erros.length, "sem erro de página (Na Coreia)"); await ctx.close();
 }
 {
-  const { ctx, page, erros } = await nova({ data: ABERTA, tela: { width: 1280, height: 800 } });
+  const ONLINE = Array.from({ length: 8 }, (_, i) => ({ cog: `joiner${i}`, nome: `Joiner ${i}`, foto_perfil: null }));
+  const { ctx, page, erros } = await nova({ data: ABERTA, tela: { width: 1280, height: 800 }, online: ONLINE });
   await page.goto(`http://localhost:${PORTA}/na-coreia`, { waitUntil: "networkidle" }); await page.waitForTimeout(400);
+  const abasTopo = (await page.locator(".tabs-bar .tab-btn").allInnerTexts()).map(t => t.trim());
+  ok(abasTopo.join(" | ") === "☰ Masterlist | ◈ CEGs | ◫ Calendário | ⚙ Meu Perfil | ◫ Envio Nacional | ◱ Itens da COMU | ◈ Pré-vendas | ◉ Claims | ☆ Regras", "computador: as mesmas abas do painel, na mesma ordem (" + abasTopo.join(" | ") + ")");
+  ok(!abasTopo.some(t => /coreia/i.test(t)) && await page.locator(".tab-btn.active").count() === 0, "nenhuma aba \"Na Coreia\" no painel e nenhuma aba marcada");
+  ok(await page.locator(".online-avatar").count() === 6 && (await page.locator(".online-avatar-more").innerText()).trim() === "+2", "avatares de quem está online: 6 e \"+2\"");
+  if (FOTOS) await page.screenshot({ path: `${FOTOS}/na-coreia-cabecalho-computador.png`, clip: { x: 0, y: 0, width: 1280, height: 330 } });
+  await page.getByTestId("site-online").click();
+  ok((await page.locator(".modal-box").innerText()).includes("ONLINE AGORA (8)") && /@joiner7/.test(await page.locator(".modal-box").innerText()), "tocar nos avatares abre a lista de quem está online");
+  await page.locator(".modal-overlay").click({ position: { x: 5, y: 5 } });
+  ok(await page.locator(".modal-box").count() === 0, "a lista de online fecha ao tocar fora");
   ok(/ABERTO · até 03\/01/i.test(await page.getByTestId("na-coreia-painel").innerText()), "depois de 15/12 o painel diz 'ABERTO · até 03/01'");
   const estados = await page.locator(".nc-marco").evaluateAll(l => l.map(x => x.dataset.estado));
   ok(estados.join() === "passado,proximo,futuro" && /EM 12 DIAS/.test(await page.locator(".nc-marco").nth(1).innerText()), "em 20/12: a abertura já passou (✓) e o RUN IT TOUR é o próximo (EM 12 DIAS) (" + estados.join() + ")");
@@ -320,6 +343,36 @@ const colunas = (page, sel) => page.evaluate(s => getComputedStyle(document.quer
   if (FOTOS) { await page.getByTestId("na-coreia-cat").nth(1).click(); await page.getByTestId("na-coreia-faq-item").first().locator("summary").click(); await page.locator(".nc-faq").screenshot({ path: `${FOTOS}/na-coreia-faq-computador.png` }); await page.getByTestId("na-coreia-cat").first().click(); }
   if (FOTOS) await fotoInteira(page, `${FOTOS}/na-coreia-computador.png`);
   ok(!erros.length, "sem erro de página (Na Coreia, computador)"); await ctx.close();
+}
+{
+  // as abas do cabeçalho levam ao painel; Sair desconecta; administradora vê "Admin"; pré-cadastro não vê as abas privadas
+  const abrir = (page, caminho = "/na-coreia") => page.goto(`http://localhost:${PORTA}${caminho}`, { waitUntil: "networkidle" }).then(() => page.waitForTimeout(300));
+  const { ctx, page, erros } = await nova({ data: ABERTA, tela: { width: 1280, height: 800 } });
+  await abrir(page);
+  await page.locator(".tab-btn", { hasText: "Regras" }).click(); await page.waitForURL("**/regras");
+  ok(new URL(page.url()).pathname === "/regras", "clicar numa aba do cabeçalho leva ao painel naquela aba (/regras)");
+  await abrir(page);
+  await page.locator(".tab-btn", { hasText: "Claims" }).click(); await page.waitForURL("**/claim");
+  ok(new URL(page.url()).pathname === "/claim", "a aba Claims abre /claim");
+  await abrir(page);
+  await page.locator(".logout-btn").click(); await page.waitForURL(u => new URL(u).pathname === "/");
+  await page.waitForTimeout(500);
+  ok(await page.locator(".nc").count() === 0 && await page.evaluate(() => !localStorage.getItem("anticeg_user_v2")), "Sair desconecta e sai da página (volta para a entrada do site)");
+  ok(!erros.length, "sem erro de página (cabeçalho, navegação e sair)"); await ctx.close();
+}
+{
+  const { ctx, page, erros } = await nova({ data: ABERTA, tela: { width: 1280, height: 800 }, usuario: { twitter: "@nandaverseo_c" } });
+  await page.goto(`http://localhost:${PORTA}/na-coreia`, { waitUntil: "networkidle" }); await page.waitForTimeout(400);
+  const t = (await page.locator(".tabs-bar .tab-btn").allInnerTexts()).map(x => x.trim());
+  ok(t[t.length - 1] === "⚙ Admin" && t.length === 10, "administradora: a aba Admin aparece no fim, como no painel");
+  ok(!erros.length, "sem erro de página (administradora)"); await ctx.close();
+}
+{
+  const { ctx, page, erros } = await nova({ data: ABERTA, tela: { width: 1280, height: 800 }, usuario: { pre_cadastro: true } });
+  await page.goto(`http://localhost:${PORTA}/na-coreia`, { waitUntil: "networkidle" }); await page.waitForTimeout(400);
+  const t = (await page.locator(".tabs-bar .tab-btn").allInnerTexts()).map(x => x.trim());
+  ok(t.join(" | ") === "☰ Masterlist | ◈ CEGs | ◫ Calendário | ◈ Pré-vendas | ◉ Claims | ☆ Regras", "pré-cadastro: sem Meu Perfil, Envio Nacional e Itens da COMU (como no painel) (" + t.join(" | ") + ")");
+  ok(!erros.length, "sem erro de página (pré-cadastro)"); await ctx.close();
 }
 {
   const { ctx, page } = await nova({ data: ENCERRADA });
