@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./Wrapped.css";
-import supabase from "./supabase.js";
 import { carregarDadosPrivados } from "./joinerAuth.js";
 import { montarWrapped, resumoParaCopiar, brl, ANO_WRAPPED } from "./wrappedDados.js";
 
@@ -131,53 +130,45 @@ function montarSlides(d, copiar, rotuloCopiar) {
   </>) });
 
   if (d.cartas.length) {
-    const cartas = [...d.cartas].reverse();
-    S.push({ dot: "#ff8fc8", lab: "Cartas", h: (<>
+    S.push({ dot: "#ff8fc8", lab: "Itens mais pedidos", h: (<>
       <Topo seed={sd + 4} spots={[[200, 40, 330]]} pal={PAL.pink} />
-      <p className="wr-k in">Suas cartas do ano</p>
-      <div className="wr-d wr-mid in" style={{ animationDelay: ".1s" }}>{d.cartas.length === 1 ? "Seu item do ano" : `Top ${d.cartas.length} itens, ${d.itens} no total`}</div>
-      <div className="wr-pk in" style={{ animationDelay: ".2s" }}>
-        {cartas.map((c, i) => {
-          const rank = cartas.length - i, rot = (i - (cartas.length - 1) / 2) * 14, cc = CATC[(rank - 1) % 6];
-          return (
-            <div key={c.nome} className="wr-cd" data-testid="wrapped-carta" style={{ transform: `rotate(${rot}deg) translateY(${Math.abs(rot) * .6}px)`, zIndex: i }}>
-              <div>
-                <span className="r">{rank}</span>
-                <div className="art" style={{ background: `radial-gradient(circle at 30% 30%,${cc},#121118 75%)` }} />
-                <b>{c.nome}</b><small>{c.qtd}×</small>
-              </div>
-            </div>
-          );
-        })}
+      <p className="wr-k in">Os itens que você mais pediu</p>
+      <div className="wr-d wr-mid in" style={{ animationDelay: ".1s" }}>{d.cartas.length === 1 ? "Seu item do ano" : `Seu top ${d.cartas.length}`}</div>
+      <p className="wr-sm in" style={{ animationDelay: ".18s" }}>De {plural(d.itens, "item que você pediu", "itens que você pediu")} em {d.ano}.</p>
+      <div className="wr-top3">
+        {d.cartas.map((c, i) => (
+          <div key={c.nome} className="wr-pd in" data-testid="wrapped-carta" style={{ animationDelay: `${.26 + i * .09}s` }}>
+            <span className="r">{i + 1}</span>
+            <div><b>{c.nome}</b><small>{plural(c.qtd, "unidade", "unidades")}</small></div>
+          </div>
+        ))}
       </div>
     </>) });
   }
 
   if (nCegs >= 2) {
+    // no máximo 6 faixas (uma cor cada): as menores viram "+ N outras CEGs"
+    const MAX = 6;
+    const fatias = d.relevo.length > MAX
+      ? [...d.relevo.slice(0, MAX - 1), { nome: `+ ${d.relevo.length - (MAX - 1)} outras CEGs`, pct: d.relevo.slice(MAX - 1).reduce((a, r) => a + r.pct, 0) }]
+      : d.relevo;
     const top = d.relevo[0];
     S.push({ dot: "#26b7c9", lab: "Relevo das CEGs", h: (<>
-      <TopoRelevo pesos={d.relevo.map(r => r.pct)} />
+      <TopoRelevo pesos={fatias.map(r => r.pct)} />
       <p className="wr-k in">O relevo do seu ano</p>
       <div className="wr-d wr-mid in" style={{ animationDelay: ".1s" }}>{top.nome}</div>
       <p className="wr-sm in" style={{ animationDelay: ".2s" }}>{top.pct}% {d.total > 0 ? "do que você gastou" : "dos seus itens"} foi nessa CEG. Cada faixa do mapa é uma CEG.</p>
       <div className="wr-grow" />
-      <div className="wr-lg in" style={{ animationDelay: ".3s" }}>{d.relevo.slice(0, 6).map((r, i) => <span key={r.nome}><i style={{ background: CATC[i % 6] }} />{r.nome} {r.pct}%</span>)}</div>
-    </>) });
-  }
-
-  if (d.pagamentos) {
-    S.push({ dot: "#cff6fc", lab: "Pagamentos", h: (<>
-      <Topo seed={sd + 6} spots={[[330, 620, 320]]} pal={PAL.heat} />
-      <p className="wr-k in">Pagamentos confirmados em {d.ano}</p>
-      <div className="wr-d wr-num in" style={{ animationDelay: ".1s", color: "var(--lime)" }}>{d.pagamentos.qtd}</div>
-      <p className="wr-sm in" style={{ animationDelay: ".2s" }}>{d.pagamentos.total > 0 ? `Somando ${brl(d.pagamentos.total)} confirmados pela equipe.` : "Todos confirmados pela equipe."}</p>
+      <div className="wr-lg in" style={{ animationDelay: ".3s" }} data-testid="wrapped-legenda">
+        {fatias.map((r, i) => <div key={r.nome} className="row"><i style={{ background: CATC[i % 6] }} /><span>{r.nome}</span><b>{r.pct}%</b></div>)}
+      </div>
     </>) });
   }
 
   if (d.badge) {
     S.push({ dot: "#989cfb", lab: "SKZOO", h: (<>
       <Topo seed={sd + 7} spots={[[200, 400, 380]]} pal={PAL.cool} />
-      <p className="wr-k in">Seu SKZOO mais alto</p>
+      <p className="wr-k in" style={{ textAlign: "center" }}>Seu SKZOO mais alto</p>
       <div className="wr-grow" />
       <div className="wr-chm in" style={{ animationDelay: ".15s" }}><Berloque badge={d.badge} /></div>
       <div className="wr-grow" />
@@ -196,9 +187,9 @@ function montarSlides(d, copiar, rotuloCopiar) {
       <p style={{ margin: "0 0 14px", fontSize: 15 }}>{d.status.texto}</p>
       <div className="wr-cgrid">
         <div><span>CEGs</span><b>{nCegs}</b></div><div><span>Itens</span><b>{d.itens}</b></div>
-        <div><span>SKZOO</span><b>{d.badge ? d.badge.label : "—"}</b></div><div><span>Pagamentos</span><b>{d.pagamentos ? d.pagamentos.qtd : "—"}</b></div>
+        <div className="larga"><span>SKZOO</span><b>{d.badge ? d.badge.label : "—"}</b></div>
       </div>
-      {d.cartas[0] && <div className="wr-ct"><span>Carta nº 1</span><b>{d.cartas[0].nome}</b></div>}
+      {d.cartas[0] && <div className="wr-ct"><span>Item nº 1</span><b>{d.cartas[0].nome}</b></div>}
     </div></div>
     <div className="wr-grow" />
     <button type="button" className="wr-cp in" style={{ animationDelay: ".3s" }} data-testid="wrapped-copiar" onClick={copiar}>{rotuloCopiar}</button>
@@ -318,11 +309,8 @@ async function carregar(carregarBadges) {
   const priv = await carregarDadosPrivados();
   if (!priv || !priv.joiner || !priv.joiner.cog) return { fase: "erro" };
   const { joiner, itens } = priv;
-  const [{ data: pagamentos }, badges] = await Promise.all([
-    supabase.from("pagamento_demandas").select("id, status, valor_total, created_at, analisado_em").eq("joiner_cog", joiner.cog),
-    carregarBadges ? Promise.resolve(carregarBadges(joiner.cog, itens)).catch(() => []) : [],
-  ]);
-  return { fase: "pronto", dados: montarWrapped({ joiner, itens, pagamentos: pagamentos || [], badges, ano: ANO_WRAPPED }) };
+  const badges = carregarBadges ? await Promise.resolve(carregarBadges(joiner.cog, itens)).catch(() => []) : [];
+  return { fase: "pronto", dados: montarWrapped({ joiner, itens, badges, ano: ANO_WRAPPED }) };
 }
 
 function Aviso({ titulo, texto }) {
