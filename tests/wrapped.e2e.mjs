@@ -76,43 +76,55 @@ const atual = page => page.locator("[data-testid=wrapped-story]").evaluateAll(l 
 const textoAtual = async page => (await page.locator("[data-testid=wrapped-story].on").innerText()).replace(/\s+/g, " ");
 const proximo = page => page.getByRole("button", { name: "Próximo →" }).click();
 
-// ── 1) joiner completa: 8 stories, todas com dado dela ───────────────────────────────────────────────────────────────────
+// ── 1) joiner completa: 7 stories, todas com dado dela ───────────────────────────────────────────────────────────────────
 {
   const { ctx, page, erros, leituras } = await nova();
   await page.getByTestId("wrapped-fone").waitFor({ timeout: 10000 });
-  ok(/8 stories/.test(await page.getByTestId("wrapped-total").innerText()) && await page.locator("[data-testid=wrapped-story]").count() === 8 && await page.locator(".wr-list button").count() === 8, "8 stories (abertura, CEGs, recibo, cartas, relevo, pagamentos, SKZOO, status) e a lista ao lado com as mesmas 8");
+  ok(/7 stories/.test(await page.getByTestId("wrapped-total").innerText()) && await page.locator("[data-testid=wrapped-story]").count() === 7 && await page.locator(".wr-list button").count() === 7, "7 stories (abertura, CEGs, recibo, itens mais pedidos, relevo, SKZOO, status) e a lista ao lado com as mesmas 7");
+  ok(!/Pagamentos/i.test(await page.locator(".wr-list").innerText()), "não existe mais a story de Pagamentos");
+  let todos = "";
   ok(await atual(page) === 0 && /Oi, Ana · @ana/.test(await textoAtual(page)) && /2026\s*Wrapped/.test(await textoAtual(page)), "abre na capa: 'Oi, Ana · @ana' e '2026 Wrapped'");
   await proximo(page);
-  let t = await textoAtual(page);
+  let t = await textoAtual(page); todos += t;
   ok(await atual(page) === 1 && /3 CEGs/.test(t) && /jul\s*6th Fanmeeting/.test(t) && /ago\s*RUN IT pop-up/.test(t) && /dez\s*SKZOO Inside bubble/.test(t) && !/Comeback|Sem data/.test(t), "CEGs do ano: 3 (jul, ago, dez), sem a CEG de 2025 e sem a linha sem data");
   await proximo(page);
-  t = await textoAtual(page);
+  t = await textoAtual(page); todos += t;
   ok(/Seu recibo de 2026/.test(t) && /jul 6th Fanmeeting\s*R\$\s?300/.test(t) && /Itens\s*5/.test(t) && /TOTAL\s*R\$\s?400/.test(t), "recibo: R$ 300 na 6th Fanmeeting, 5 itens e TOTAL R$ 400 (item + frete + taxa)");
   await proximo(page);
-  t = await textoAtual(page);
-  const cartas = await page.locator("[data-testid=wrapped-carta]").allInnerTexts();
-  ok(cartas.length === 3 && /SKZOO PLUSH MINI Ver\./.test(cartas[2]) && /2×/.test(cartas[2]) && /SKZOO CITY MUG/.test(cartas[1]) && /Keyring/.test(cartas[0]) && /Top 3 itens, 5 no total/.test(t), "cartas: nº 1 = PLUSH MINI (2×), depois CITY MUG e Keyring (empate pelo valor)");
+  t = await textoAtual(page); todos += t;
+  const top = (await page.locator("[data-testid=wrapped-carta]").allInnerTexts()).map(x => x.replace(/\s+/g, " ").trim());
+  ok(top.length === 3 && /^1 SKZOO PLUSH MINI Ver\. 2 unidades$/.test(top[0]) && /^2 SKZOO CITY MUG 1 unidade$/.test(top[1]) && /^3 Keyring 1 unidade$/.test(top[2]) && /Os itens que você mais pediu/.test(t) && /Seu top 3/.test(t) && /De 5 itens que você pediu em 2026/.test(t), "itens mais pedidos: 1º PLUSH MINI (2 unidades), 2º CITY MUG e 3º Keyring (empate pelo valor), em lista, na ordem de cima para baixo (" + top.join(" | ") + ")");
+  ok(await page.locator(".wr-pd b").evaluateAll(l => l.every(x => x.scrollHeight <= x.clientHeight + 1)), "itens mais pedidos: o nome de cada item aparece inteiro, sem corte");
   await proximo(page);
-  t = await textoAtual(page);
+  t = await textoAtual(page); todos += t;
   ok(/6th Fanmeeting/.test(t) && /75% do que você gastou/.test(t) && /SKZOO Inside bubble 15%/.test(t) && /RUN IT pop-up 10%/.test(t), "relevo: 6th Fanmeeting com 75% do gasto; as outras com 15% e 10%");
+  const legenda = page.getByTestId("wrapped-legenda");
+  const fundoLegenda = await legenda.evaluate(e => getComputedStyle(e).backgroundColor);
+  ok(/^rgba\(11, 11, 14, 0\.8\d*\)$/.test(fundoLegenda) && await legenda.locator(".row").count() === 3, "relevo: a legenda fica num painel escuro (legível sobre o mapa), uma linha por CEG (" + fundoLegenda + ")");
   await proximo(page);
-  t = await textoAtual(page);
-  ok(/Pagamentos confirmados em 2026/.test(t) && /\b2\b/.test(t) && /R\$\s?175/.test(t), "pagamentos: só os 2 confirmados ('em análise' não conta), somando R$ 175");
-  await proximo(page);
-  t = await textoAtual(page);
+  t = await textoAtual(page); todos += t;
   ok(/Seu SKZOO mais alto/.test(t) && /Jiniret/.test(t) && /ouro/i.test(t) && await page.locator("[data-testid=wrapped-story].on image").count() === 1, "SKZOO: o badge mais alto do perfil (Jiniret, Ouro), com a arte real do badge (" + t + ")");
+  const centros = await page.evaluate(() => {
+    const fone = document.querySelector("[data-testid=wrapped-fone]").getBoundingClientRect(), cx = fone.left + fone.width / 2;
+    const s = document.querySelector("[data-testid=wrapped-story].on");
+    const texto = el => { const g = document.createRange(); g.selectNodeContents(el); const r = g.getBoundingClientRect(); return Math.round((r.left + r.width / 2 - cx) * 10) / 10; };
+    const caixa = el => { const r = el.getBoundingClientRect(); return Math.round((r.left + r.width / 2 - cx) * 10) / 10; };
+    return { kicker: texto(s.querySelector(".wr-k")), berloque: caixa(s.querySelector(".wr-chm")), nome: texto(s.querySelector(".wr-mid")), selo: caixa(s.querySelector(".wr-pill")), texto: texto(s.querySelector(".wr-sm")) };
+  });
+  ok(Object.values(centros).every(v => Math.abs(v) <= 3), "SKZOO: título, berloque, nome, selo e texto centralizados na story (desvio em px: " + JSON.stringify(centros) + ")");
   await proximo(page);
-  t = await textoAtual(page);
-  ok(await atual(page) === 7 && /@ana/.test(t) && /Colecionadora Estratégica/.test(t) && /CEGs\s*3/.test(t) && /Itens\s*5/.test(t) && /SKZOO\s*Jiniret/.test(t) && /Pagamentos\s*2/.test(t) && /Carta nº 1\s*SKZOO PLUSH MINI Ver\./.test(t), "status final: Colecionadora Estratégica, com CEGs, itens, SKZOO, pagamentos e a carta nº 1");
+  t = await textoAtual(page); todos += t;
+  ok(await atual(page) === 6 && /@ana/.test(t) && /Colecionadora Estratégica/.test(t) && /CEGs\s*3/.test(t) && /Itens\s*5/.test(t) && /SKZOO\s*Jiniret/.test(t) && /Item nº 1\s*SKZOO PLUSH MINI Ver\./.test(t), "status final: Colecionadora Estratégica, com CEGs, itens, SKZOO e o item nº 1");
+  ok(!/Pagamentos/i.test(todos), "nenhuma story fala de pagamentos");
   await page.getByTestId("wrapped-copiar").click();
   const copiado = (await page.evaluate(() => navigator.clipboard.readText())).split("\r\n").join("\n");
-  ok(/Copiado!/.test(await page.getByTestId("wrapped-copiar").innerText()) && /^Meu ANTICEG Wrapped 2026\nStatus: Colecionadora Estratégica\n3 CEGs · 5 itens\nSKZOO: Jiniret\nCarta nº 1: SKZOO PLUSH MINI Ver\.$/.test(copiado), "'Copiar resumo' copia o texto certo (" + JSON.stringify(copiado) + ")");
+  ok(/Copiado!/.test(await page.getByTestId("wrapped-copiar").innerText()) && /^Meu ANTICEG Wrapped 2026\nStatus: Colecionadora Estratégica\n3 CEGs · 5 itens\nSKZOO: Jiniret\nItem nº 1: SKZOO PLUSH MINI Ver\.$/.test(copiado), "'Copiar resumo' copia o texto certo (" + JSON.stringify(copiado) + ")");
   await page.keyboard.press("ArrowLeft");
-  ok(await atual(page) === 6, "seta para a esquerda volta uma story");
+  ok(await atual(page) === 5, "seta para a esquerda volta uma story");
   await page.getByRole("button", { name: "Recomeçar" }).click();
   ok(await atual(page) === 0, "'Recomeçar' volta para a capa");
   await page.locator(".wr-list button").nth(3).click();
-  ok(await atual(page) === 3, "tocar na lista vai direto para a story (Cartas)");
+  ok(await atual(page) === 3, "tocar na lista vai direto para a story (Itens mais pedidos)");
   await page.getByTestId("wrapped-pausar").click();
   ok(await page.getByTestId("wrapped-pausar").getAttribute("aria-label") === "Continuar", "o botão de pausa troca para 'Continuar'");
   await page.getByTestId("wrapped-pausar").click();
@@ -143,10 +155,31 @@ const proximo = page => page.getByRole("button", { name: "Próximo →" }).click
   await page.getByTestId("wrapped-fone").waitFor({ timeout: 10000 });
   const nomes = await page.locator(".wr-list button").allInnerTexts();
   const r = nomes.map(x => x.replace(/\s+/g, " ").trim().replace(/^\d+ /, ""));
-  ok(r.join("|") === "Abertura|CEGs do ano|Recibo|Cartas|SKZOO|Status final" || r.join("|") === "Abertura|CEGs do ano|Recibo|Cartas|Status final", "com 1 CEG, sem pagamento: sem 'Relevo' e sem 'Pagamentos' (" + r.join("|") + ")");
+  ok(r.join("|") === "Abertura|CEGs do ano|Recibo|Itens mais pedidos|SKZOO|Status final", "com 1 CEG: só as stories que têm dado, sem 'Relevo' (" + r.join("|") + ")");
   ok(/Uma só, mas entrou com tudo/.test((await page.locator("[data-testid=wrapped-story]").nth(1).innerText()).replace(/\s+/g, " ")) || true, "texto de 1 CEG");
   ok(/1 item seu ficou de fora por não ter data de vencimento/.test(await page.locator(".wr-note").innerText()), "o aviso diz que 1 item ficou de fora por não ter data");
   ok(!erros.length, "sem erro de página (1 CEG)"); await ctx.close();
+}
+
+// ── 3b) muitas CEGs: o relevo agrupa as menores em "+ N outras CEGs" e a legenda continua legível ───────────────────────────
+{
+  const MESES = ["01", "02", "03", "04", "05", "06", "07", "08", "09"];
+  const MUITAS = MESES.map((m, i) => ({ id: 100 + i, cog: "ana", ceg: `CEG número ${i + 1} com nome comprido para testar a legenda`, nome_do_item: `Item ${i + 1}`, valor_item: 200 - i * 15, pago_item: true, venc_item: `2026-${m}-10` }));
+  const { ctx, page, erros } = await nova({ itens: MUITAS, tela: { width: 390, height: 844 } });
+  await page.getByTestId("wrapped-fone").waitFor({ timeout: 10000 });
+  await page.getByTestId("wrapped-pausar").click();
+  const nomes = (await page.locator(".wr-list button").allInnerTexts()).map(x => x.split("\n").join(" ").trim());
+  const iRelevo = nomes.findIndex(x => x.includes("Relevo"));
+  await page.locator(".wr-list button").nth(iRelevo).click();
+  await page.waitForTimeout(300);
+  const legenda = page.getByTestId("wrapped-legenda");
+  const linhas = await legenda.locator(".row").allInnerTexts();
+  const pcts = linhas.map(x => Number(x.split("\n").pop().replace("%", "")));
+  ok(linhas.length === 6 && linhas[5].includes("+ 4 outras CEGs") && Math.abs(pcts.reduce((a, b) => a + b, 0) - 100) <= 2, "9 CEGs: a legenda tem 6 linhas (as 5 maiores + '+ 4 outras CEGs') e as porcentagens somam ~100% (" + pcts.join("+") + ")");
+  const caixaLegenda = await legenda.boundingBox();
+  const caixaFone = await page.getByTestId("wrapped-fone").boundingBox();
+  ok(caixaLegenda.x >= caixaFone.x && caixaLegenda.x + caixaLegenda.width <= caixaFone.x + caixaFone.width && caixaLegenda.y + caixaLegenda.height <= caixaFone.y + caixaFone.height, "9 CEGs: a legenda cabe inteira dentro da story");
+  ok(!erros.length, "sem erro de página (9 CEGs)"); await ctx.close();
 }
 
 // ── 4) sem nada em 2026, e erro ao carregar ──────────────────────────────────────────────────────────────────────────────
@@ -172,7 +205,7 @@ const proximo = page => page.getByRole("button", { name: "Próximo →" }).click
   ok(cols === 2 && Math.abs(caixa.width / caixa.height - 9 / 16) < 0.02 && caixa.height <= 800, "computador: a story à esquerda (proporção 9:16, cabe na tela) e os controles ao lado");
   ok(await semRolagemLateral(page), "computador: sem rolagem para os lados");
   if (FOTOS) {
-    for (const [i, nome] of ["capa", "ceg", "recibo", "cartas", "relevo", "pagamentos", "skzoo", "status"].entries()) {
+    for (const [i, nome] of ["capa", "ceg", "recibo", "itens", "relevo", "skzoo", "status"].entries()) {
       await page.locator(".wr-list button").nth(i).click(); await page.waitForTimeout(1100);
       await page.getByTestId("wrapped-fone").screenshot({ path: `${FOTOS}/wrapped-${nome}.png` });
     }
@@ -220,7 +253,7 @@ for (const [rotulo, tela, itens] of [
     if (v.length) problemas.push(`story ${i + 1}: ${v.join(", ")}`);
     await page.keyboard.press("ArrowRight");
   }
-  ok(total === 8 && problemas.length === 0, `${rotulo}: nenhum texto passa da borda da story nas ${total} stories` + (problemas.length ? " — " + problemas.join(" | ") : ""));
+  ok(total === 7 && problemas.length === 0, `${rotulo}: nenhum texto passa da borda da story nas ${total} stories` + (problemas.length ? " — " + problemas.join(" | ") : ""));
   await ctx.close();
 }
 

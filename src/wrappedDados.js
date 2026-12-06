@@ -1,4 +1,4 @@
-// ANTICEG Wrapped: monta o que cada story mostra usando SÓ os dados da própria joiner (itens da masterlist dela, pagamentos dela, badges dela).
+// ANTICEG Wrapped: monta o que cada story mostra usando SÓ os dados da própria joiner (itens da masterlist dela e badges dela).
 // Nada aqui olha outras joiners: ranking, comunidade e "gêmea de CEG" ficam para uma 2ª etapa (precisam de função SQL e de decisão de privacidade).
 // Funções puras, sem rede: a tela (Wrapped.jsx) busca os dados e entrega para montarWrapped().
 
@@ -76,12 +76,6 @@ export function emAberto(linhas) {
     (num(i.taxa_rf) > 0 && !resolvido(i.pago_rf))).length;
 }
 
-/** Pagamentos confirmados (status "pago") no ano: quantidade e soma. A data é a da análise (ou a do envio, se não houver). */
-export function pagamentosDoAno(pagamentos, ano = ANO_WRAPPED) {
-  const ok = (pagamentos || []).filter(p => p && p.status === "pago" && Number(String(p.analisado_em || p.created_at || "").slice(0, 4)) === ano);
-  return { qtd: ok.length, total: ok.reduce((a, p) => a + num(p.valor_total), 0) };
-}
-
 /** O badge mais alto entre os conquistados (ouro > prata > bronze; empate: o primeiro da lista). */
 export function melhorBadge(badges) {
   const lista = (badges || []).filter(b => b && (b.tier || b.earned));
@@ -104,7 +98,7 @@ const arroba = j => txt(j.twitter || j.arroba || j.cog).replace(/^@+/, "");
  * Tudo o que as stories precisam. `vazio` = a joiner não tem nenhuma linha com data no ano (a tela mostra um aviso em vez das stories).
  * `semData` = linhas dela que ficaram de fora por não terem data de vencimento.
  */
-export function montarWrapped({ joiner = {}, itens = [], pagamentos = [], badges = [], ano = ANO_WRAPPED } = {}) {
+export function montarWrapped({ joiner = {}, itens = [], badges = [], ano = ANO_WRAPPED } = {}) {
   const { doAno, semData } = linhasDoAno(itens, ano);
   const cegs = cegsDoAno(doAno);
   const total = cegs.reduce((a, c) => a + c.total, 0);
@@ -112,14 +106,12 @@ export function montarWrapped({ joiner = {}, itens = [], pagamentos = [], badges
   const peso = c => (total > 0 ? c.total : c.qtd);
   const somaPeso = cegs.reduce((a, c) => a + peso(c), 0) || 1;
   const relevo = [...cegs].sort((a, b) => peso(b) - peso(a)).map(c => ({ nome: c.nome, total: c.total, qtd: c.qtd, pct: Math.round(peso(c) / somaPeso * 100) }));
-  const pag = pagamentosDoAno(pagamentos, ano);
   return {
     ano, nome: primeiroNome(joiner), handle: arroba(joiner),
     vazio: doAno.length === 0, semData,
     cegs, itens: doAno.length, total, abertos,
     cartas: itensMaisPedidos(doAno, 3),
     relevo,
-    pagamentos: pag.qtd > 0 ? pag : null,
     badge: melhorBadge(badges),
     status: status({ cegs: cegs.length, itens: doAno.length, abertos }),
   };
@@ -132,6 +124,6 @@ export function resumoParaCopiar(d) {
     `Status: ${d.status.titulo}`,
     `${d.cegs.length} ${d.cegs.length === 1 ? "CEG" : "CEGs"} · ${d.itens} ${d.itens === 1 ? "item" : "itens"}`,
     d.badge ? `SKZOO: ${d.badge.label}` : null,
-    d.cartas[0] ? `Carta nº 1: ${d.cartas[0].nome}` : null,
+    d.cartas[0] ? `Item nº 1: ${d.cartas[0].nome}` : null,
   ].filter(Boolean).join("\n");
 }

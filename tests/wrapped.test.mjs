@@ -1,7 +1,7 @@
 // ANTICEG Wrapped: regras dos dados (só da própria joiner). Rodar: node --test tests/wrapped.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import { montarWrapped, linhasDoAno, cegsDoAno, itensMaisPedidos, emAberto, pagamentosDoAno, melhorBadge, status, resumoParaCopiar, brl } from "../src/wrappedDados.js";
+import { montarWrapped, linhasDoAno, cegsDoAno, itensMaisPedidos, emAberto, melhorBadge, status, resumoParaCopiar, brl } from "../src/wrappedDados.js";
 
 const L = (ceg, item, valor, venc, extra = {}) => ({ ceg, nome: "Ana", nome_do_item: item, valor_item: valor, frete_inter: 0, taxa_rf: 0, venc_item: venc, pago_item: true, ...extra });
 
@@ -45,16 +45,6 @@ test("em aberto segue a regra do painel (vazio = pendente; true, 'Pago' e 'N/A' 
   assert.equal(emAberto([L("A", "x", 10, "2026-01-01", { pago_item: true, frete_inter: 5, pago_frete: false })]), 1);
 });
 
-test("pagamentos: só status 'pago' e só do ano (data da análise, ou a do envio)", () => {
-  const p = pagamentosDoAno([
-    { status: "pago", valor_total: 100, analisado_em: "2026-03-01T10:00:00Z" },
-    { status: "pago", valor_total: 50, created_at: "2026-04-01T10:00:00Z" },
-    { status: "pago", valor_total: 70, analisado_em: "2025-12-31T10:00:00Z" },
-    { status: "rejeitado", valor_total: 999, analisado_em: "2026-05-01T10:00:00Z" },
-  ], 2026);
-  assert.deepEqual(p, { qtd: 2, total: 150 });
-});
-
 test("melhor badge: ouro > prata > bronze; sem badge = null", () => {
   assert.equal(melhorBadge([]), null);
   assert.equal(melhorBadge(null), null);
@@ -73,7 +63,6 @@ test("montarWrapped junta tudo; handle sem @; nome do site vence o nome completo
   const d = montarWrapped({
     joiner: { cog: "ana", nome: "Ana Souza Lima", nome_site: "Ana", twitter: "@ana_skz" },
     itens: ITENS,
-    pagamentos: [{ status: "pago", valor_total: 120, analisado_em: "2026-07-11T00:00:00Z" }],
     badges: [{ id: "wolfchan", label: "Wolfchan", tier: "prata" }],
     ano: 2026,
   });
@@ -85,7 +74,6 @@ test("montarWrapped junta tudo; handle sem @; nome do site vence o nome completo
   assert.equal(d.abertos, 1);                         // o frete do Keyring
   assert.equal(d.semData, 1);
   assert.deepEqual(d.relevo.map(r => [r.nome, r.pct]), [["6th Fanmeeting", 84], ["RUN IT pop-up", 16]]);
-  assert.deepEqual(d.pagamentos, { qtd: 1, total: 120 });
   assert.equal(d.badge.label, "Wolfchan");
   assert.equal(d.status.titulo, "Colecionadora Estratégica");
 });
@@ -95,7 +83,6 @@ test("sem nada no ano: vazio, e nada quebra", () => {
   assert.equal(d.vazio, true);
   assert.equal(d.nome, "zoe");
   assert.deepEqual(d.cegs, []);
-  assert.equal(d.pagamentos, null);
   assert.equal(d.badge, null);
   assert.equal(montarWrapped().vazio, true);
 });
@@ -111,6 +98,6 @@ test("resumo para copiar e formato do real", () => {
   assert.match(r, /^Meu ANTICEG Wrapped 2026\n/);
   assert.match(r, /2 CEGs · 4 itens/);
   assert.match(r, /SKZOO: Quokka/);
-  assert.match(r, /Carta nº 1: SKZOO PLUSH MINI Ver\./);
+  assert.match(r, /Item nº 1: SKZOO PLUSH MINI Ver\./);
   assert.match(brl(1234), /R\$\s?1\.234/);
 });
