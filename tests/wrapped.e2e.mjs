@@ -82,11 +82,11 @@ const atual = page => page.locator("[data-testid=wrapped-story]").evaluateAll(l 
 const textoAtual = async page => (await page.locator("[data-testid=wrapped-story].on").innerText()).replace(/\s+/g, " ");
 const proximo = page => page.getByRole("button", { name: "Próximo →" }).click();
 
-// ── 1) joiner completa: 10 stories, todas com dado dela ───────────────────────────────────────────────────────────────────
+// ── 1) joiner completa: 11 stories, todas com dado dela ───────────────────────────────────────────────────────────────────
 {
   const { ctx, page, erros, leituras } = await nova();
   await page.getByTestId("wrapped-fone").waitFor({ timeout: 10000 });
-  ok(/10 stories/.test(await page.getByTestId("wrapped-total").innerText()) && await page.locator("[data-testid=wrapped-story]").count() === 10 && await page.locator(".wr-list button").count() === 10, "10 stories (abertura, CEGs, recibo, photocards, pelúcias, roupas, chaveiros, relevo, SKZOO, status) e a lista ao lado com as mesmas 10");
+  ok(/11 stories/.test(await page.getByTestId("wrapped-total").innerText()) && await page.locator("[data-testid=wrapped-story]").count() === 11 && await page.locator(".wr-list button").count() === 11, "11 stories (abertura, CEGs, recibo, photocards, ship, pelúcias, roupas, chaveiros, relevo, SKZOO, status) e a lista ao lado com as mesmas 11");
   ok(!/Pagamentos/i.test(await page.locator(".wr-list").innerText()), "não existe mais a story de Pagamentos");
   let todos = "";
   ok(await atual(page) === 0 && /Oi, Ana · @ana/.test(await textoAtual(page)) && /2026\s*Wrapped/.test(await textoAtual(page)), "abre na capa: 'Oi, Ana · @ana' e '2026 Wrapped'");
@@ -105,6 +105,24 @@ const proximo = page => page.getByRole("button", { name: "Próximo →" }).click
   let top = await cartas();
   ok(top.length === 2 && top[0] === "1 Felix 2 photocards" && top[1] === "2 Hyunjin 1 photocard" && /Seus photocards, por membro/.test(t) && /Seu top 2/.test(t) && /3 photocards em 2026\./.test(t), "photocards por membro: 1º Felix (2), 2º Hyunjin (1) (" + top.join(" | ") + ")");
   ok(await page.locator(".wr-pd b").evaluateAll(l => l.every(x => x.scrollHeight <= x.clientHeight + 1)), "photocards: o nome de cada linha aparece inteiro, sem corte");
+  await proximo(page);
+  // ship do ano: logo depois do ranking de membros. Felix 2, Hyunjin 1 e Lee Know 1 (o moletom do Leebit): empate no 2º lugar vai pelo nome => Hyunjin + Felix = HyunLix
+  t = await textoAtual(page); todos += t;
+  const ship = await page.evaluate(() => {
+    const fone = document.querySelector("[data-testid=wrapped-fone]").getBoundingClientRect();
+    const s = document.querySelector("[data-testid=wrapped-story].on");
+    const nome = s.querySelector("[data-testid=wrapped-ship-nome]"), mem = s.querySelector("[data-testid=wrapped-ship-membros]");
+    const g = document.createRange(); g.selectNodeContents(nome); const nr = g.getBoundingClientRect();
+    const imgs = [...s.querySelectorAll("[data-testid=wrapped-ship-pers] img")].map(i => { const r = i.getBoundingClientRect(); return { alt: i.alt, carregou: i.complete && i.naturalWidth > 0, dentro: r.left >= fone.left && r.right <= fone.right && r.top >= fone.top && r.bottom <= fone.bottom, fundo: r.bottom }; });
+    const fonte = el => parseFloat(getComputedStyle(el).fontSize);
+    const maiorOutra = [...s.querySelectorAll("*")].filter(e => e !== nome && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())).reduce((m, e) => Math.max(m, fonte(e)), 0);
+    return { nome: nome.textContent, membros: mem.textContent, fonteNome: fonte(nome), maiorOutra, centro: Math.round(((nr.left + nr.width / 2) - (fone.left + fone.width / 2)) * 10) / 10, nomeTopo: nr.top, membrosTopo: mem.getBoundingClientRect().top, imgs, tema: document.querySelector("[data-testid=wrapped-fundo]").dataset.tema };
+  });
+  ok(ship.nome === "HyunLix" && ship.membros === "Hyunjin + Felix" && /Seu ship do ano/.test(t) && /Os dois membros que você mais claimou em 2026/.test(t), "ship do ano: HyunLix, com 'Hyunjin + Felix' logo abaixo (" + ship.nome + " / " + ship.membros + ")");
+  ok(ship.imgs.map(i => i.alt).join("|") === "Jiniret|BbokAri" && ship.imgs.every(i => i.carregou) && ship.imgs.every(i => i.dentro), "ship: os dois SKZOOs (Jiniret + BbokAri) aparecem inteiros dentro da story, com a imagem carregada");
+  ok(ship.fonteNome >= 40 && ship.fonteNome > ship.maiorOutra, `ship: o nome do ship é o maior texto da tela (${ship.fonteNome}px contra ${ship.maiorOutra}px)`);
+  ok(Math.abs(ship.centro) <= 3 && ship.membrosTopo > ship.nomeTopo && ship.imgs.every(i => i.fundo <= ship.nomeTopo + 4), `ship: nome centralizado (desvio ${ship.centro}px), nomes dos membros abaixo e personagens acima do nome sem cobrir`);
+  ok(ship.tema === "ship", "ship: fundo gráfico próprio (tema 'ship')");
   await proximo(page);
   t = await textoAtual(page); todos += t; tipos += t; top = await cartas();
   ok(top.length === 1 && top[0] === "1 SKZOO PLUSH MINI Ver. 2 pelúcias" && /Suas pelúcias/.test(t) && /Seu favorito/.test(t) && /2 pelúcias em 2026/.test(t), "pelúcias: a pelúcia mais pedida, 2 unidades (" + top.join(" | ") + ")");
@@ -134,14 +152,14 @@ const proximo = page => page.getByRole("button", { name: "Próximo →" }).click
   ok(Object.values(centros).every(v => Math.abs(v) <= 3), "SKZOO: título, berloque, nome, selo e texto centralizados na story (desvio em px: " + JSON.stringify(centros) + ")");
   await proximo(page);
   t = await textoAtual(page); todos += t;
-  ok(await atual(page) === 9 && /@ana/.test(t) && /Colecionadora Estratégica/.test(t) && /CEGs\s*3/.test(t) && /Itens\s*9/.test(t) && /SKZOO\s*Jiniret/.test(t) && /Item nº 1\s*SKZOO PLUSH MINI Ver\./.test(t), "status final: Colecionadora Estratégica, com CEGs, itens, SKZOO e o item nº 1");
+  ok(await atual(page) === 10 && /@ana/.test(t) && /Colecionadora Estratégica/.test(t) && /CEGs\s*3/.test(t) && /Itens\s*9/.test(t) && /SKZOO\s*Jiniret/.test(t) && /Item nº 1\s*SKZOO PLUSH MINI Ver\./.test(t), "status final: Colecionadora Estratégica, com CEGs, itens, SKZOO e o item nº 1");
   ok(!/R\$/.test(todos), "nenhuma story mostra valor em reais");
   ok(!/Pagamentos/i.test(todos), "nenhuma story fala de pagamentos");
   await page.getByTestId("wrapped-copiar").click();
   const copiado = (await page.evaluate(() => navigator.clipboard.readText())).split("\r\n").join("\n");
   ok(/Copiado!/.test(await page.getByTestId("wrapped-copiar").innerText()) && /^Meu ANTICEG Wrapped 2026\nStatus: Colecionadora Estratégica\n3 CEGs · 9 itens\nSKZOO: Jiniret\nItem nº 1: SKZOO PLUSH MINI Ver\.$/.test(copiado), "'Copiar resumo' copia o texto certo (" + JSON.stringify(copiado) + ")");
   await page.keyboard.press("ArrowLeft");
-  ok(await atual(page) === 8, "seta para a esquerda volta uma story");
+  ok(await atual(page) === 9, "seta para a esquerda volta uma story");
   await page.getByRole("button", { name: "Recomeçar" }).click();
   ok(await atual(page) === 0, "'Recomeçar' volta para a capa");
   await page.locator(".wr-list button").nth(3).click();
@@ -228,6 +246,12 @@ const proximo = page => page.getByRole("button", { name: "Próximo →" }).click
   const t = await textoAtual(page);
   ok(top.join(" | ") === "1 Hyunjin 3 photocards | 2 Bang Chan 2 photocards | 3 Felix 2 photocards" && /Seu top 3/.test(t) && /7 photocards em 2026/.test(t), "photocards por membro: Hyunjin 3, Bang Chan 2 e Felix 2 (empate pelo nome); a unit conta para Bang Chan e Han; postal e card sem membro ficam fora (" + top.join(" | ") + ")");
   ok(!nomes.some(x => /Pelúcias|Roupas|Chaveiros/.test(x)), "só aparece a story dos tipos que ela tem");
+  // ship: Hyunjin 3, Bang Chan e Felix e Han com 2 (empate pelo nome) => Bang Chan + Hyunjin = HyunChan, logo depois do ranking de membros
+  const iShip = nomes.findIndex(x => x.includes("Ship do ano"));
+  ok(iShip === nomes.findIndex(x => x.includes("Photocards")) + 1, "o ship vem logo depois do ranking de membros (" + nomes.join(" > ") + ")");
+  await page.locator(".wr-list button").nth(iShip).click(); await page.waitForTimeout(300);
+  const ship3 = [(await page.getByTestId("wrapped-ship-nome").innerText()).trim(), (await page.getByTestId("wrapped-ship-membros").innerText()).trim(), ...(await page.locator("[data-testid=wrapped-story].on [data-testid=wrapped-ship-pers] img").evaluateAll(l => l.map(i => i.alt)))];
+  ok(ship3.join("|") === "HyunChan|Bang Chan + Hyunjin|Wolf Chan|Jiniret", "ship: HyunChan = Bang Chan + Hyunjin, com Wolf Chan e Jiniret (" + ship3.join("|") + ")");
   ok(!erros.length, "sem erro de página (photocards)"); await ctx.close();
 }
 
@@ -254,7 +278,7 @@ const proximo = page => page.getByRole("button", { name: "Próximo →" }).click
   ok(cols === 2 && Math.abs(caixa.width / caixa.height - 9 / 16) < 0.02 && caixa.height <= 800, "computador: a story à esquerda (proporção 9:16, cabe na tela) e os controles ao lado");
   ok(await semRolagemLateral(page), "computador: sem rolagem para os lados");
   if (FOTOS) {
-    for (const [i, nome] of ["capa", "ceg", "recibo", "photocards", "pelucias", "roupas", "chaveiros", "relevo", "skzoo", "status"].entries()) {
+    for (const [i, nome] of ["capa", "ceg", "recibo", "photocards", "ship", "pelucias", "roupas", "chaveiros", "relevo", "skzoo", "status"].entries()) {
       await page.locator(".wr-list button").nth(i).click(); await page.waitForTimeout(1100);
       await page.getByTestId("wrapped-fone").screenshot({ path: `${FOTOS}/wrapped-${nome}.png` });
     }
@@ -302,8 +326,33 @@ for (const [rotulo, tela, itens] of [
     if (v.length) problemas.push(`story ${i + 1}: ${v.join(", ")}`);
     await page.keyboard.press("ArrowRight");
   }
-  ok(total === 10 && problemas.length === 0, `${rotulo}: nenhum texto passa da borda da story nas ${total} stories` + (problemas.length ? " — " + problemas.join(" | ") : ""));
+  ok(total === 11 && problemas.length === 0, `${rotulo}: nenhum texto passa da borda da story nas ${total} stories` + (problemas.length ? " — " + problemas.join(" | ") : ""));
   await ctx.close();
+}
+
+// ── 6b) ships de 8 letras na tela mais estreita (320x640): o nome e os dois SKZOOs cabem inteiros ─────────────────────────
+{
+  const L = (i, nome) => ({ id: 500 + i, cog: "ana", ceg: "DO IT CARDS", nome_do_item: nome, valor_item: 20, pago_item: true, venc_item: "2026-03-10" });
+  const duplas = [["SeungLix", "FELIX", "SEUNGMIN"], ["HyunChan", "BANG CHAN", "HYUNJIN"], ["JeongLix", "FELIX", "I.N"], ["ChangLix", "CHANGBIN", "FELIX"], ["HanSeung", "HAN", "SEUNGMIN"]];
+  for (const [esperado, a, b] of duplas) {
+    const itens = [L(1, `${a} PHOTOCARD SKZOO`), L(2, `${a} PHOTOCARD DO IT CARDS`), L(3, `${b} PHOTOCARD SKZOO`), L(4, `${b} PHOTOCARD DO IT CARDS`)];
+    const { ctx, page, erros } = await nova({ itens, tela: { width: 320, height: 640 } });
+    await page.getByTestId("wrapped-fone").waitFor({ timeout: 10000 });
+    await page.getByTestId("wrapped-pausar").click();
+    const nomes = (await page.locator(".wr-list button").allInnerTexts()).map(x => x.split("\n").join(" ").trim());
+    for (let k = 0; k < nomes.findIndex(x => x.includes("Ship do ano")); k++) await page.keyboard.press("ArrowRight");
+    await page.waitForTimeout(900);
+    const m = await page.evaluate(() => {
+      const fone = document.querySelector("[data-testid=wrapped-fone]").getBoundingClientRect();
+      const nome = document.querySelector("[data-testid=wrapped-ship-nome]");
+      const g = document.createRange(); g.selectNodeContents(nome); const r = g.getBoundingClientRect();
+      const imgs = [...document.querySelectorAll("[data-testid=wrapped-story].on [data-testid=wrapped-ship-pers] img")].map(i => i.getBoundingClientRect());
+      return { texto: nome.textContent, esq: Math.round(r.left - fone.left), dir: Math.round(fone.right - r.right), imgsDentro: imgs.length === 2 && imgs.every(i => i.left >= fone.left && i.right <= fone.right), membros: document.querySelector("[data-testid=wrapped-ship-membros]").textContent };
+    });
+    const v = await vazando(page);
+    ok(m.texto === esperado && m.esq >= 10 && m.dir >= 10 && m.imgsDentro && v.length === 0 && !erros.length, `320px, ${esperado} (${m.membros}): nome com folga nas laterais (${m.esq}px / ${m.dir}px), os dois SKZOOs inteiros e nada passa da borda`);
+    await ctx.close();
+  }
 }
 
 // ── 7) fundos animados: um tema por story, em movimento, parados em pausa/movimento reduzido, legíveis e sem imagem de terceiros ──
@@ -315,13 +364,13 @@ for (const [rotulo, tela, itens] of [
   await page.keyboard.press("Space");   // pausa o avanço automático para olhar com calma
   const fundo = page.getByTestId("wrapped-fundo");
   const temaAtual = () => fundo.getAttribute("data-tema");
-  const esperado = ["fogo", "pessego", "sunset", "ondas", "lilas", "pessego", "sunset", "lilas", "ondas", "fogo"];
+  const esperado = ["fogo", "pessego", "sunset", "ondas", "ship", "lilas", "pessego", "sunset", "lilas", "ondas", "fogo"];
   const vistos = [];
-  for (let i = 0; i < 10; i++) { vistos.push(await temaAtual()); if (i < 9) await page.keyboard.press("ArrowRight"); }
+  for (let i = 0; i < 11; i++) { vistos.push(await temaAtual()); if (i < 10) await page.keyboard.press("ArrowRight"); }
   ok(JSON.stringify(vistos) === JSON.stringify(esperado), "cada story tem o seu fundo: " + vistos.join(" → "));
   await page.getByRole("button", { name: "Recomeçar" }).click();
   await page.waitForTimeout(1200);
-  ok(await page.locator(".wr-tema.on").count() === 1 && await page.locator(".wr-tema").count() === 5, "um único tema aceso por vez (5 temas montados: fogo, pêssego, pôr do sol, ondas e lilás)");
+  ok(await page.locator(".wr-tema.on").count() === 1 && await page.locator(".wr-tema").count() === 6, "um único tema aceso por vez (6 temas montados: fogo, pêssego, pôr do sol, ondas, ship e lilás)");
   ok(await page.locator(".wr-tema:not(.on)").evaluateAll(l => l.every(e => getComputedStyle(e).visibility === "hidden")), "os temas apagados ficam escondidos (não pesam na tela)");
 
   // o fundo está se mexendo: a mesma mancha em dois instantes tem posição diferente
@@ -356,8 +405,8 @@ for (const [rotulo, tela, itens] of [
   // contraste medido nos pixels: escondo todo o texto e, em cada story, o pixel mais escuro/claro do fundo ainda dá >= 4,5:1 com a tinta
   await page.addStyleTag({ content: ".wr-slide,.wr-bars,.wr-top{visibility:hidden!important}" });
   const piores = [];
-  for (let k = 0; k < 10; k++) await page.keyboard.press("ArrowLeft");   // volta para a primeira story (pelo teclado: clicar na lista rola a página e a story sai da tela)
-  for (let i = 0; i < 10; i++) {
+  for (let k = 0; k < 11; k++) await page.keyboard.press("ArrowLeft");   // volta para a primeira story (pelo teclado: clicar na lista rola a página e a story sai da tela)
+  for (let i = 0; i < 11; i++) {
     if (i > 0) await page.keyboard.press("ArrowRight");
     await page.getByTestId("wrapped-fone").scrollIntoViewIfNeeded(); await page.waitForTimeout(1300);
     const caixa = await page.getByTestId("wrapped-fone").boundingBox();
@@ -377,7 +426,7 @@ for (const [rotulo, tela, itens] of [
     }, [png, INK]);
     piores.push(pior);
   }
-  ok(piores.every(v => v >= 4.5), "contraste real (pixels, com granulado) texto x fundo ≥ 4,5:1 nas 10 stories; pior de cada uma: " + piores.join(", "));
+  ok(piores.every(v => v >= 4.5), "contraste real (pixels, com granulado) texto x fundo ≥ 4,5:1 nas 11 stories; pior de cada uma: " + piores.join(", "));
   ok(!erros.length, "sem erro de página (fundos)"); await ctx.close();
 }
 

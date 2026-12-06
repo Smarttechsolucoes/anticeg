@@ -49,12 +49,24 @@ export const TEMAS = {
   ] },
 };
 
+// Tema "ship": formas grandes e chapadas, cores fortes (energia de Spotify Wrapped com as cores da ANTICEG). Em vez de manchas macias usa
+// `formas`: tipo (circulo | meia | pilula | sol), x/y = centro em % da story, w = largura em % da largura da story, rel = largura/altura da forma,
+// r = inclinação (graus), dur = duração do movimento (s), dx/dy = quanto anda (% do tamanho dela), atraso defasa as formas.
+TEMAS.ship = { base: "#d4ff5a", manchas: [], formas: [
+  { tipo: "sol", cor: "#989cfb", x: 50, y: 40, w: 130, rel: 1, r: 0, dur: 70, dx: 0, dy: 0, atraso: 0 },
+  { tipo: "circulo", cor: "#ff5fa8", x: 94, y: 6, w: 80, rel: 1, r: 0, dur: 26, dx: -8, dy: 10, atraso: 0 },
+  { tipo: "circulo", cor: "#26b7c9", x: 4, y: 90, w: 96, rel: 1, r: 0, dur: 30, dx: 8, dy: -8, atraso: 7 },
+  { tipo: "meia", cor: "#ff9a3c", x: 102, y: 72, w: 74, rel: 2, r: -90, dur: 24, dx: -10, dy: 6, atraso: 3 },
+  { tipo: "pilula", cor: "#f8715f", x: 14, y: 12, w: 70, rel: 3.6, r: -30, dur: 28, dx: 12, dy: 14, atraso: 10 },
+] };
+
 /** Qual fundo cada story usa (a chave é a da story em Wrapped.jsx). */
 export const TEMA_DA_STORY = {
   abertura: "fogo",
   cegs: "pessego",
   recibo: "sunset",
   photocards: "ondas",
+  ship: "ship",
   pelucias: "lilas",
   roupas: "pessego",
   chaveiros: "sunset",

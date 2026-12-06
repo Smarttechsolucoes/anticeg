@@ -3,6 +3,7 @@
 // Funções puras, sem rede: a tela (Wrapped.jsx) busca os dados e entrega para montarWrapped().
 
 import { tipoDoItem, membrosDoItem, skzooDoItem, ehProduto } from "./wrappedCategorias.js";
+import { shipDaDupla } from "./wrappedShips.js";
 
 export const ANO_WRAPPED = 2026;
 
@@ -115,6 +116,29 @@ export function topPorTipo(linhas, limite = 3) {
   }));
 }
 
+/**
+ * Membros mais claimados: cada linha do ano conta 1 claim para cada membro citado no nome do item (de qualquer tipo; um card de unit conta
+ * para os dois). Ordem: mais claims; empate: maior valor (só para desempatar, nunca aparece), depois nome. [{ nome, qtd }]
+ */
+export function membrosMaisClaimados(linhas) {
+  const por = new Map();
+  for (const i of linhas) {
+    const total = totalDaLinha(i);
+    for (const m of membrosDoItem(txt(i.nome_do_item))) {
+      const g = por.get(m) || { nome: m, qtd: 0, total: 0 };
+      g.qtd += 1; g.total += total;
+      por.set(m, g);
+    }
+  }
+  return [...por.values()].sort((a, b) => b.qtd - a.qtd || b.total - a.total || a.nome.localeCompare(b.nome)).map(({ nome, qtd }) => ({ nome, qtd }));
+}
+
+/** Ship do ano da joiner: os dois membros que ela mais claimou. null se ela tem claim de menos de dois membros. */
+export function shipDoAno(linhas) {
+  const [a, b] = membrosMaisClaimados(linhas);
+  return a && b ? shipDaDupla(a.nome, b.nome) : null;
+}
+
 /** Linhas do ano com algum valor ainda em aberto (item, frete ou taxa com valor e sem baixa). */
 export function emAberto(linhas) {
   return linhas.filter(i =>
@@ -159,6 +183,7 @@ export function montarWrapped({ joiner = {}, itens = [], badges = [], ano = ANO_
     cegs, itens: doAno.length, total, abertos,
     cartas: itensMaisPedidos(doAno, 3),
     categorias: topPorTipo(doAno, 3),
+    ship: shipDoAno(doAno),
     relevo,
     badge: melhorBadge(badges),
     status: status({ cegs: cegs.length, itens: doAno.length, abertos }),

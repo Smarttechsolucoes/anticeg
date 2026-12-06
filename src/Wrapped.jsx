@@ -3,6 +3,7 @@ import "./Wrapped.css";
 import { carregarDadosPrivados } from "./joinerAuth.js";
 import { montarWrapped, resumoParaCopiar, ANO_WRAPPED } from "./wrappedDados.js";
 import { TEMAS, TEMA_DA_STORY } from "./wrappedTemas.js";
+import { SKZOO_IMG } from "./wrappedShipImgs.js";
 
 // ANTICEG Wrapped (/wrapped): a retrospectiva da própria joiner, em stories. Só dados dela; nada de outras joiners.
 const DUR = 7000;   // tempo de cada story
@@ -73,6 +74,11 @@ function brilhinhos(n) {
   const rnd = () => { s = s * 16807 % 2147483647; return s / 2147483647; };
   return Array.from({ length: n }, () => ({ x: Math.round(rnd() * 96 + 2), y: Math.round(rnd() * 96 + 2), t: Math.round(rnd() * 10 + 7), atraso: Math.round(rnd() * 40) / 10, dur: Math.round(rnd() * 25 + 25) / 10 }));
 }
+// sol (estrela de 16 pontas) do tema "ship"
+const SOL = "polygon(" + Array.from({ length: 32 }, (_, k) => {
+  const a = k / 32 * Math.PI * 2, r = k % 2 ? 40 : 50;
+  return `${(50 + r * Math.cos(a)).toFixed(1)}% ${(50 + r * Math.sin(a)).toFixed(1)}%`;
+}).join(",") + ")";
 function Fundo({ ativo, usados }) {
   return (
     <div className="wr-bgs" aria-hidden="true" data-testid="wrapped-fundo" data-tema={ativo}>
@@ -83,6 +89,11 @@ function Fundo({ ativo, usados }) {
             {t.manchas.map((m, i) => (
               <span key={i} className="wr-bl" style={{ "--x": m.x, "--y": m.y, "--w": m.w, "--h": m.h, "--r": m.r + "deg" }}>
                 <i style={{ "--c": m.cor, "--dx": m.dx, "--dy": m.dy, "--dur": m.dur + "s", "--atraso": m.atraso + "s" }} />
+              </span>
+            ))}
+            {(t.formas || []).map((f, i) => (
+              <span key={"f" + i} className={`wr-fm ${f.tipo}`} style={{ "--x": f.x, "--y": f.y, "--w": f.w, "--rel": f.rel, "--r": f.r + "deg" }}>
+                <i style={{ "--c": f.cor, "--dx": f.dx, "--dy": f.dy, "--dur": f.dur + "s", "--atraso": f.atraso + "s", clipPath: f.tipo === "sol" ? SOL : undefined }} />
               </span>
             ))}
             {t.estrelas > 0 && brilhinhos(t.estrelas).map((b, i) => <b key={i} className="wr-bf" style={{ left: b.x + "%", top: b.y + "%", "--t": b.t + "px", "--atraso": b.atraso + "s", "--dur": b.dur + "s" }} />)}
@@ -131,6 +142,23 @@ function montarSlides(d, copiar, rotuloCopiar) {
     <p className="wr-sm in" style={{ animationDelay: ".3s", fontSize: 13 }}>Um item de destaque de cada CEG.</p>
   </>) });
 
+  // ship do ano: os dois membros que ela mais claimou, com o nome da dupla e os dois SKZOOs. Vem logo depois do ranking de membros
+  // (os photocards por membro); sem essa story, logo depois do recibo.
+  const slideShip = !d.ship ? null : { chave: "ship", dot: "#ff5fa8", lab: "Ship do ano", h: (<>
+    <p className="wr-k in" style={{ textAlign: "center" }}>Seu ship do ano</p>
+    <div className="wr-grow" />
+    <div className="wr-shipfoto" data-testid="wrapped-ship-pers">
+      {d.ship.skzoo.map((n, i) => (
+        <div key={n} className="wr-sk in" style={{ animationDelay: `${.1 + i * .12}s` }}><div className="wr-skd"><img src={SKZOO_IMG[n]} alt={n} draggable="false" /></div></div>
+      ))}
+    </div>
+    <div className="wr-d wr-shipnome in" style={{ animationDelay: ".34s" }} data-testid="wrapped-ship-nome">{d.ship.nome}</div>
+    <p className="wr-shipmem in" style={{ animationDelay: ".4s" }} data-testid="wrapped-ship-membros">{d.ship.membros.join(" + ")}</p>
+    <div className="wr-grow" />
+    <p className="wr-sm in" style={{ animationDelay: ".46s", textAlign: "center", marginInline: "auto" }}>Os dois membros que você mais claimou em {d.ano}.</p>
+  </>) };
+  if (slideShip && !d.categorias.some(c => c.tipo === "photocard")) S.push(slideShip);
+
   // top 3 por tipo de produto: uma story para cada tipo em que ela tem itens
   d.categorias.forEach(c => {
     const t = CATEGORIAS[c.tipo];
@@ -147,6 +175,7 @@ function montarSlides(d, copiar, rotuloCopiar) {
         ))}
       </div>
     </>) });
+    if (slideShip && c.tipo === "photocard") S.push(slideShip);
   });
 
   // quem não tem nenhum item que se encaixe nos tipos fica com o top 3 geral
