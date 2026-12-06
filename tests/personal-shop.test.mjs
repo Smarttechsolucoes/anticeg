@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { FORMS_PREVENDA, normalizarPedido, filtroDoDono } from "../src/historicoPreVenda.js";
-import { NA_COREIA_ITENS, CAMINHO_NA_COREIA, ehCaminho, linkCompleto, situacaoDoItem } from "../src/naCoreia.js";
+import { NA_COREIA_ITENS, CAMINHO_NA_COREIA, ehCaminho, linkCompleto, situacaoDoItem, periodoCurto, PASSAPORTE, ACOMPANHE, AGENDA, FAQ } from "../src/naCoreia.js";
 import { PERSONAL_SHOP_CFG as CFG, janelaDeEnvio, linkSeguro, validarProduto, itemParaPedido, montarPedido, tamanhoEmBytes, produtoVazio, tituloDoProduto, LIMITES } from "../src/personalShopDados.js";
 
 const prod = campos => ({ ...produtoVazio(1), foto: {}, ...campos });
@@ -89,4 +89,15 @@ test("Na Coreia: endereços, barra no fim e situação de cada item (em breve / 
   assert.deepEqual(situacaoDoItem(ps, new Date("2026-12-20T12:00:00-03:00")), { chave: "aberto", rotulo: "ABERTO · até 03/01" });
   assert.deepEqual(situacaoDoItem(ps, new Date("2027-01-05T12:00:00-03:00")), { chave: "encerrado", rotulo: "ENCERRADO" });
   assert.equal(new Set(NA_COREIA_ITENS.map(i => i.id)).size, NA_COREIA_ITENS.length, "ids únicos");
+});
+
+test("Na Coreia: conteúdo da página dos joiners (período curto, cartões do passaporte, agenda e perguntas)", () => {
+  const ps = NA_COREIA_ITENS.find(i => i.id === "personal-shop");
+  assert.equal(periodoCurto(ps.cfg), "15 dez a 3 jan");
+  // todo cartão do passaporte que aponta para um item precisa apontar para um item que existe (senão viraria "em breve" sem querer)
+  for (const p of PASSAPORTE) { if (p.item) assert.ok(NA_COREIA_ITENS.some(i => i.id === p.item), `item inexistente: ${p.item}`); else assert.ok(p.quando, `cartão sem data/situação: ${p.titulo}`); }
+  assert.ok(NA_COREIA_ITENS.every(i => PASSAPORTE.some(p => p.item === i.id)), "todo item aberto aparece no passaporte");
+  assert.equal(PASSAPORTE.length, 4); assert.equal(new Set(PASSAPORTE.map(p => p.titulo)).size, PASSAPORTE.length, "títulos únicos (são a chave do React)");
+  assert.ok(ACOMPANHE.length && AGENDA.length && FAQ.length === 4);
+  assert.ok(AGENDA.every(a => a.quando && a.titulo) && FAQ.every(f => f.p && f.r) && new Set(FAQ.map(f => f.p)).size === FAQ.length);
 });

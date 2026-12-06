@@ -1,40 +1,123 @@
-import { NA_COREIA_ITENS, situacaoDoItem } from "./naCoreia.js";
+import "./NaCoreia.css";
+import { NA_COREIA_ITENS, situacaoDoItem, periodoCurto, PASSAPORTE, ACOMPANHE, AGENDA, AGENDA_AVISO, FAQ } from "./naCoreia.js";
 
-const mono = "'DM Mono',monospace";
-const COR = { embreve: "#FFD166", aberto: "#4ade80", encerrado: "rgba(245,240,232,.4)" };
+const FAIXA = ["PERSONAL SHOPPER", "ENCOMENDAS", "CLAIMS AO VIVO", "PHOTOCARDS", "RUN IT TOUR · SEOUL"];
+const num = i => String(i + 1).padStart(2, "0");
 
-// Página dos joiners: tudo o que está aberto (ou vai abrir) para compras na Coreia. `agora` só existe para os testes simularem a data.
-export function NaCoreiaPage({ agora }) {
+function CartaoAtivo({ p, i, item, agora }) {
+  const s = situacaoDoItem(item, agora);
   return (
-    <div style={{ minHeight: "100vh", background: "#131310", color: "var(--offwhite)", display: "flex", flexDirection: "column", alignItems: "center", padding: "40px 16px 80px" }}>
-      <div style={{ width: "100%", maxWidth: 560 }}>
-        <div style={{ marginBottom: 28, textAlign: "center" }}>
-          <div style={{ fontFamily: mono, fontSize: 9, letterSpacing: "4px", color: "rgba(245,240,232,.3)", marginBottom: 8 }}>ANTICEG ☆ / SOUTH KOREA</div>
-          <div style={{ fontSize: "clamp(26px,7vw,38px)", fontWeight: 900, letterSpacing: "-1px", lineHeight: 1.1 }}>Na Coreia ☆</div>
-          <div style={{ fontFamily: mono, fontSize: 11, color: "rgba(245,240,232,.5)", marginTop: 6 }}>Compras e wishlists para a Coreia do Sul.</div>
-        </div>
+    <a className={`nc-card ativo ${p.cor}`} data-testid="na-coreia-item" href={item.caminho}>
+      <span className="nc-num">{num(i)}</span>
+      <span className={`nc-chip ${s.chave}`}>{s.rotulo}</span>
+      <h3>{p.titulo}</h3>
+      <p>{p.texto}</p>
+      <span className="nc-quando">{periodoCurto(item.cfg)}</span>
+      <span className="nc-ir">ABRIR →</span>
+    </a>
+  );
+}
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          {NA_COREIA_ITENS.map(item => {
-            const s = situacaoDoItem(item, agora || new Date());
-            return (
-              <a key={item.id} href={item.caminho} data-testid="na-coreia-item"
-                style={{ display: "block", textDecoration: "none", color: "inherit", background: "rgba(245,240,232,.04)", border: "1px solid rgba(245,240,232,.1)", borderRadius: 12, padding: "16px 18px" }}>
-                <div style={{ fontFamily: mono, fontSize: 9, letterSpacing: "1.5px", color: COR[s.chave], marginBottom: 8 }}>{s.rotulo}</div>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: 18, fontWeight: 800, letterSpacing: "-.5px" }}>{item.titulo} ☆</div>
-                    <div style={{ fontFamily: mono, fontSize: 11, color: "rgba(245,240,232,.55)", marginTop: 4, lineHeight: 1.5 }}>{item.sub}</div>
-                    <div style={{ fontFamily: mono, fontSize: 10, color: "rgba(255,92,26,.7)", marginTop: 6, letterSpacing: "1px" }}>{item.cfg.periodo}</div>
-                  </div>
-                  <span aria-hidden="true" style={{ fontFamily: mono, fontSize: 18, color: "var(--laranja)", flexShrink: 0 }}>→</span>
-                </div>
-              </a>
-            );
-          })}
-        </div>
+function CartaoEmBreve({ p, i }) {
+  return (
+    <div className={`nc-card apagado ${p.cor}`} data-testid="na-coreia-embreve">
+      <span className="nc-num">{num(i)}</span>
+      <span className="nc-chip neutro">Em breve</span>
+      <h3>{p.titulo}</h3>
+      <p>{p.texto}</p>
+      <span className="nc-quando">{p.quando}</span>
+    </div>
+  );
+}
 
-        <div style={{ fontFamily: mono, fontSize: 10, color: "rgba(245,240,232,.3)", textAlign: "center", marginTop: 28 }}>Novidades da Coreia aparecem aqui.</div>
+// Página dos joiners: tudo o que está aberto (ou vai abrir) para compras na Coreia.
+// O texto e a lista de cartões vêm de naCoreia.js; `agora` só existe para os testes simularem a data.
+export function NaCoreiaPage({ agora }) {
+  const hoje = agora || new Date();
+  const principal = NA_COREIA_ITENS[0];
+  const sp = principal ? situacaoDoItem(principal, hoje) : null;
+  // 4 repetições: a animação anda metade (2 repetições) e recomeça, sem buraco nem em tela larga
+  const faixa = FAIXA.map(t => `${t} ☆ `).join("").repeat(4);
+
+  return (
+    <div className="nc">
+      <div className="nc-wrap">
+        <header className="nc-top">
+          <a className="nc-logo" href="/" aria-label="antiCEG, página inicial">ANTI<span>CEG</span> ☆</a>
+          <small>South Korea · 2027</small>
+        </header>
+
+        <section className="nc-hero" aria-labelledby="nc-titulo">
+          <div className="nc-eyebrow">antiCEG ☆ viagem à Coreia</div>
+          <span className="nc-flag" aria-hidden="true">🇰🇷</span>
+          <h1 id="nc-titulo"><i>Na</i> Coreia<span>com a antiCEG ☆</span></h1>
+          <div className="nc-hangul" aria-hidden="true">대한민국 · SEOUL</div>
+          <p>Wishlists, encomendas e achadinhos direto da Coreia do Sul. Tudo o que a gente abrir durante a viagem aparece aqui.</p>
+          {principal && sp && sp.chave !== "encerrado" && (
+            <a className="nc-cta" data-testid="na-coreia-cta" href={principal.caminho}>
+              {sp.chave === "aberto" ? "MONTAR MINHA WISHLIST" : "CONHECER O PERSONAL SHOPPER"} →
+              {sp.chave === "embreve" && <small>{sp.rotulo.replace("EM BREVE · ", "")}</small>}
+            </a>
+          )}
+        </section>
+
+        <div className="nc-faixa" aria-hidden="true"><div className="nc-trilho">{faixa}</div></div>
+
+        <section className="nc-sec" aria-labelledby="nc-passaporte">
+          <div className="nc-kicker">Passaporte da viagem</div>
+          <h2 id="nc-passaporte">O que vem por aí</h2>
+          <div className="nc-grid">
+            {PASSAPORTE.map((p, i) => {
+              const item = p.item && NA_COREIA_ITENS.find(x => x.id === p.item);
+              return item
+                ? <CartaoAtivo key={p.titulo} p={p} i={i} item={item} agora={hoje} />
+                : <CartaoEmBreve key={p.titulo} p={p} i={i} />;
+            })}
+          </div>
+        </section>
+
+        <section className="nc-sec" aria-labelledby="nc-acompanhe">
+          <div className="nc-kicker">Fique por dentro</div>
+          <h2 id="nc-acompanhe">Acompanhe</h2>
+          <div className="nc-grid">
+            {ACOMPANHE.map(a => (
+              <div key={a.titulo} className="nc-card simples offwhite">
+                <h3>{a.titulo}</h3>
+                <p>{a.texto}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="nc-sec" aria-labelledby="nc-agenda">
+          <div className="nc-kicker">Na estrada</div>
+          <h2 id="nc-agenda">Agenda</h2>
+          {AGENDA.map(a => (
+            <div key={a.titulo} className="nc-agenda">
+              <div>
+                <strong>{a.quando}</strong>
+                <h3>{a.titulo}</h3>
+                <p>{a.texto}</p>
+              </div>
+            </div>
+          ))}
+          <p className="nc-aviso">{AGENDA_AVISO}</p>
+        </section>
+
+        <section className="nc-sec nc-faq" aria-labelledby="nc-duvidas">
+          <div className="nc-kicker">Antes de começar</div>
+          <h2 id="nc-duvidas">Dúvidas rápidas</h2>
+          {FAQ.map(f => (
+            <details key={f.p}>
+              <summary>{f.p}</summary>
+              <p>{f.r}</p>
+            </details>
+          ))}
+        </section>
+
+        <footer className="nc-rodape">
+          ANTICEG ☆ NA COREIA · <a href="/" style={{ color: "inherit" }}>VOLTAR AO SITE</a>
+        </footer>
       </div>
     </div>
   );

@@ -98,12 +98,13 @@ export function AdminCoreia({ onCountChange }) {
     setErro("");
     const { error } = await supabase.from(PERSONAL_SHOP_CFG.tabela).update({ status }).eq("id", id);
     if (error) { setErro("Não foi possível atualizar: " + error.message); return; }
-    setPedidos(prev => {
-      const next = prev.map(p => (p.id === id ? { ...p, status } : p));
-      onCountChange?.(next.filter(p => p.status === "recebido").length);
-      return next;
-    });
+    setPedidos(prev => prev.map(p => (p.id === id ? { ...p, status } : p)));
   }
+
+  // avisa o menu (selo) quantas wishlists ainda estão "recebidas"; fica num efeito porque atualizar o pai durante a atualização do estado é proibido
+  useEffect(() => {
+    if (pedidos) onCountChange?.(pedidos.filter(p => p.status === "recebido").length);
+  }, [pedidos, onCountChange]);
 
   const lista = pedidos || [];
   const validas = lista.filter(p => p.status !== "cancelado");
