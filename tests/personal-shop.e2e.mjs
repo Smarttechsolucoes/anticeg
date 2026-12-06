@@ -218,10 +218,11 @@ const campoEm = (page, n, rotulo) => produto(page, n).getByLabel(rotulo, { exact
   await page.goto(`http://localhost:${PORTA}/na-coreia/`, { waitUntil: "networkidle" }); await page.waitForTimeout(500);   // com barra no fim
   const corpo = await page.locator("body").innerText();
   ok(/NA\s+COREIA/i.test(corpo) && await page.getByTestId("na-coreia-item").count() === 1, "/na-coreia mostra a página com o Personal Shopper");
+  ok(/ANTICEG SEOUL VERSION/i.test(await page.locator("h1").innerText()), "o título da capa tem o subtítulo 'antiCEG Seoul Version'");
   ok(await page.getByTestId("na-coreia-embreve").count() === 3, "os outros 3 cartões do passaporte aparecem como 'Em breve'");
   ok((await page.getByTestId("na-coreia-item").getAttribute("href")) === "/na-coreia/personal-shop" && /EM BREVE · abre 15\/12/i.test(corpo) && /15 dez a 3 jan/i.test(corpo), "o cartão leva ao formulário e diz 'EM BREVE · abre 15/12' com o período");
-  const cta = page.getByTestId("na-coreia-cta");
-  ok(await cta.count() === 1 && (await cta.getAttribute("href")) === "/na-coreia/personal-shop" && /CONHECER O PERSONAL SHOPPER/i.test(await cta.innerText()) && /15\/12/.test(await cta.innerText()), "o botão da capa leva ao formulário e avisa que abre 15/12");
+  ok(await page.getByTestId("na-coreia-cta").count() === 0 && await page.locator(".nc-hero a").count() === 0, "a capa não tem botão (o caminho para o Personal Shopper é o cartão 01)");
+  ok(await page.locator(".nc-flag, .nc-faixa, .nc-trilho").count() === 0, "a capa não tem a bolha da bandeira nem a faixa laranja");
   ok(/RUN IT TOUR/i.test(corpo) && /01–02 JAN/i.test(corpo), "a agenda mostra o RUN IT TOUR · SEOUL");
   ok(/sem calendário fixo/i.test(corpo), "o aviso de que as próximas etapas saem no grupo está na página");
   const larg = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, janela: window.innerWidth }));
@@ -246,7 +247,6 @@ const campoEm = (page, n, rotulo) => produto(page, n).getByLabel(rotulo, { exact
   await page.goto(`http://localhost:${PORTA}/na-coreia`, { waitUntil: "networkidle" }); await page.waitForTimeout(400);
   const corpo = await page.locator("body").innerText();
   ok(/ABERTO · até 03\/01/i.test(corpo), "depois de 15/12 o cartão diz 'ABERTO · até 03/01'");
-  ok(/MONTAR MINHA WISHLIST/i.test(await page.getByTestId("na-coreia-cta").innerText()), "depois de 15/12 o botão da capa vira 'Montar minha wishlist'");
   const larg = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, janela: window.innerWidth }));
   ok(larg.doc <= larg.janela, `computador: sem rolagem para os lados (${larg.doc} ≤ ${larg.janela})`);
   const colunas = await page.evaluate(() => getComputedStyle(document.querySelector(".nc-grid")).gridTemplateColumns.split(" ").length);
@@ -257,17 +257,7 @@ const campoEm = (page, n, rotulo) => produto(page, n).getByLabel(rotulo, { exact
 {
   const { ctx, page } = await nova({ data: ENCERRADA });
   await page.goto(`http://localhost:${PORTA}/na-coreia`, { waitUntil: "networkidle" }); await page.waitForTimeout(400);
-  ok(/ENCERRADO/i.test(await page.locator("body").innerText()) && await page.getByTestId("na-coreia-cta").count() === 0, "depois de 03/01 o cartão diz 'ENCERRADO' e o botão da capa some"); await ctx.close();
-}
-{
-  // quem pediu "reduzir movimento" não vê a faixa andando
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
-  const page = await ctx.newPage();
-  await page.route("**/*", r => r.request().url().startsWith(`http://localhost:${PORTA}`) ? r.continue() : r.fulfill({ status: 204, body: "" }));
-  await page.goto(`http://localhost:${PORTA}/`, { waitUntil: "domcontentloaded" });
-  await page.addStyleTag({ url: `http://localhost:${PORTA}/src/NaCoreia.css` }).catch(() => {});
-  const anim = await page.evaluate(() => { const d = document.createElement("div"); d.className = "nc-trilho"; document.body.appendChild(d); return getComputedStyle(d).animationName; });
-  ok(anim === "none", "com 'reduzir movimento' a faixa não anima (" + anim + ")"); await ctx.close();
+  ok(/ENCERRADO/i.test(await page.locator("body").innerText()), "depois de 03/01 o cartão diz 'ENCERRADO'"); await ctx.close();
 }
 
 await browser.close(); await servidor.close();
