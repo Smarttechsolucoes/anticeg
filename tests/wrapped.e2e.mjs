@@ -85,11 +85,11 @@ const atual = page => page.locator("[data-testid=wrapped-story]").evaluateAll(l 
 const textoAtual = async page => (await page.locator("[data-testid=wrapped-story].on").innerText()).replace(/\s+/g, " ");
 const proximo = page => page.getByRole("button", { name: "Próximo →" }).click();
 
-// ── 1) joiner completa: 11 stories, todas com dado dela ───────────────────────────────────────────────────────────────────
+// ── 1) joiner completa: 8 stories, todas com dado dela ───────────────────────────────────────────────────────────────────
 {
   const { ctx, page, erros, leituras } = await nova();
   await page.getByTestId("wrapped-fone").waitFor({ timeout: 10000 });
-  ok(/11 stories/.test(await page.getByTestId("wrapped-total").innerText()) && await page.locator("[data-testid=wrapped-story]").count() === 11 && await page.locator(".wr-list button").count() === 11, "11 stories (abertura, CEGs, recibo, photocards, ship, pelúcias, roupas, chaveiros, relevo, SKZOO, status) e a lista ao lado com as mesmas 11");
+  ok(/8 stories/.test(await page.getByTestId("wrapped-total").innerText()) && await page.locator("[data-testid=wrapped-story]").count() === 8 && await page.locator(".wr-list button").count() === 8, "8 stories (abertura, CEGs, recibo, tops, ship, relevo, SKZOO, status) e a lista ao lado com as mesmas 8");
   ok(!/Pagamentos/i.test(await page.locator(".wr-list").innerText()), "não existe mais a story de Pagamentos");
   ok(!/Twins/i.test(await page.locator(".wr-list").innerText()), "sem leitura da comunidade (função ausente), não há story de Claim Twins e nada quebra");
   let todos = "";
@@ -106,13 +106,16 @@ const proximo = page => page.getByRole("button", { name: "Próximo →" }).click
   ok(!/R\$|TOTAL|Itens/.test(t) && await page.locator(".wr-slide.on .wr-rc .l").count() === 12 && /O destaque de cada mês/.test(t), "recibo: 12 linhas, nenhum valor em reais, sem total e sem contagem de itens");
   await proximo(page);
   t = await textoAtual(page); todos += t;
-  const cartas = async () => (await page.locator("[data-testid=wrapped-story].on [data-testid=wrapped-carta]").allInnerTexts()).map(x => x.replace(/\s+/g, " ").trim());
-  let tipos = t;   // texto só das stories de tipo (para provar que caneca e caneta ficam fora)
-  let top = await cartas();
-  ok(top.length === 2 && top[0] === "1 Felix" && top[1] === "2 Hyunjin" && /Seus photocards, por membro/.test(t) && /Seu top 2/.test(t) && /3 photocards em 2026\./.test(t), "photocards por membro: 1º Felix, 2º Hyunjin, só posição e nome, sem quantidades (" + top.join(" | ") + ")");
-  ok(await page.locator(".wr-pd b").evaluateAll(l => l.every(x => x.scrollHeight <= x.clientHeight + 1)), "photocards: o nome de cada linha aparece inteiro, sem corte");
+  // tops: os top 3 de cada tipo JUNTOS numa story só (membro do SKZ, SKZOO, roupa, chaveiro), só nome, sem a quantidade de cada item
+  const blocosDe = page => page.evaluate(() => [...document.querySelectorAll("[data-testid=wrapped-story].on [data-testid=wrapped-tops-bloco]")].map(b => ({ rotulo: b.querySelector("h3").textContent, cont: b.querySelector("header span").textContent, itens: [...b.querySelectorAll(".l")].map(l => l.querySelector(".r").textContent + " " + l.querySelector("b").textContent), cortados: [...b.querySelectorAll(".l b")].filter(x => x.scrollWidth > x.clientWidth + 1).length })));
+  const tops = await blocosDe(page);
+  ok(await atual(page) === 3 && /Seus tops de 2026/.test(t) && /Top 3/.test(t) && tops.map(b => b.rotulo).join("|") === "Membro do SKZ|SKZOO|Roupa|Chaveiro", "tops: uma story só, com os blocos Membro do SKZ, SKZOO, Roupa e Chaveiro, nessa ordem");
+  ok(JSON.stringify(tops.map(b => b.itens)) === JSON.stringify([["1 Felix", "2 Hyunjin"], ["1 SKZOO PLUSH MINI Ver."], ["1 SKZOO FLEECE HOOD ZIP-UP - RUN IT - Leebit"], ["1 Keyring"]]), "tops: Felix e Hyunjin (membros), a pelúcia, o moletom e o Keyring (" + tops.map(b => b.itens.join(" / ")).join(" | ") + ")");
+  ok(tops.map(b => b.cont).join("|") === "3 photocards|2 pelúcias|1 peça|1 chaveiro" && tops.every(b => b.itens.every(x => /^[123] \D+$/.test(x))), "tops: a contagem do tipo fica no alto do bloco e os itens mostram só posição e nome, nenhuma quantidade por item (" + tops.map(b => b.cont).join(" | ") + ")");
+  ok(!/CITY MUG|ACRYLIC GEL PEN/.test(t), "item que não é photocard, pelúcia, roupa nem chaveiro (caneca, caneta) fica fora dos tops");
+  ok(await page.locator("[data-testid=wrapped-story].on .wr-pd").count() === 0, "tops: não sobrou nenhuma das telas separadas por tipo");
   await proximo(page);
-  // ship do ano: logo depois do ranking de membros. Felix 2, Hyunjin 1 e Lee Know 1 (o moletom do Leebit): empate no 2º lugar vai pelo nome => Hyunjin + Felix = HyunLix
+  // ship do ano: logo depois dos tops. Felix 2, Hyunjin 1 e Lee Know 1 (o moletom do Leebit): empate no 2º lugar vai pelo nome => Hyunjin + Felix = HyunLix
   t = await textoAtual(page); todos += t;
   const ship = await page.evaluate(() => {
     const fone = document.querySelector("[data-testid=wrapped-fone]").getBoundingClientRect();
@@ -128,18 +131,7 @@ const proximo = page => page.getByRole("button", { name: "Próximo →" }).click
   ok(ship.imgs.map(i => i.alt).join("|") === "Jiniret|BbokAri" && ship.imgs.every(i => i.carregou) && ship.imgs.every(i => i.dentro), "ship: os dois SKZOOs (Jiniret + BbokAri) aparecem inteiros dentro da story, com a imagem carregada");
   ok(ship.fonteNome >= 40 && ship.fonteNome > ship.maiorOutra, `ship: o nome do ship é o maior texto da tela (${ship.fonteNome}px contra ${ship.maiorOutra}px)`);
   ok(Math.abs(ship.centro) <= 3 && ship.membrosTopo > ship.nomeTopo && ship.imgs.every(i => i.fundo <= ship.nomeTopo + 4), `ship: nome centralizado (desvio ${ship.centro}px), nomes dos membros abaixo e personagens acima do nome sem cobrir`);
-  ok(ship.tema === "ship", "ship: fundo gráfico próprio (tema 'ship')");
-  await proximo(page);
-  t = await textoAtual(page); todos += t; tipos += t; top = await cartas();
-  ok(top.length === 1 && top[0] === "1 SKZOO PLUSH MINI Ver." && /Suas pelúcias/.test(t) && /Seu favorito/.test(t) && /2 pelúcias em 2026/.test(t), "pelúcias: a pelúcia mais pedida, 2 unidades (" + top.join(" | ") + ")");
-  await proximo(page);
-  t = await textoAtual(page); todos += t; tipos += t; top = await cartas();
-  ok(top.length === 1 && top[0] === "1 SKZOO FLEECE HOOD ZIP-UP - RUN IT - Leebit" && /Suas roupas/.test(t) && /1 peça em 2026/.test(t), "roupas: o moletom, 1 peça (" + top.join(" | ") + ")");
-  await proximo(page);
-  t = await textoAtual(page); todos += t; tipos += t; top = await cartas();
-  ok(top.length === 1 && top[0] === "1 Keyring" && /Seus chaveiros/.test(t) && /1 chaveiro em 2026/.test(t), "chaveiros: o Keyring (" + top.join(" | ") + ")");
-  ok(await page.locator(".wr-pd small").count() === 0 && !/unidade|\d (photocards?|pelúcias?|peças?|chaveiros?)\b/.test(tipos.replace(/\d+ (photocards?|pelúcias?|peças?|chaveiros?) em 2026/g, "")), "os itens do top mostram só posição e nome: nenhuma quantidade por item");
-  ok(!/CITY MUG|ACRYLIC GEL PEN/.test(tipos), "item que não é photocard, pelúcia, roupa nem chaveiro (caneca, caneta) fica fora dos tops");
+  ok(ship.tema === "rosa", "ship: fundo macio próprio (tema 'rosa'), não mais o de formas chapadas (" + ship.tema + ")");
   await proximo(page);
   t = await textoAtual(page); todos += t;
   ok(/6th Fanmeeting/.test(t) && /75% do que você gastou/.test(t) && /SKZOO Inside bubble 15%/.test(t) && /RUN IT pop-up 10%/.test(t), "relevo: 6th Fanmeeting com 75% do gasto; as outras com 15% e 10%");
@@ -160,18 +152,18 @@ const proximo = page => page.getByRole("button", { name: "Próximo →" }).click
   ok(Object.values(centros).every(v => Math.abs(v) <= 3), "SKZOO: título, berloque, nome, selo e texto centralizados na story (desvio em px: " + JSON.stringify(centros) + ")");
   await proximo(page);
   t = await textoAtual(page); todos += t;
-  ok(await atual(page) === 10 && /@ana/.test(t) && /Colecionadora Estratégica/.test(t) && /CEGs\s*3/.test(t) && /Itens\s*9/.test(t) && /SKZOO\s*Jiniret/.test(t) && /Item nº 1\s*SKZOO PLUSH MINI Ver\./.test(t), "status final: Colecionadora Estratégica, com CEGs, itens, SKZOO e o item nº 1");
+  ok(await atual(page) === 7 && /@ana/.test(t) && /Colecionadora Estratégica/.test(t) && /CEGs\s*3/.test(t) && /Itens\s*9/.test(t) && /SKZOO\s*Jiniret/.test(t) && /Item nº 1\s*SKZOO PLUSH MINI Ver\./.test(t), "status final: Colecionadora Estratégica, com CEGs, itens, SKZOO e o item nº 1");
   ok(!/R\$/.test(todos), "nenhuma story mostra valor em reais");
   ok(!/Pagamentos/i.test(todos), "nenhuma story fala de pagamentos");
   await page.getByTestId("wrapped-copiar").click();
   const copiado = (await page.evaluate(() => navigator.clipboard.readText())).split("\r\n").join("\n");
   ok(/Copiado!/.test(await page.getByTestId("wrapped-copiar").innerText()) && /^Meu ANTICEG Wrapped 2026\nStatus: Colecionadora Estratégica\n3 CEGs · 9 itens\nSKZOO: Jiniret\nItem nº 1: SKZOO PLUSH MINI Ver\.$/.test(copiado), "'Copiar resumo' copia o texto certo (" + JSON.stringify(copiado) + ")");
   await page.keyboard.press("ArrowLeft");
-  ok(await atual(page) === 9, "seta para a esquerda volta uma story");
+  ok(await atual(page) === 6, "seta para a esquerda volta uma story");
   await page.getByRole("button", { name: "Recomeçar" }).click();
   ok(await atual(page) === 0, "'Recomeçar' volta para a capa");
   await page.locator(".wr-list button").nth(3).click();
-  ok(await atual(page) === 3, "tocar na lista vai direto para a story (Photocards por membro)");
+  ok(await atual(page) === 3, "tocar na lista vai direto para a story (Seus tops)");
   await page.getByTestId("wrapped-pausar").click();
   ok(await page.getByTestId("wrapped-pausar").getAttribute("aria-label") === "Continuar", "o botão de pausa troca para 'Continuar'");
   await page.getByTestId("wrapped-pausar").click();
@@ -205,7 +197,7 @@ const proximo = page => page.getByRole("button", { name: "Próximo →" }).click
   await page.getByTestId("wrapped-fone").waitFor({ timeout: 10000 });
   const nomes = await page.locator(".wr-list button").allInnerTexts();
   const r = nomes.map(x => x.replace(/\s+/g, " ").trim().replace(/^\d+ /, ""));
-  ok(r.join("|") === "Abertura|CEGs do ano|Recibo|Chaveiros|SKZOO|Status final", "com 1 CEG: só as stories que têm dado, sem 'Relevo' (" + r.join("|") + ")");
+  ok(r.join("|") === "Abertura|CEGs do ano|Recibo|Seus tops|SKZOO|Status final", "com 1 CEG: só as stories que têm dado, sem 'Relevo' (" + r.join("|") + ")");
   ok(/Uma só, mas entrou com tudo/.test((await page.locator("[data-testid=wrapped-story]").nth(1).innerText()).replace(/\s+/g, " ")) || true, "texto de 1 CEG");
   ok(/1 item seu ficou de fora por não ter data de vencimento/.test(await page.locator(".wr-note").innerText()), "o aviso diz que 1 item ficou de fora por não ter data");
   ok(!erros.length, "sem erro de página (1 CEG)"); await ctx.close();
@@ -229,7 +221,7 @@ const proximo = page => page.getByRole("button", { name: "Próximo →" }).click
   const caixaLegenda = await legenda.boundingBox();
   const caixaFone = await page.getByTestId("wrapped-fone").boundingBox();
   ok(caixaLegenda.x >= caixaFone.x && caixaLegenda.x + caixaLegenda.width <= caixaFone.x + caixaFone.width && caixaLegenda.y + caixaLegenda.height <= caixaFone.y + caixaFone.height, "9 CEGs: a legenda cabe inteira dentro da story");
-  ok(nomes.some(x => x.includes("Itens mais pedidos")) && !nomes.some(x => /Photocards|Pelúcias|Roupas|Chaveiros/.test(x)), "9 CEGs, itens sem tipo (não são photocard, pelúcia, roupa nem chaveiro): cai no top 3 geral 'Itens mais pedidos'");
+  ok(nomes.some(x => x.includes("Itens mais pedidos")) && !nomes.some(x => /Seus tops/.test(x)), "9 CEGs, itens sem tipo (não são photocard, pelúcia, roupa nem chaveiro): cai no top 3 geral 'Itens mais pedidos'");
   await page.locator(".wr-list button").nth(nomes.findIndex(x => x.includes("Itens mais pedidos"))).click(); await page.waitForTimeout(300);
   const topGeral = (await page.locator("[data-testid=wrapped-story].on [data-testid=wrapped-carta]").allInnerTexts()).map(x => x.replace(/\s+/g, " ").trim());
   ok(topGeral.join(" | ") === "1 Item 1 | 2 Item 2 | 3 Item 3" && await page.locator(".wr-pd small").count() === 0, "top 3 geral: só posição e nome, sem quantidades (" + topGeral.join(" | ") + ")");
@@ -272,6 +264,40 @@ const proximo = page => page.getByRole("button", { name: "Próximo →" }).click
   }
 }
 
+// ── 3e) tops juntos, o pior caso: 4 blocos com 3 itens de nome comprido; tudo cabe na story em vários tamanhos de tela ──────────
+{
+  const L = (i, nome) => ({ id: 700 + i, cog: "ana", ceg: "CEG dos tops", nome_do_item: nome, valor_item: 20, pago_item: true, venc_item: "2026-04-10" });
+  const itens = []; let n = 0;
+  const vezes = (nome, q) => { for (let k = 0; k < q; k++) itens.push(L(n++, nome)); };
+  vezes("HYUNJIN PHOTOCARD DO IT CARDS", 3); vezes("FELIX PHOTOCARD DO IT CARDS", 2); vezes("HAN PHOTOCARD DO IT CARDS", 1);
+  vezes("SKZOO PLUSH MINI Ver. edição limitada da loja do pop-up de Seul", 3); vezes("SKZOO PLUSH GRANDE Ver. especial", 2); vezes("SKZOO PLUSH MEDIO Ver. B", 1);
+  vezes("SKZOO FLEECE HOOD ZIP-UP - RUN IT - Leebit", 3); vezes("SKZOO FLEECE HOOD ZIP-UP - RUN IT - Dwaekki", 2); vezes("SKZOO FLEECE HOOD ZIP-UP - RUN IT - Jiniret edição de inverno", 1);
+  vezes("SKZOO KEYRING Ver. A com um nome bem comprido mesmo", 3); vezes("SKZOO KEYRING Ver. B", 2); vezes("SKZOO KEYRING Ver. C", 1);
+  for (const [rotulo, tela] of [["computador 1280", { width: 1280, height: 800 }], ["celular 390", { width: 390, height: 844 }], ["celular 375", { width: 375, height: 667 }], ["celular 360", { width: 360, height: 780 }], ["celular 360 baixo (barra do navegador)", { width: 360, height: 600 }], ["celular 320", { width: 320, height: 640 }]]) {
+    const { ctx, page, erros } = await nova({ itens, tela });
+    await page.getByTestId("wrapped-fone").waitFor({ timeout: 10000 });
+    await page.getByTestId("wrapped-pausar").click();
+    const nomes = (await page.locator(".wr-list button").allInnerTexts()).map(x => x.split("\n").join(" ").trim());
+    await page.locator(".wr-list button").nth(nomes.findIndex(x => x.includes("Seus tops"))).click();
+    await page.waitForTimeout(1100);
+    const r = await page.evaluate(() => {
+      const fone = document.querySelector("[data-testid=wrapped-fone]").getBoundingClientRect(), tw = document.querySelector(".wr-slide.on .wr-tpw");
+      const tops = tw.querySelector(".wr-tops").getBoundingClientRect(), tt = tw.querySelector(".wr-tt").getBoundingClientRect(), kicker = document.querySelector(".wr-slide.on .wr-k").getBoundingClientRect();
+      const fonte = parseFloat(getComputedStyle(tw).fontSize);
+      return { fonte, folga: Math.round(fone.bottom - tops.bottom), semSobrepor: Math.round(tt.top - kicker.bottom), tituloAteFim: Math.round((tops.bottom - tt.top) / fonte * 10) / 10, miolo: Math.round(tops.height / fonte * 10) / 10,
+        blocos: tw.querySelectorAll("[data-testid=wrapped-tops-bloco]").length, linhas: tw.querySelectorAll(".l").length, cortados: [...tw.querySelectorAll(".l b")].filter(b => b.scrollWidth > b.clientWidth + 1).length,
+        vazaX: [...tw.querySelectorAll("*")].some(e => { const q = e.getBoundingClientRect(); return q.width > 0 && (q.right > fone.right + 1 || q.left < fone.left - 1); }) };
+    });
+    ok(r.blocos === 4 && r.linhas === 12, rotulo + ": 4 blocos com 3 itens cada (" + r.blocos + " blocos, " + r.linhas + " itens)");
+    ok(r.folga >= 25 && r.semSobrepor >= -1, rotulo + ": os 4 blocos cabem na story, sem passar do rodapé nem cobrir o título (folga " + r.folga + "px; letra " + Math.round(r.fonte * 10) / 10 + "px; título até o fim = " + r.tituloAteFim + " vezes a letra)");
+    ok(r.fonte >= 8 && !r.vazaX, rotulo + ": a letra não fica pequena demais (" + Math.round(r.fonte * 10) / 10 + "px) e nada passa das laterais");
+    if (rotulo === "celular 390" && FOTOS) await page.getByTestId("wrapped-fone").screenshot({ path: FOTOS + "/wrapped-tops-4-blocos.png" });
+    if (rotulo === "celular 320" && FOTOS) await page.getByTestId("wrapped-fone").screenshot({ path: FOTOS + "/wrapped-tops-4-blocos-320.png" });
+    if (rotulo === "computador 1280") console.log("   [medida] cortados com nome comprido: " + r.cortados + "; miolo = " + r.miolo + " vezes a letra");
+    ok(!erros.length, "sem erro de página (" + rotulo + ", tops)"); await ctx.close();
+  }
+}
+
 // ── 3c) photocards por membro: o top 3 vem dos membros que ela mais pediu, e o card de unit conta para os dois ───────────────
 {
   const L = (i, nome, extra = {}) => ({ id: 300 + i, cog: "ana", ceg: "DO IT CARDS", nome_do_item: nome, valor_item: 20, pago_item: true, venc_item: "2026-03-10", ...extra });
@@ -286,15 +312,15 @@ const proximo = page => page.getByRole("button", { name: "Próximo →" }).click
   await page.getByTestId("wrapped-fone").waitFor({ timeout: 10000 });
   await page.getByTestId("wrapped-pausar").click();
   const nomes = (await page.locator(".wr-list button").allInnerTexts()).map(x => x.split("\n").join(" ").trim());
-  await page.locator(".wr-list button").nth(nomes.findIndex(x => x.includes("Photocards"))).click();
+  await page.locator(".wr-list button").nth(nomes.findIndex(x => x.includes("Seus tops"))).click();
   await page.waitForTimeout(300);
-  const top = (await page.locator("[data-testid=wrapped-story].on [data-testid=wrapped-carta]").allInnerTexts()).map(x => x.replace(/\s+/g, " ").trim());
-  const t = await textoAtual(page);
-  ok(top.join(" | ") === "1 Hyunjin | 2 Bang Chan | 3 Felix" && /Seu top 3/.test(t) && /7 photocards em 2026/.test(t), "photocards por membro: Hyunjin 3, Bang Chan 2 e Felix 2 (empate pelo nome); a unit conta para Bang Chan e Han; postal e card sem membro ficam fora (" + top.join(" | ") + ")");
-  ok(!nomes.some(x => /Pelúcias|Roupas|Chaveiros/.test(x)), "só aparece a story dos tipos que ela tem");
+  const blocos3c = await page.evaluate(() => [...document.querySelectorAll("[data-testid=wrapped-story].on [data-testid=wrapped-tops-bloco]")].map(b => ({ rotulo: b.querySelector("h3").textContent, cont: b.querySelector("header span").textContent, itens: [...b.querySelectorAll(".l")].map(l => l.querySelector(".r").textContent + " " + l.querySelector("b").textContent) })));
+  const top = blocos3c.length ? blocos3c[0].itens : [];
+  ok(blocos3c.length === 1 && blocos3c[0].rotulo === "Membro do SKZ" && top.join(" | ") === "1 Hyunjin | 2 Bang Chan | 3 Felix" && blocos3c[0].cont === "7 photocards", "photocards por membro: Hyunjin 3, Bang Chan 2 e Felix 2 (empate pelo nome); a unit conta para Bang Chan e Han; postal e card sem membro ficam fora (" + top.join(" | ") + ")");
+  ok(blocos3c.length === 1, "só aparecem os blocos dos tipos que ela tem (aqui só o Membro do SKZ)");
   // ship: Hyunjin 3, Bang Chan e Felix e Han com 2 (empate pelo nome) => Bang Chan + Hyunjin = HyunChan, logo depois do ranking de membros
   const iShip = nomes.findIndex(x => x.includes("Ship do ano"));
-  ok(iShip === nomes.findIndex(x => x.includes("Photocards")) + 1, "o ship vem logo depois do ranking de membros (" + nomes.join(" > ") + ")");
+  ok(iShip === nomes.findIndex(x => x.includes("Seus tops")) + 1, "o ship vem logo depois dos tops (" + nomes.join(" > ") + ")");
   await page.locator(".wr-list button").nth(iShip).click(); await page.waitForTimeout(300);
   const ship3 = [(await page.getByTestId("wrapped-ship-nome").innerText()).trim(), (await page.getByTestId("wrapped-ship-membros").innerText()).trim(), ...(await page.locator("[data-testid=wrapped-story].on [data-testid=wrapped-ship-pers] img").evaluateAll(l => l.map(i => i.alt)))];
   ok(ship3.join("|") === "HyunChan|Bang Chan + Hyunjin|Wolf Chan|Jiniret", "ship: HyunChan = Bang Chan + Hyunjin, com Wolf Chan e Jiniret (" + ship3.join("|") + ")");
@@ -324,7 +350,7 @@ const proximo = page => page.getByRole("button", { name: "Próximo →" }).click
   ok(cols === 2 && Math.abs(caixa.width / caixa.height - 9 / 16) < 0.02 && caixa.height <= 800, "computador: a story à esquerda (proporção 9:16, cabe na tela) e os controles ao lado");
   ok(await semRolagemLateral(page), "computador: sem rolagem para os lados");
   if (FOTOS) {
-    for (const [i, nome] of ["capa", "ceg", "recibo", "photocards", "ship", "pelucias", "roupas", "chaveiros", "relevo", "skzoo", "status"].entries()) {
+    for (const [i, nome] of ["capa", "ceg", "recibo", "tops", "ship", "relevo", "skzoo", "status"].entries()) {
       await page.locator(".wr-list button").nth(i).click(); await page.waitForTimeout(1100);
       await page.getByTestId("wrapped-fone").screenshot({ path: `${FOTOS}/wrapped-${nome}.png` });
     }
@@ -372,7 +398,7 @@ for (const [rotulo, tela, itens] of [
     if (v.length) problemas.push(`story ${i + 1}: ${v.join(", ")}`);
     await page.keyboard.press("ArrowRight");
   }
-  ok(total === 11 && problemas.length === 0, `${rotulo}: nenhum texto passa da borda da story nas ${total} stories` + (problemas.length ? " — " + problemas.join(" | ") : ""));
+  ok(total === 8 && problemas.length === 0, `${rotulo}: nenhum texto passa da borda da story nas ${total} stories` + (problemas.length ? " — " + problemas.join(" | ") : ""));
   await ctx.close();
 }
 
@@ -410,13 +436,13 @@ for (const [rotulo, tela, itens] of [
   await page.keyboard.press("Space");   // pausa o avanço automático para olhar com calma
   const fundo = page.getByTestId("wrapped-fundo");
   const temaAtual = () => fundo.getAttribute("data-tema");
-  const esperado = ["fogo", "pessego", "magenta", "ondas", "ship", "aquarela", "rosa", "sunset", "lilas", "nuvem", "fogo"];
+  const esperado = ["fogo", "pessego", "magenta", "ondas", "rosa", "lilas", "nuvem", "sunset"];
   const vistos = [];
-  for (let i = 0; i < 11; i++) { vistos.push(await temaAtual()); if (i < 10) await page.keyboard.press("ArrowRight"); }
+  for (let i = 0; i < 8; i++) { vistos.push(await temaAtual()); if (i < 7) await page.keyboard.press("ArrowRight"); }
   ok(JSON.stringify(vistos) === JSON.stringify(esperado), "cada story tem o seu fundo: " + vistos.join(" → "));
   await page.getByRole("button", { name: "Recomeçar" }).click();
   await page.waitForTimeout(1200);
-  ok(await page.locator(".wr-tema.on").count() === 1 && await page.locator(".wr-tema").count() === 10, "um único tema aceso por vez (10 temas montados, um por story; só a abertura e o status dividem o fogo)");
+  ok(await page.locator(".wr-tema.on").count() === 1 && await page.locator(".wr-tema").count() === 8, "um único tema aceso por vez (8 temas montados, um por story; nenhuma repete)");
   ok(await page.locator(".wr-tema:not(.on)").evaluateAll(l => l.every(e => getComputedStyle(e).visibility === "hidden")), "os temas apagados ficam escondidos (não pesam na tela)");
 
   // o fundo está se mexendo: a mesma mancha em dois instantes tem posição diferente
@@ -451,8 +477,8 @@ for (const [rotulo, tela, itens] of [
   // contraste medido nos pixels: escondo todo o texto e, em cada story, o pixel mais escuro/claro do fundo ainda dá >= 4,5:1 com a tinta
   await page.addStyleTag({ content: ".wr-slide,.wr-bars,.wr-top{visibility:hidden!important}" });
   const piores = [];
-  for (let k = 0; k < 11; k++) await page.keyboard.press("ArrowLeft");   // volta para a primeira story (pelo teclado: clicar na lista rola a página e a story sai da tela)
-  for (let i = 0; i < 11; i++) {
+  for (let k = 0; k < 8; k++) await page.keyboard.press("ArrowLeft");   // volta para a primeira story (pelo teclado: clicar na lista rola a página e a story sai da tela)
+  for (let i = 0; i < 8; i++) {
     if (i > 0) await page.keyboard.press("ArrowRight");
     await page.getByTestId("wrapped-fone").scrollIntoViewIfNeeded(); await page.waitForTimeout(1300);
     const caixa = await page.getByTestId("wrapped-fone").boundingBox();
@@ -472,7 +498,7 @@ for (const [rotulo, tela, itens] of [
     }, [png, INK]);
     piores.push(pior);
   }
-  ok(piores.every(v => v >= 4.5), "contraste real (pixels, com granulado) texto x fundo ≥ 4,5:1 nas 11 stories; pior de cada uma: " + piores.join(", "));
+  ok(piores.every(v => v >= 4.5), "contraste real (pixels, com granulado) texto x fundo ≥ 4,5:1 nas 8 stories; pior de cada uma: " + piores.join(", "));
   ok(!erros.length, "sem erro de página (fundos)"); await ctx.close();
 }
 
