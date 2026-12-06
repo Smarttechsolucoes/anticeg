@@ -11,9 +11,9 @@ export const MEMBROS = [
   { nome: "Changbin", re: /\b(changbin|dwaekki)\b/ },
   { nome: "Hyunjin", re: /\b(hyunjin|jiniret)\b/ },
   { nome: "Han", re: /\b(han|jisung|han ?quokka|quokka)\b/ },
-  { nome: "Felix", re: /\b(felix|lix|puppy ?m)\b/ },
-  { nome: "Seungmin", re: /\b(seungmin|bbokari)\b/ },
-  { nome: "I.N", re: /\b(i\.n|jeongin|fox ?[il]\.?ny)\b|^in\b/ },
+  { nome: "Felix", re: /\b(felix|lix|bbokari)\b/ },
+  { nome: "Seungmin", re: /\b(seungmin|puppy ?m)\b/ },
+  { nome: "I.N", re: /\b(i\.n|jeongin|fox ?[il]\.?ny)\b/ },
 ];
 
 /** Os 8 SKZOO (usado nas pelúcias). */
@@ -47,8 +47,16 @@ export function tipoDoItem(nome) {
   return null;
 }
 
-/** Membros citados no nome (um card de unit com dois membros devolve os dois). */
-export const membrosDoItem = nome => { const n = semAcento(nome); return MEMBROS.filter(m => m.re.test(n)).map(m => m.nome); };
+/**
+ * Membros citados no nome (um card de unit com dois membros devolve os dois).
+ * "IN" solto no começo do nome (ex.: "IN PHOTOCARD SKZOO") só vale para photocard: em outros itens seria a palavra "in".
+ */
+export function membrosDoItem(nome) {
+  const n = semAcento(nome);
+  const achados = MEMBROS.filter(m => m.re.test(n)).map(m => m.nome);
+  if (!achados.includes("I.N") && /^in\b/.test(n) && tipoDoItem(nome) === "photocard") achados.push("I.N");
+  return achados;
+}
 
 /** O SKZOO citado no nome, ou null. */
 export const skzooDoItem = nome => { const n = semAcento(nome); const s = SKZOO.find(x => x.re.test(n)); return s ? s.nome : null; };
