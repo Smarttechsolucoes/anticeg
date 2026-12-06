@@ -59,8 +59,31 @@ export function cegsDoAno(linhas) {
     por.set(nome, g);
   }
   return [...por.values()]
-    .map(g => ({ ...g, mes: g.data.startsWith("9999") ? "" : MESES[Number(g.data.slice(5, 7)) - 1] }))
+    // vDestaque = valor do item de destaque, SÓ para escolher o destaque do mês (reciboPorMes); nenhuma tela mostra isso
+    .map(g => ({ ...g, mes: g.data.startsWith("9999") ? "" : MESES[Number(g.data.slice(5, 7)) - 1], vDestaque: g.destaque ? melhor.get(g.nome).v : -1 }))
     .sort((a, b) => (a.data === b.data ? a.nome.localeCompare(b.nome) : a.data.localeCompare(b.data)));
+}
+
+/**
+ * O recibo, mês a mês: SEMPRE 12 linhas (jan a dez). Em cada mês vai o destaque do mês, que é o item mais caro entre as CEGs daquele mês
+ * (empate: a CEG de maior total, depois o nome), mostrado só pelo nome, nunca pelo valor. Mês sem CEG vem com `ceg` e `item` vazios.
+ * O mês de uma CEG é o do vencimento mais antigo dela (o mesmo de cegsDoAno).
+ */
+export function reciboPorMes(cegs) {
+  return MESES.map(mes => {
+    const doMes = (cegs || []).filter(c => c.mes === mes)
+      .sort((a, b) => (b.vDestaque - a.vDestaque) || (b.total - a.total) || a.nome.localeCompare(b.nome));
+    const c = doMes[0];
+    return { mes, ceg: c ? c.nome : "", item: c ? c.destaque : "" };
+  });
+}
+
+/** A frase de baixo do "Este ano você entrou em N CEGs": com 12 CEGs ou mais vira "Tipo N CEGs por mês"; com menos, "Uma a cada X meses". */
+export function ritmoDeCegs(n) {
+  if (n <= 1) return "Uma só, mas entrou com tudo.";
+  if (n < 12) return `Uma a cada ${(Math.round(12 / n * 10) / 10).toLocaleString("pt-BR")} meses, mais ou menos.`;
+  const porMes = Math.round(n / 12);
+  return `Tipo ${porMes} ${porMes === 1 ? "CEG" : "CEGs"} por mês, mais ou menos.`;
 }
 
 /** Itens mais pedidos (mesmo nome = mesmo item), do maior para o menor; empate: maior valor, depois nome. */
@@ -181,6 +204,7 @@ export function montarWrapped({ joiner = {}, itens = [], badges = [], ano = ANO_
     ano, nome: primeiroNome(joiner), handle: arroba(joiner),
     vazio: doAno.length === 0, semData,
     cegs, itens: doAno.length, total, abertos,
+    reciboMeses: reciboPorMes(cegs),
     cartas: itensMaisPedidos(doAno, 3),
     categorias: topPorTipo(doAno, 3),
     ship: shipDoAno(doAno),

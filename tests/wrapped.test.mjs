@@ -1,7 +1,7 @@
 // ANTICEG Wrapped: regras dos dados (só da própria joiner). Rodar: node --test tests/wrapped.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import { montarWrapped, linhasDoAno, cegsDoAno, itensMaisPedidos, emAberto, melhorBadge, status, resumoParaCopiar, brl } from "../src/wrappedDados.js";
+import { montarWrapped, linhasDoAno, cegsDoAno, itensMaisPedidos, emAberto, melhorBadge, status, resumoParaCopiar, brl, reciboPorMes, ritmoDeCegs } from "../src/wrappedDados.js";
 
 const L = (ceg, item, valor, venc, extra = {}) => ({ ceg, nome: "Ana", nome_do_item: item, valor_item: valor, frete_inter: 0, taxa_rf: 0, venc_item: venc, pago_item: true, ...extra });
 
@@ -100,4 +100,60 @@ test("resumo para copiar e formato do real", () => {
   assert.match(r, /SKZOO: Quokka/);
   assert.match(r, /Item nº 1: SKZOO PLUSH MINI Ver\./);
   assert.match(brl(1234), /R\$\s?1\.234/);
+});
+
+// ── recibo mês a mês e frase do ritmo de CEGs ─────────────────────────────────────────────────────────────────────────────
+const MES_ROT = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+
+test("recibo por mês: sempre 12 linhas na ordem jan a dez; mês sem CEG vem vazio", () => {
+  const r = reciboPorMes(cegsDoAno([L("Só de julho", "Keyring", 40, "2026-07-10")]));
+  assert.deepEqual(r.map(x => x.mes), MES_ROT);
+  assert.deepEqual(r.filter(x => x.ceg).map(x => [x.mes, x.ceg, x.item]), [["jul", "Só de julho", "Keyring"]]);
+  assert.ok(r.filter(x => x.mes !== "jul").every(x => x.ceg === "" && x.item === ""));
+  assert.equal(reciboPorMes([]).length, 12);   // sem nenhuma CEG continua com os 12 meses (e nenhum erro)
+});
+
+test("recibo por mês: com 2 CEGs no mês vale o item mais caro; empate vai pelo total da CEG e depois pelo nome", () => {
+  const mes = linhas => reciboPorMes(cegsDoAno(linhas)).find(x => x.mes === "mar");
+  assert.deepEqual(mes([L("Barata", "Item barato", 10, "2026-03-05"), L("Cara", "Item caro", 90, "2026-03-20")]), { mes: "mar", ceg: "Cara", item: "Item caro" });
+  // o item mais caro manda, mesmo que a outra CEG some mais (total 120 contra 100)
+  assert.equal(mes([L("Um item de 100", "Item de 100", 100, "2026-03-05"), L("Três de 40", "A", 40, "2026-03-05"), L("Três de 40", "B", 40, "2026-03-05"), L("Três de 40", "C", 40, "2026-03-05")]).ceg, "Um item de 100");
+  // mesmo valor de item: ganha a CEG com maior total (a outra tem mais itens)
+  assert.equal(mes([L("Pequena", "A", 50, "2026-03-05"), L("Grande", "B", 50, "2026-03-06"), L("Grande", "C", 20, "2026-03-06")]).ceg, "Grande");
+  // empate total: o nome desempata, sempre o mesmo, em qualquer ordem de entrada
+  const a = L("Beta", "X", 50, "2026-03-05"), b = L("Alfa", "Y", 50, "2026-03-05");
+  assert.equal(mes([a, b]).ceg, "Alfa");
+  assert.equal(mes([b, a]).ceg, "Alfa");
+});
+
+test("recibo por mês: o mês da CEG é o do vencimento mais antigo dela e nunca aparecem valores nem total", () => {
+  const r = reciboPorMes(cegsDoAno([L("Atravessa", "Outro", 10, "2026-06-02"), L("Atravessa", "Keyring", 40, "2026-05-30", { venc_frete: "2026-06-15", frete_inter: 25 })]));   // a linha mais nova vem primeiro de propósito
+  assert.equal(r.find(x => x.mes === "mai").ceg, "Atravessa");
+  assert.equal(r.find(x => x.mes === "jun").ceg, "");
+  assert.deepEqual(Object.keys(r[0]).sort(), ["ceg", "item", "mes"]);   // só texto: nada de valor, total ou quantidade
+  assert.ok(!/\d{2,}/.test(JSON.stringify(r.map(x => x.item))));
+});
+
+test("CEG só de frete (sem produto) aparece no mês, sem item", () => {
+  const r = reciboPorMes(cegsDoAno([L("Só frete", "Frete extra", 0, "2026-09-01")]));
+  assert.deepEqual(r.find(x => x.mes === "set"), { mes: "set", ceg: "Só frete", item: "" });
+});
+
+test("montarWrapped traz o recibo dos 12 meses", () => {
+  const d = montarWrapped({ joiner: { cog: "ana" }, itens: ITENS, badges: [] });
+  assert.equal(d.reciboMeses.length, 12);
+  assert.deepEqual(d.reciboMeses.filter(x => x.ceg).map(x => x.mes + " " + x.ceg), ["jul 6th Fanmeeting", "ago RUN IT pop-up"]);
+});
+
+test("frase do ritmo de CEGs: 12 ou mais viram 'Tipo N CEGs por mês'; com menos, 'Uma a cada X meses'", () => {
+  assert.equal(ritmoDeCegs(39), "Tipo 3 CEGs por mês, mais ou menos.");
+  assert.equal(ritmoDeCegs(36), "Tipo 3 CEGs por mês, mais ou menos.");
+  assert.equal(ritmoDeCegs(24), "Tipo 2 CEGs por mês, mais ou menos.");
+  assert.equal(ritmoDeCegs(12), "Tipo 1 CEG por mês, mais ou menos.");
+  assert.equal(ritmoDeCegs(17), "Tipo 1 CEG por mês, mais ou menos.");
+  assert.equal(ritmoDeCegs(1), "Uma só, mas entrou com tudo.");
+  assert.equal(ritmoDeCegs(3), "Uma a cada 4 meses, mais ou menos.");
+  assert.equal(ritmoDeCegs(5), "Uma a cada 2,4 meses, mais ou menos.");
+  assert.equal(ritmoDeCegs(11), "Uma a cada 1,1 meses, mais ou menos.");
+  assert.ok(!/0,\d meses/.test(ritmoDeCegs(39)));   // o erro do print: "Uma a cada 0,3 meses"
 });

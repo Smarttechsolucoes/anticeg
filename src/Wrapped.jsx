@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./Wrapped.css";
 import { carregarDadosPrivados, claimsDaComunidade } from "./joinerAuth.js";
-import { montarWrapped, resumoParaCopiar, ANO_WRAPPED } from "./wrappedDados.js";
+import { montarWrapped, resumoParaCopiar, ritmoDeCegs, ANO_WRAPPED } from "./wrappedDados.js";
 import { TEMAS, TEMA_DA_STORY } from "./wrappedTemas.js";
 import { SKZOO_IMG } from "./wrappedShipImgs.js";
 import { SKZOO_DO_MEMBRO } from "./wrappedShips.js";
@@ -12,7 +12,6 @@ import { twinDe, participantesDeLinhas, textoDoCard } from "./wrappedTwins.js";
 const DUR = 7000;   // tempo de cada story
 const CATC = ["#d4ff5a", "#ff8fc8", "#26b7c9", "#989cfb", "#f8715f", "#cff6fc"];
 const TIER = { ouro: "Ouro", prata: "Prata", bronze: "Bronze" };
-const MAX_RECIBO = 7;   // CEGs listadas no recibo (cada uma ocupa duas linhas); as demais viram "+ N outras CEGs"
 // os tipos do "top 3 por tipo": texto de cada story (a chave de tema está em wrappedTemas.js)
 const CATEGORIAS = {
   photocard: { chave: "photocards", dot: "#cff6fc", lab: "Photocards por membro", kicker: "Seus photocards, por membro", un: ["photocard", "photocards"] },
@@ -22,31 +21,6 @@ const CATEGORIAS = {
 };
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
-// ── mapa do relevo (anéis com ruído, sempre os mesmos) ───────────────────────────────────────────────────────────────────
-function anel(cx, cy, r, ph, k, sy) {
-  const p = [];
-  for (let i = 0; i < 64; i++) {
-    const a = i / 64 * Math.PI * 2;
-    const f = 1 + .13 * Math.sin(2 * a + ph[0] + k * .3) + .08 * Math.sin(3 * a + ph[1] - k * .2) + .05 * Math.sin(5 * a + ph[2] + k * .5);
-    p.push((cx + r * f * Math.cos(a)).toFixed(1) + "," + (cy + r * f * Math.sin(a) * sy).toFixed(1));
-  }
-  return "M" + p.join("L") + "Z";
-}
-// "O relevo do seu ano": uma faixa por CEG, a maior por fora
-function TopoRelevo({ pesos }) {
-  const tot = pesos.reduce((a, p) => a + p, 0) || 1;
-  const raios = pesos.map((_, i) => 40 + 210 * Math.sqrt(pesos.slice(i).reduce((a, p) => a + p, 0) / tot));
-  const ph = [1.1, 2.7, .4];
-  return (
-    <svg className="wr-topo" viewBox="0 0 400 711" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <g className="wr-mv">
-        <g className="wr-br" style={{ transformOrigin: "200px 560px" }}>
-          {raios.map((r, i) => <path key={i} d={anel(200, 560, r, ph, i, 1.05)} fill={CATC[i % 6]} stroke="#0b0b0e" strokeWidth="3" />)}
-        </g>
-      </g>
-    </svg>
-  );
-}
 // o berloque cromado, com a arte do badge real dentro
 function Berloque({ badge }) {
   return (
@@ -183,26 +157,25 @@ function montarSlides(d, copiar, rotuloCopiar, twinUI = {}) {
   S.push({ chave: "cegs", dot: "#2b49ff", lab: "CEGs do ano", h: (<>
     <p className="wr-k in">Este ano você entrou em</p>
     <div className="wr-d wr-big in" style={{ animationDelay: ".1s" }}>{plural(nCegs, "CEG", "CEGs")}</div>
-    <p className="wr-sm in" style={{ animationDelay: ".15s" }}>{nCegs === 1 ? "Uma só, mas entrou com tudo." : `Uma a cada ${(Math.round(12 / nCegs * 10) / 10).toLocaleString("pt-BR")} meses, mais ou menos.`}</p>
+    <p className="wr-sm in" style={{ animationDelay: ".15s" }}>{ritmoDeCegs(nCegs)}</p>
     <div className="wr-tks">
       {tickets.map((c, i) => <div key={c.nome} className="wr-tk in" style={{ animationDelay: `${.25 + i * .07}s` }}><span>{c.mes || "·"}</span><b>{c.nome}</b></div>)}
       {nCegs > tickets.length && <div className="wr-tk in" style={{ animationDelay: `${.25 + tickets.length * .07}s` }}><span>+{nCegs - tickets.length}</span><b>{nCegs - tickets.length === 1 ? "outra CEG" : "outras CEGs"}</b></div>}
     </div>
   </>) });
 
-  // recibo SEM valores: uma linha por CEG, com o item mais caro dela (só o nome)
-  const linhasRecibo = d.cegs.slice(0, MAX_RECIBO);
-  const restoRecibo = d.cegs.slice(MAX_RECIBO);
+  // recibo SEM valores, mês a mês: sempre os 12 meses; em cada um, a CEG e o item de destaque do mês (só o nome); mês sem CEG fica com "—"
   S.push({ chave: "recibo", dot: "#f8715f", lab: "Recibo", h: (<>
     <p className="wr-k in">Seu recibo de {d.ano}</p>
     <div className="wr-rc in" style={{ animationDelay: ".12s" }} data-testid="wrapped-recibo">
       <h3>ANTICEG</h3><p className="c">@{d.handle}</p>
-      {linhasRecibo.map(c => <div key={c.nome} className="l"><span>{c.mes ? `${c.mes} ` : ""}{c.nome}</span>{c.destaque && <small>{c.destaque}</small>}</div>)}
-      {restoRecibo.length > 0 && <div className="l"><span>+ {plural(restoRecibo.length, "outra CEG", "outras CEGs")}</span></div>}
+      {d.reciboMeses.map(m => m.ceg
+        ? <div key={m.mes} className="l"><span>{m.mes} {m.ceg}</span>{m.item && <small>{m.item}</small>}</div>
+        : <div key={m.mes} className="l vazio"><span>{m.mes} —</span></div>)}
       <hr /><div className="t"><span>CEGs no ano</span><span>{nCegs}</span></div>
       <div className="bc" />
     </div>
-    <p className="wr-sm in" style={{ animationDelay: ".3s", fontSize: 13 }}>Um item de destaque de cada CEG.</p>
+    <p className="wr-sm in" style={{ animationDelay: ".3s", fontSize: 13 }}>O destaque de cada mês.</p>
   </>) });
 
   // ship do ano: os dois membros que ela mais claimou, com o nome da dupla e os dois SKZOOs. Vem logo depois do ranking de membros
@@ -269,10 +242,9 @@ function montarSlides(d, copiar, rotuloCopiar, twinUI = {}) {
       : d.relevo;
     const top = d.relevo[0];
     S.push({ chave: "relevo", dot: "#26b7c9", lab: "Relevo das CEGs", h: (<>
-      <TopoRelevo pesos={fatias.map(r => r.pct)} />
       <p className="wr-k in">O relevo do seu ano</p>
       <div className="wr-d wr-mid in" style={{ animationDelay: ".1s" }}>{top.nome}</div>
-      <p className="wr-sm in" style={{ animationDelay: ".2s" }}>{top.pct}% {d.total > 0 ? "do que você gastou" : "dos seus itens"} foi nessa CEG. Cada faixa do mapa é uma CEG.</p>
+      <p className="wr-sm in" style={{ animationDelay: ".2s" }}>{top.pct}% {d.total > 0 ? "do que você gastou" : "dos seus itens"} foi nessa CEG.</p>
       <div className="wr-grow" />
       <div className="wr-lg in" style={{ animationDelay: ".3s" }} data-testid="wrapped-legenda">
         {fatias.map((r, i) => <div key={r.nome} className="row"><i style={{ background: CATC[i % 6] }} /><span>{r.nome}</span><b>{r.pct}%</b></div>)}
