@@ -2,7 +2,7 @@
 // A masterlist não tem coluna de tipo, então isto é por palavras-chave (sem acento, sem diferença de maiúsculas). Item que não se encaixa
 // em nenhum tipo simplesmente fica de fora dos "top 3 por tipo". Funções puras, sem rede.
 
-const semAcento = s => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+export const semAcento = s => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 
 /** Os 8 membros, com os apelidos e os SKZOO que representam cada um (usado nos photocards). */
 export const MEMBROS = [

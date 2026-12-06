@@ -64,6 +64,8 @@ async function nova(cen = {}) {
       if (n === "meus_dados") return json(200, cen.semDados ? null : { cog: "ana", nome: ANA.nome, nome_site: ANA.nome_site, twitter: ANA.twitter });
       if (n === "contar_recrutados") return json(200, 0);
       if (n === "meu_cog") return json(200, "ana");
+      // Claim Twins: as linhas de todas as joiners como a função do servidor devolve; sem cenário = função ausente/falha (a story não aparece)
+      if (n === "wrapped_claims_comunidade") return cen.comunidade && !cen.comunidadeErro ? json(200, cen.comunidade) : json(404, { code: "PGRST202", message: "Could not find the function public.wrapped_claims_comunidade" });
       return json(200, n === "is_admin" ? false : null);
     }
     const tabela = new URL(u).pathname.split("/").pop();
@@ -88,6 +90,7 @@ const proximo = page => page.getByRole("button", { name: "Próximo →" }).click
   await page.getByTestId("wrapped-fone").waitFor({ timeout: 10000 });
   ok(/11 stories/.test(await page.getByTestId("wrapped-total").innerText()) && await page.locator("[data-testid=wrapped-story]").count() === 11 && await page.locator(".wr-list button").count() === 11, "11 stories (abertura, CEGs, recibo, photocards, ship, pelúcias, roupas, chaveiros, relevo, SKZOO, status) e a lista ao lado com as mesmas 11");
   ok(!/Pagamentos/i.test(await page.locator(".wr-list").innerText()), "não existe mais a story de Pagamentos");
+  ok(!/Twins/i.test(await page.locator(".wr-list").innerText()), "sem leitura da comunidade (função ausente), não há story de Claim Twins e nada quebra");
   let todos = "";
   ok(await atual(page) === 0 && /Oi, Ana · @ana/.test(await textoAtual(page)) && /2026\s*Wrapped/.test(await textoAtual(page)), "abre na capa: 'Oi, Ana · @ana' e '2026 Wrapped'");
   await proximo(page);
@@ -171,10 +174,13 @@ const proximo = page => page.getByRole("button", { name: "Próximo →" }).click
   // privacidade: as leituras de dados pessoais têm sempre o filtro da própria joiner; nada de comunidade, ranking ou outras joiners
   const GLOBAIS = /^(config|cal_eventos|pushes)[?]|^rpc:joiners_online$/;   // leituras que o site faz em QUALQUER página (avisos, calendário, quem está online)
   const PROPRIAS = new Set(["rpc:meu_estado_conta", "rpc:meus_dados", "rpc:contar_recrutados", "rpc:meu_cog"]);
+  const COMUNIDADE = new Set(["rpc:wrapped_claims_comunidade"]);   // a ÚNICA leitura da comunidade: alimenta a story Claim Twins (a tela só mostra o @ da twin, os membros e 3 coincidências)
   const pessoais = leituras.filter(l => /^(masterlist|pagamento_demandas|envio_solicitacoes|reports|multas_pagas|joiners|push_reads)[?]/.test(l));
   const semFiltro = pessoais.filter(l => !/(^|[?&])(cog|joiner_cog)=eq[.]ana(&|$)/.test(l));
-  const estranhas = leituras.filter(l => !GLOBAIS.test(l) && !PROPRIAS.has(l) && !pessoais.includes(l));
-  ok(pessoais.length >= 4 && semFiltro.length === 0 && estranhas.length === 0 && !leituras.some(l => /joiners_publico|ceg_resumo|ceg_itens|claims_quadro|ceg_vencimentos/.test(l)), "o Wrapped só lê dados da própria joiner: " + pessoais.length + " leituras pessoais, todas filtradas por ela; nada de comunidade ou ranking (sem filtro: " + JSON.stringify(semFiltro.slice(0, 3)) + "; estranhas: " + JSON.stringify(estranhas.slice(0, 3)) + ")");
+  const estranhas = leituras.filter(l => !GLOBAIS.test(l) && !PROPRIAS.has(l) && !COMUNIDADE.has(l) && !pessoais.includes(l));
+  // (no modo de desenvolvimento o React StrictMode carrega duas vezes: o que vale é UMA leitura da comunidade por carregamento, igual ao meus_dados)
+  const nComunidade = leituras.filter(l => COMUNIDADE.has(l)).length, nCarregamentos = leituras.filter(l => l === "rpc:meus_dados").length;
+  ok(pessoais.length >= 4 && semFiltro.length === 0 && estranhas.length === 0 && nComunidade >= 1 && nComunidade === nCarregamentos &&!leituras.some(l => /joiners_publico|ceg_resumo|ceg_itens|claims_quadro|ceg_vencimentos/.test(l)), "o Wrapped lê os dados pessoais só com o filtro dela (" + pessoais.length + " leituras) e faz UMA leitura da comunidade (Claim Twins); nada de ranking nem de listas de CEG (sem filtro: " + JSON.stringify(semFiltro.slice(0, 3)) + "; estranhas: " + JSON.stringify(estranhas.slice(0, 3)) + ")");
   ok(await semRolagemLateral(page), "celular: sem rolagem para os lados");
   ok(!erros.length, "sem erro de página (Wrapped completo)" + (erros.length ? ": " + erros[0] : ""));
   await ctx.close();
@@ -443,6 +449,131 @@ for (const [rotulo, tela, itens] of [
   await page.locator(".wr-list button").nth(3).click(); await page.waitForTimeout(300);
   ok((await page.locator(".wr-tema.on .wr-bf").first().evaluate(e => getComputedStyle(e).animationName)) === "none", "movimento reduzido: brilhinhos parados");
   ok(!erros.length, "sem erro de página (movimento reduzido)"); await ctx.close();
+}
+
+// ── 8) Claim Twins: pergunta, toque para revelar (a story espera), @ da twin, selo, SKZOOs, 3 coincidências e card com @ oculto ──────
+{
+  const L = (i, ceg, nome) => ({ id: 700 + i, cog: "ana", ceg, nome_do_item: nome, valor_item: 20, pago_item: true, venc_item: "2026-03-10" });
+  const S = (cadastro, arroba, ceg, nome) => ({ cadastro, arroba, ceg, nome_do_item: nome, venc_item: "2026-03-10", venc_frete: null, venc_rf: null, status: null });   // como a função do servidor devolve
+  const doAna = [["SOUNDWAVE", "LEE KNOW PHOTOCARD SOUNDWAVE POB SET A"], ["SOUNDWAVE", "LEE KNOW PHOTOCARD SOUNDWAVE POB SET B"], ["SOUNDWAVE", "HAN PHOTOCARD SOUNDWAVE POB"], ["SOUNDWAVE", "FELIX PHOTOCARD SOUNDWAVE POB"], ["LUCKY", "LEE KNOW PHOTOCARD LUCKY DRAW"]];
+  const doBia = [["SOUNDWAVE", "LEE KNOW PHOTOCARD SOUNDWAVE POB SET C"], ["SOUNDWAVE", "HAN PHOTOCARD SOUNDWAVE POB"], ["SOUNDWAVE", "FELIX PHOTOCARD SOUNDWAVE POB"], ["LUCKY", "LEE KNOW PHOTOCARD LUCKY DRAW"]];
+  const doCaio = [["SOUNDWAVE", "HAN PHOTOCARD SOUNDWAVE POB"], ["OUTRA", "HYUNJIN PHOTOCARD OUTRA 1"], ["OUTRA", "HYUNJIN PHOTOCARD OUTRA 2"], ["OUTRA", "BANG CHAN PHOTOCARD OUTRA 3"]];
+  const itensAna = doAna.map(([c, n], i) => L(i, c, n));
+  const comAna = [...doAna.map(([c, n]) => S("ana", "@ana", c, n))];
+  const comunidade = [...comAna, ...doBia.map(([c, n]) => S("bia", "@bia_stay", c, n)), ...doCaio.map(([c, n]) => S("caio", "@caio_nao_aparece", c, n))];
+  const rotulosDe = async page => (await page.locator(".wr-list button").allInnerTexts()).map(x => x.split("\n")[1]);
+  const irPara = async (page, rotulo) => { const i = (await rotulosDe(page)).indexOf(rotulo); for (let k = 0; k < i; k++) await page.keyboard.press("ArrowRight"); await page.waitForTimeout(1300); return i; };
+  const cortado = page => page.evaluate(() => {   // nada da story pode ficar para fora do telefone (em cima ou embaixo)
+    const fone = document.querySelector("[data-testid=wrapped-fone]").getBoundingClientRect();
+    const ruins = [];
+    document.querySelector("[data-testid=wrapped-story].on").querySelectorAll("*").forEach(el => {
+      const r = el.getBoundingClientRect();
+      if (r.width && r.height && (r.bottom > fone.bottom + 1 || r.top < fone.top - 1)) ruins.push(String(el.className || el.tagName).slice(0, 22) + " (" + Math.round(r.bottom - fone.bottom) + "px)");
+    });
+    return ruins;
+  });
+  const copiado = page => page.evaluate(() => navigator.clipboard.readText());
+  const barra = (page, i) => page.locator(".wr-bars i b").nth(i).evaluate(e => parseFloat(e.style.width || "0"));
+
+  // 8a) o fluxo completo, com a twin recíproca
+  {
+    const { ctx, page, erros, leituras } = await nova({ itens: itensAna, comunidade });
+    await page.getByTestId("wrapped-fone").waitFor({ timeout: 10000 });
+    const rotulos = await rotulosDe(page);
+    const iT = rotulos.indexOf("Claim Twins");
+    ok(iT > 0 && rotulos[iT - 1] === "Ship do ano", `a story Claim Twins vem logo depois do Ship do ano (${rotulos.join(" > ")})`);
+    ok(leituras.filter(l => l === "rpc:wrapped_claims_comunidade").length === leituras.filter(l => l === "rpc:meus_dados").length, "uma chamada à função da comunidade por carregamento (a mesma conta do meus_dados)");
+    await irPara(page, "Claim Twins");
+    let t = await textoAtual(page);
+    ok(await atual(page) === iT && /Quem deu claim igualzinho a você em 2026\?/.test(t) && /Toque para revelar/.test(t), "abre com 'Quem deu claim igualzinho a você em 2026?' e o botão 'Toque para revelar'");
+    ok(!/bia_stay|Sua claim twin é|Twins de verdade/.test(t) && !(await page.content()).includes("bia_stay"), "antes do toque o @ da twin não está na tela (nem no HTML da página)");
+    await page.waitForTimeout(7600);
+    ok(await atual(page) === iT && await barra(page, iT) === 0, "a story ESPERA o toque: passados 7,6s (mais que o tempo de uma story) continua nela, com a barra parada");
+    await page.getByTestId("wrapped-twins-revelar").click();
+    await page.waitForTimeout(1500);
+    t = await textoAtual(page);
+    const arroba = (await page.getByTestId("wrapped-twins-arroba").innerText()).trim();
+    ok(/Sua claim twin é/.test(t) && arroba === "@bia_stay", "depois do toque: 'Sua claim twin é…' e o @ da twin em destaque (" + arroba + ")");
+    ok((await page.getByTestId("wrapped-twins-selo").innerText()).trim().toLowerCase() === "twins de verdade", "match recíproco: selo 'Twins de verdade'");
+    const coin = (await page.getByTestId("wrapped-twins-coincidencias").locator("li").allInnerTexts()).map(x => x.trim());
+    ok(JSON.stringify(coin) === JSON.stringify(["Vocês deram claim em 4 photocards iguais.", "Lee Know foi o membro com mais claim das duas.", "E vocês ainda pegaram a mesma POB: Soundwave."]), "3 coincidências reais: 4 photocards iguais, Lee Know nas duas e a POB Soundwave (" + JSON.stringify(coin) + ")");
+    const sk = await page.evaluate(() => [...document.querySelectorAll("[data-testid=wrapped-story].on [data-testid=wrapped-twins-skzoos] img")].map(i => ({ alt: i.alt, carregou: i.complete && i.naturalWidth > 0, espelho: !!i.closest(".wr-skd.espelho") })));
+    ok(sk.length === 2 && sk.every(s => s.alt === "Leebit" && s.carregou) && !sk[0].espelho && sk[1].espelho, "mesmo membro (Lee Know): o mesmo SKZOO (Leebit) duas vezes, o segundo espelhado");
+    ok(await page.locator("[data-testid=wrapped-story].on .wr-acc").count() === 2, "mesmo membro: cada SKZOO com um acessório diferente (★ e ♥)");
+    ok(!(await page.content()).includes("caio_nao_aparece") && !/Hyunjin|Bang Chan/.test(await textoAtual(page)), "ninguém além da twin aparece na página (a terceira joiner não vaza)");
+    ok((await vazando(page)).length === 0 && (await cortado(page)).length === 0, "nada passa da borda nem fica cortado embaixo (390x844)");
+    await page.waitForTimeout(1200);
+    ok(await barra(page, iT) > 0, "depois de revelar a barra volta a andar");
+    // card compartilhável: @ oculto por padrão
+    ok(/No card, o @ fica oculto\./.test(await page.getByTestId("wrapped-twins-aviso").innerText()) && await page.getByTestId("wrapped-twins-alternar").getAttribute("aria-pressed") === "false", "card: o @ começa oculto");
+    await page.getByTestId("wrapped-twins-copiar").click(); await page.waitForTimeout(200);
+    let c = await copiado(page);
+    ok(c.includes("CLAIM TWINS · antiCEG Wrapped 2026") && c.includes("Minha claim twin é @••••••") && !c.includes("bia_stay") && c.includes("Twins de verdade") && c.includes("4 photocards iguais"), "card copiado: @ oculto (@••••••), sem o @ da twin (" + JSON.stringify(c.split("\n")[1]) + ")");
+    await page.getByTestId("wrapped-twins-alternar").click();
+    ok(/O @ vai aparecer no card\./.test(await page.getByTestId("wrapped-twins-aviso").innerText()) && await page.getByTestId("wrapped-twins-alternar").getAttribute("aria-pressed") === "true" && /^Esconder @$/.test(await page.getByTestId("wrapped-twins-alternar").innerText()), "'Mostrar @ no card' liga o @ e avisa");
+    await page.getByTestId("wrapped-twins-copiar").click(); await page.waitForTimeout(200);
+    c = await copiado(page);
+    ok(c.includes("Minha claim twin é @bia_stay"), "com o @ ligado, o card copiado leva o @ da twin");
+    await page.getByTestId("wrapped-twins-alternar").click(); await page.getByTestId("wrapped-twins-copiar").click(); await page.waitForTimeout(200);
+    ok((await copiado(page)).includes("@••••••"), "desligando de novo, o card volta a sair com o @ oculto");
+    await page.keyboard.press("ArrowRight"); await page.waitForTimeout(300); await page.keyboard.press("ArrowLeft"); await page.waitForTimeout(900);
+    ok(await atual(page) === iT && (await page.getByTestId("wrapped-twins-arroba").innerText()).trim() === "@bia_stay", "ao voltar para a story, o @ continua revelado");
+    ok(!erros.length, "sem erro de página (Claim Twins)" + (erros.length ? ": " + erros[0] : ""));
+    await ctx.close();
+  }
+
+  // 8b) membros diferentes (sem acessórios, dois SKZOOs distintos) e sem selo (a twin tem outra preferida)
+  {
+    const lanc = (c, n) => S("dana", "@dana", c, n);
+    const dana = [lanc("SOUNDWAVE", "LEE KNOW PHOTOCARD SOUNDWAVE POB"), lanc("SOUNDWAVE", "HAN PHOTOCARD SOUNDWAVE A"), lanc("SOUNDWAVE", "HAN PHOTOCARD SOUNDWAVE B"), lanc("SOUNDWAVE", "HAN PHOTOCARD SOUNDWAVE C")];
+    const ana3 = [["SOUNDWAVE", "LEE KNOW PHOTOCARD SOUNDWAVE POB"], ["LUCKY", "LEE KNOW PHOTOCARD LUCKY DRAW"], ["OUTRA", "LEE KNOW PHOTOCARD OUTRA 9"]];
+    // a Eli é bem mais parecida com a Dana do que a Ana é (e não tem nada em comum com a Ana): a escolha da Ana não é recíproca, então sem selo
+    const eli = ["A", "B", "C", "D"].map(x => S("eli", "@eli", "SOUNDWAVE", `HAN PHOTOCARD SOUNDWAVE ${x}`));
+    const { ctx, page, erros } = await nova({ itens: ana3.map(([c, n], i) => L(30 + i, c, n)), comunidade: [...ana3.map(([c, n]) => S("ana", "@ana", c, n)), ...dana, ...eli] });
+    await page.getByTestId("wrapped-fone").waitFor({ timeout: 10000 });
+    await irPara(page, "Claim Twins");
+    await page.getByTestId("wrapped-twins-revelar").click(); await page.waitForTimeout(1500);
+    const coin = (await page.getByTestId("wrapped-twins-coincidencias").locator("li").allInnerTexts()).map(x => x.trim());
+    const sk = await page.evaluate(() => [...document.querySelectorAll("[data-testid=wrapped-story].on [data-testid=wrapped-twins-skzoos] img")].map(i => i.alt));
+    ok(JSON.stringify(sk) === JSON.stringify(["Leebit", "Han Quokka"]) && await page.locator("[data-testid=wrapped-story].on .wr-acc, [data-testid=wrapped-story].on .wr-skd.espelho").count() === 0, "membros diferentes: Leebit e Han Quokka, sem acessórios nem espelho (" + sk.join(" / ") + ")");
+    ok(coin.includes("Seu membro com mais claim é Lee Know; o da sua twin é Han.") && coin.includes("Vocês deram claim em 1 photocard igual."), "frases no singular e com os dois membros (" + JSON.stringify(coin) + ")");
+    ok(await page.getByTestId("wrapped-twins-arroba").innerText() === "@dana" && (await vazando(page)).length === 0 && !erros.length, "o @ da twin e nada fora da borda");
+    ok(await page.getByTestId("wrapped-twins-selo").count() === 0 && !(await page.content()).includes("@eli"), "escolha não recíproca: sem o selo 'Twins de verdade', e a terceira pessoa não aparece");
+    await ctx.close();
+  }
+
+  // 8c) pouca informação: "Sua twin ainda tá no mistério 👀" (sem @ e sem card para compartilhar)
+  {
+    const { ctx, page, erros } = await nova({ itens: itensAna, comunidade: comAna });
+    await page.getByTestId("wrapped-fone").waitFor({ timeout: 10000 });
+    await irPara(page, "Claim Twins");
+    ok(/Quem deu claim igualzinho a você/.test(await textoAtual(page)), "no mistério a pergunta e o toque também aparecem primeiro");
+    await page.getByTestId("wrapped-twins-revelar").click(); await page.waitForTimeout(1500);
+    const t = await textoAtual(page);
+    ok(/Sua twin ainda tá no mistério 👀/.test(t) && !/Sua claim twin é|@/.test(t) && await page.getByTestId("wrapped-twins-copiar").count() === 0 && (await vazando(page)).length === 0 && !erros.length, "mistério: texto certo, sem @ nem botões de card");
+    await ctx.close();
+  }
+
+  // 8d) a leitura da comunidade falhou (função ausente, sem login): não existe a story (e não vira "mistério" por engano)
+  {
+    const { ctx, page, erros } = await nova({ itens: itensAna, comunidade, comunidadeErro: true });
+    await page.getByTestId("wrapped-fone").waitFor({ timeout: 10000 });
+    ok(!(await rotulosDe(page)).includes("Claim Twins") && !/Twins/.test(await page.locator(".wr-note").innerText()) && !erros.length, "função ausente: sem story de Claim Twins, sem aviso sobre ela e sem erro");
+    await ctx.close();
+  }
+
+  // 8e) @ bem comprido e tela mais estreita (320x640): nada passa da borda nem fica cortado, nas duas fases
+  for (const [rotulo, arrobaLonga] of [["@ de 36 letras", "minnielogia_starchldarchive_official"], ["@ curto", "bia"]]) {
+    const { ctx, page, erros } = await nova({ itens: itensAna, comunidade: [...comAna, ...doBia.map(([c, n]) => S("bia", "@" + arrobaLonga, c, n))], tela: { width: 320, height: 640 } });
+    await page.getByTestId("wrapped-fone").waitFor({ timeout: 10000 });
+    await irPara(page, "Claim Twins");
+    const antes = [...await vazando(page), ...await cortado(page)];
+    await page.getByTestId("wrapped-twins-revelar").click(); await page.waitForTimeout(1500);
+    const depois = [...await vazando(page), ...await cortado(page)];
+    const cx = await page.getByTestId("wrapped-twins-arroba").evaluate(e => { const g = document.createRange(); g.selectNodeContents(e); const r = g.getBoundingClientRect(), f = document.querySelector("[data-testid=wrapped-fone]").getBoundingClientRect(); return { esq: Math.round(r.left - f.left), dir: Math.round(f.right - r.right) }; });
+    ok(antes.length === 0 && depois.length === 0 && cx.esq >= 8 && cx.dir >= 8 && !erros.length, `320x640, ${rotulo}: nada passa da borda nem fica cortado (@ com folga ${cx.esq}px / ${cx.dir}px)` + (antes.concat(depois).length ? " — " + antes.concat(depois).join(", ") : ""));
+    await ctx.close();
+  }
 }
 
 await browser.close(); await servidor.close();

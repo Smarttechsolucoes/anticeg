@@ -353,6 +353,13 @@ export async function carregarDadosPrivados(client = supabase) {
   return { joiner: meus, itens: itens || [] };
 }
 
+// Wrapped / Claim Twins: os claims de 2026 de TODAS as joiners (cadastro, @, CEG, nome do item, vencimentos e status; nunca valor, pagamento, e-mail ou nome real),
+// o mesmo que as listas de cada CEG já mostram à comunidade. Só com login. Devolve null se a função não existir ou falhar (a story de Twins simplesmente não aparece).
+export async function claimsDaComunidade(client = supabase) {
+  const { data, error } = await client.rpc("wrapped_claims_comunidade");
+  return error || !Array.isArray(data) ? null : data;
+}
+
 // ── Leituras e escritas entre joiners (J4c-1) ─────────────────────────────────────────────────────────────────────
 // Com a flag desligada tudo funciona como hoje (consulta direta). Ligada, a tabela joiners deixa de ser legível por outras joiners:
 // listas usam a visão pública (cog, nome do site, @, foto) e as funções seguras do servidor.
