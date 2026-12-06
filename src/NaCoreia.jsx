@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import "./NaCoreia.css";
-import { NA_COREIA_ITENS, situacaoDoItem, periodoCurto, rotuloCurtoDoItem, EXPLORAR, linhaDoTempo, ACOMPANHE, AGENDA_AVISO, FAQ } from "./naCoreia.js";
+import { NA_COREIA_ITENS, situacaoDoItem, periodoCurto, rotuloCurtoDoItem, EXPLORAR, linhaDoTempo, ACOMPANHE, AGENDA_AVISO } from "./naCoreia.js";
+import { FAQ_GRUPOS, buscarNaFaq } from "./naCoreiaFaq.js";
 
 // "O que vem por aí": abas à esquerda (2x2 no celular) e o detalhe da aba escolhida ao lado (embaixo no celular).
 function Explorar({ agora }) {
@@ -72,6 +73,49 @@ function LinhaDoTempo({ agora }) {
   );
 }
 
+// Perguntas frequentes: categorias (no celular, uma fileira que rola para o lado) e busca que olha todas as categorias.
+function Resposta({ r }) {
+  return r.map((b, i) => (Array.isArray(b)
+    ? <ul key={i}>{b.map(t => <li key={t}>{t}</li>)}</ul>
+    : <p key={i}>{b}</p>));
+}
+
+function Faq() {
+  const [cat, setCat] = useState(FAQ_GRUPOS[0].id);
+  const [busca, setBusca] = useState("");
+  const grupo = FAQ_GRUPOS.find(g => g.id === cat) || FAQ_GRUPOS[0];
+  const buscando = busca.trim().length >= 2;
+  const itens = buscando ? buscarNaFaq(busca) : grupo.perguntas.map(q => ({ ...q, grupoId: grupo.id, grupoTitulo: grupo.titulo }));
+  const escolher = id => { setBusca(""); setCat(id); };
+
+  return (
+    <>
+      <div className="nc-faq-barra">
+        <input type="search" className="nc-busca" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar nas perguntas…" aria-label="Buscar nas perguntas" data-testid="na-coreia-busca" />
+        <div className="nc-cats" role="group" aria-label="Categorias das perguntas">
+          {FAQ_GRUPOS.map(g => (
+            <button key={g.id} type="button" className={`nc-cat${!buscando && g.id === grupo.id ? " sel" : ""}`} aria-pressed={!buscando && g.id === grupo.id} onClick={() => escolher(g.id)} data-testid="na-coreia-cat">
+              {g.titulo} <span>{g.perguntas.length}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="nc-faq-cont" aria-live="polite" data-testid="na-coreia-faq-cont">
+        {buscando ? `${itens.length} ${itens.length === 1 ? "resultado" : "resultados"} para “${busca.trim()}”` : `${itens.length} perguntas em ${grupo.titulo}`}
+      </div>
+      {itens.length === 0 && <p className="nc-faq-vazio">Nenhuma pergunta encontrada. Tente outra palavra ou confira as novidades no grupo de avisos da comunidade antiCEG.</p>}
+      {itens.map(q => (
+        <details key={q.id} data-testid="na-coreia-faq-item">
+          <summary>
+            <span>{buscando && <small className="nc-faq-tag">{q.grupoTitulo}</small>}<span className="nc-faq-q">{q.p}</span></span>
+          </summary>
+          <div className="nc-faq-r"><Resposta r={q.r} /></div>
+        </details>
+      ))}
+    </>
+  );
+}
+
 // Página dos joiners: tudo o que está aberto (ou vai abrir) para compras na Coreia.
 // Os textos e as abas vêm de naCoreia.js; `agora` só existe para os testes simularem a data.
 export function NaCoreiaPage({ agora }) {
@@ -119,14 +163,9 @@ export function NaCoreiaPage({ agora }) {
         </section>
 
         <section className="nc-sec nc-faq" aria-labelledby="nc-duvidas">
-          <div className="nc-kicker">Antes de começar</div>
-          <h2 id="nc-duvidas">Dúvidas rápidas</h2>
-          {FAQ.map(f => (
-            <details key={f.p}>
-              <summary>{f.p}</summary>
-              <p>{f.r}</p>
-            </details>
-          ))}
+          <div className="nc-kicker">FAQ · ANTIGOM Seoul ver.</div>
+          <h2 id="nc-duvidas">Perguntas frequentes</h2>
+          <Faq />
         </section>
 
         <footer className="nc-rodape">
