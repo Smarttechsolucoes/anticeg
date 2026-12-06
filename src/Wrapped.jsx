@@ -155,7 +155,7 @@ function montarSlides(d, copiar, rotuloCopiar) {
     <div className="wr-d wr-shipnome in" style={{ animationDelay: ".34s" }} data-testid="wrapped-ship-nome">{d.ship.nome}</div>
     <p className="wr-shipmem in" style={{ animationDelay: ".4s" }} data-testid="wrapped-ship-membros">{d.ship.membros.join(" + ")}</p>
     <div className="wr-grow" />
-    <p className="wr-sm in" style={{ animationDelay: ".46s", textAlign: "center", marginInline: "auto" }}>Os dois membros que você mais claimou em {d.ano}.</p>
+    <p className="wr-sm in" style={{ animationDelay: ".46s", textAlign: "center", marginInline: "auto" }}>Os dois membros que você mais deu claim em {d.ano}.</p>
   </>) };
   if (slideShip && !d.categorias.some(c => c.tipo === "photocard")) S.push(slideShip);
 
