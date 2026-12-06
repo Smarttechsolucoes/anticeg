@@ -2,6 +2,7 @@
 // Uso: node tests/wrapped.e2e.mjs [pasta-para-fotos]
 import { chromium } from "playwright";
 import { createServer } from "vite";
+import { INK } from "../src/wrappedTemas.js";
 
 process.env.VITE_JOINERS_AUTH = "true";
 const FOTOS = process.argv[2] || "";
@@ -34,7 +35,7 @@ await servidor.listen();
 const browser = await chromium.launch();
 
 async function nova(cen = {}) {
-  const ctx = await browser.newContext({ viewport: cen.tela || { width: 390, height: 844 }, colorScheme: "dark", permissions: ["clipboard-read", "clipboard-write"] });
+  const ctx = await browser.newContext({ viewport: cen.tela || { width: 390, height: 844 }, colorScheme: "dark", reducedMotion: cen.reduzir ? "reduce" : "no-preference", permissions: ["clipboard-read", "clipboard-write"] });
   await ctx.addInitScript(([u, ref, s]) => {
     localStorage.setItem("anticeg_user_v2", JSON.stringify(u));
     localStorage.setItem("anticeg_session_at_v2", String(Date.now()));
@@ -255,6 +256,88 @@ for (const [rotulo, tela, itens] of [
   }
   ok(total === 7 && problemas.length === 0, `${rotulo}: nenhum texto passa da borda da story nas ${total} stories` + (problemas.length ? " — " + problemas.join(" | ") : ""));
   await ctx.close();
+}
+
+// ── 7) fundos animados: um tema por story, em movimento, parados em pausa/movimento reduzido, legíveis e sem imagem de terceiros ──
+{
+  const { ctx, page, erros } = await nova({ pedidos: true });
+  const pedidos = [];
+  page.on("request", r => pedidos.push(r.url()));
+  await page.getByTestId("wrapped-fone").waitFor({ timeout: 10000 });
+  await page.keyboard.press("Space");   // pausa o avanço automático para olhar com calma
+  const fundo = page.getByTestId("wrapped-fundo");
+  const temaAtual = () => fundo.getAttribute("data-tema");
+  const esperado = ["fogo", "pessego", "sunset", "ondas", "lilas", "ondas", "fogo"];
+  const vistos = [];
+  for (let i = 0; i < 7; i++) { vistos.push(await temaAtual()); if (i < 6) await page.keyboard.press("ArrowRight"); }
+  ok(JSON.stringify(vistos) === JSON.stringify(esperado), "cada story tem o seu fundo: " + vistos.join(" → "));
+  await page.getByRole("button", { name: "Recomeçar" }).click();
+  await page.waitForTimeout(1200);
+  ok(await page.locator(".wr-tema.on").count() === 1 && await page.locator(".wr-tema").count() === 5, "um único tema aceso por vez (5 temas montados: fogo, pêssego, pôr do sol, ondas e lilás)");
+  ok(await page.locator(".wr-tema:not(.on)").evaluateAll(l => l.every(e => getComputedStyle(e).visibility === "hidden")), "os temas apagados ficam escondidos (não pesam na tela)");
+
+  // o fundo está se mexendo: a mesma mancha em dois instantes tem posição diferente
+  await page.getByRole("button", { name: "Continuar" }).click().catch(() => {});
+  const pos = () => page.locator(".wr-tema.on .wr-bl i").first().evaluate(e => ({ nome: getComputedStyle(e).animationName, estado: getComputedStyle(e).animationPlayState, t: getComputedStyle(e).transform }));
+  await page.mouse.move(0, 0);
+  const p1 = await pos(); await page.waitForTimeout(1500); const p2 = await pos();
+  ok(p1.nome === "wr-flutua" && p1.estado === "running" && p1.t !== p2.t, `o fundo anima (flutua) com a story rodando: ${p1.estado}, ${p1.t.slice(0, 30)} → ${p2.t.slice(0, 30)}`);
+  ok(await page.locator(".wr-tema.on .wr-bl").count() >= 4 && await page.locator(".wr-grao").count() === 1, "manchas de luz + camada de granulado");
+
+  // pausar pausa também o fundo
+  await page.getByTestId("wrapped-pausar").click();
+  ok((await pos()).estado === "paused", "ao pausar a story, o fundo também para");
+  await page.getByTestId("wrapped-pausar").click();
+  ok((await pos()).estado === "running", "ao continuar, o fundo volta a se mexer");
+
+  // brilhinhos só no tema "ondas"
+  await page.locator(".wr-list button").nth(3).click(); await page.waitForTimeout(300);
+  ok(await page.locator(".wr-tema.on .wr-bf").count() === 16 && (await page.locator(".wr-tema.on .wr-bf").first().evaluate(e => getComputedStyle(e).animationName)) === "wr-pisca", "tema 'ondas': 16 brilhinhos piscando");
+  await page.getByRole("button", { name: "Recomeçar" }).click(); await page.waitForTimeout(300);
+  ok(await page.locator(".wr-tema.on .wr-bf").count() === 0, "tema 'fogo': sem brilhinhos");
+
+  // texto escuro (tinta) sobre o fundo claro
+  const cores = await page.evaluate(() => { const c = s => getComputedStyle(document.querySelector(s)).color; return [c(".wr-slide.on .wr-big"), c(".wr-slide.on .wr-k"), c(".wr-top")]; });
+  ok(cores.every(c => c === "rgb(27, 15, 16)"), "título, subtítulo e topo usam a tinta escura (" + cores.join(" | ") + ")");
+
+  // o fundo cobre toda a story, e nenhuma imagem de terceiros entra
+  const cobre = await page.evaluate(() => { const a = document.querySelector(".wr-bgs").getBoundingClientRect(), b = document.querySelector(".wr-phone").getBoundingClientRect(); return a.left <= b.left && a.top <= b.top && a.right >= b.right && a.bottom >= b.bottom; });
+  ok(cobre, "o fundo cobre a story inteira (sem bordas vazias)");
+  ok(await page.locator(".wr-bgs img, .wr-bgs image").count() === 0 && !pedidos.some(u => /pinimg|pinterest/i.test(u)), "fundo desenhado só em CSS: nenhuma <img> e nenhum pedido ao Pinterest");
+
+  // contraste medido nos pixels: escondo todo o texto e, em cada story, o pixel mais escuro/claro do fundo ainda dá >= 4,5:1 com a tinta
+  await page.addStyleTag({ content: ".wr-slide,.wr-bars,.wr-top{visibility:hidden!important}" });
+  const piores = [];
+  for (let i = 0; i < 7; i++) {
+    await page.locator(".wr-list button").nth(i).click(); await page.waitForTimeout(1300);
+    const caixa = await page.getByTestId("wrapped-fone").boundingBox();
+    const png = (await page.screenshot({ clip: caixa })).toString("base64");
+    const pior = await page.evaluate(async ([b64, tinta]) => {
+      const img = new Image(); img.src = "data:image/png;base64," + b64; await img.decode();
+      const cv = document.createElement("canvas"); cv.width = img.width; cv.height = img.height;
+      const g = cv.getContext("2d"); g.drawImage(img, 0, 0);
+      const canal = v => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+      const lum = (r, gg, b) => 0.2126 * canal(r) + 0.7152 * canal(gg) + 0.0722 * canal(b);
+      const n = parseInt(tinta.slice(1), 16), lt = lum((n >> 16) & 255, (n >> 8) & 255, n & 255);
+      const d = g.getImageData(0, 0, cv.width, cv.height).data; let min = 99;
+      for (let y = 4; y < cv.height - 4; y += 5) for (let x = 4; x < cv.width - 4; x += 5) { const k = (y * cv.width + x) * 4, L = lum(d[k], d[k + 1], d[k + 2]); min = Math.min(min, (L + 0.05) / (lt + 0.05)); }
+      return Math.round(min * 100) / 100;
+    }, [png, INK]);
+    piores.push(pior);
+  }
+  ok(piores.every(v => v >= 4.5), "contraste real (pixels, com granulado) texto x fundo ≥ 4,5:1 nas 7 stories; pior de cada uma: " + piores.join(", "));
+  ok(!erros.length, "sem erro de página (fundos)"); await ctx.close();
+}
+
+// ── 7b) movimento reduzido: o fundo fica parado, mas continua lindo ───────────────────────────────────────────────────────
+{
+  const { ctx, page, erros } = await nova({ reduzir: true });
+  await page.getByTestId("wrapped-fone").waitFor({ timeout: 10000 });
+  const r = await page.evaluate(() => { const i = document.querySelector(".wr-tema.on .wr-bl i"), b = document.querySelector(".wr-tema.on .wr-bf"); return { anim: getComputedStyle(i).animationName, pisca: b ? getComputedStyle(b).animationName : "sem", vis: getComputedStyle(document.querySelector(".wr-tema.on")).visibility, bg: getComputedStyle(document.querySelector(".wr-tema.on")).backgroundColor }; });
+  ok(r.anim === "none" && r.vis === "visible" && r.bg !== "rgba(0, 0, 0, 0)", `movimento reduzido: manchas paradas (${r.anim}), fundo visível (${r.bg})`);
+  await page.locator(".wr-list button").nth(3).click(); await page.waitForTimeout(300);
+  ok((await page.locator(".wr-tema.on .wr-bf").first().evaluate(e => getComputedStyle(e).animationName)) === "none", "movimento reduzido: brilhinhos parados");
+  ok(!erros.length, "sem erro de página (movimento reduzido)"); await ctx.close();
 }
 
 await browser.close(); await servidor.close();
