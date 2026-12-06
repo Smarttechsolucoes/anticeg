@@ -217,8 +217,14 @@ const campoEm = (page, n, rotulo) => produto(page, n).getByLabel(rotulo, { exact
   const { ctx, page, erros } = await nova({ data: new Date("2026-12-10T12:00:00-03:00"), tela: { width: 360, height: 780 } });
   await page.goto(`http://localhost:${PORTA}/na-coreia/`, { waitUntil: "networkidle" }); await page.waitForTimeout(500);   // com barra no fim
   const corpo = await page.locator("body").innerText();
-  ok(/NA\s+COREIA/i.test(corpo) && await page.getByTestId("na-coreia-item").count() === 1, "/na-coreia mostra a página com o Personal Shopper");
-  ok(/ANTICEG SEOUL VERSION/i.test(await page.locator("h1").innerText()), "o título da capa tem o subtítulo 'antiCEG Seoul Version'");
+  ok(await page.getByTestId("na-coreia-item").count() === 1, "/na-coreia mostra a página com o Personal Shopper");
+  const tituloCapa = await page.locator("h1").innerText();
+  ok(/^ANTICEG\s+SEOUL VERSION$/i.test(tituloCapa.trim()) && !/NA\s+COREIA/i.test(tituloCapa), "o título da capa é 'antiCEG Seoul Version' (sem 'Na Coreia')");
+  ok(await page.evaluate(() => { const s = document.querySelector(".nc-hero h1 span").getBoundingClientRect(), h = document.querySelector(".nc-hero").getBoundingClientRect(); return s.left >= h.left && s.right <= h.right - 8; }), "celular de 360px: 'Seoul Version' cabe inteiro dentro da capa");
+  if (FOTOS) await page.locator(".nc-hero").screenshot({ path: `${FOTOS}/na-coreia-capa-celular.png` });
+  await page.setViewportSize({ width: 320, height: 700 }); await page.waitForTimeout(300);
+  ok(await page.evaluate(() => { const s = document.querySelector(".nc-hero h1 span").getBoundingClientRect(), h = document.querySelector(".nc-hero").getBoundingClientRect(); return s.left >= h.left && s.right <= h.right - 8 && document.documentElement.scrollWidth <= window.innerWidth; }), "celular pequeno de 320px: 'Seoul Version' cabe e não há rolagem lateral");
+  await page.setViewportSize({ width: 360, height: 780 });
   ok(await page.getByTestId("na-coreia-embreve").count() === 3, "os outros 3 cartões do passaporte aparecem como 'Em breve'");
   ok((await page.getByTestId("na-coreia-item").getAttribute("href")) === "/na-coreia/personal-shop" && /EM BREVE · abre 15\/12/i.test(corpo) && /15 dez a 3 jan/i.test(corpo), "o cartão leva ao formulário e diz 'EM BREVE · abre 15/12' com o período");
   ok(await page.getByTestId("na-coreia-cta").count() === 0 && await page.locator(".nc-hero a").count() === 0, "a capa não tem botão (o caminho para o Personal Shopper é o cartão 01)");
