@@ -170,7 +170,7 @@ function montarSlides(d, copiar, rotuloCopiar) {
         {c.top.map((x, i) => (
           <div key={x.nome} className="wr-pd in" data-testid="wrapped-carta" style={{ animationDelay: `${.26 + i * .09}s` }}>
             <span className="r">{i + 1}</span>
-            <div><b>{x.nome}</b><small>{plural(x.qtd, t.un[0], t.un[1])}</small></div>
+            <div><b>{x.nome}</b></div>
           </div>
         ))}
       </div>
@@ -188,7 +188,7 @@ function montarSlides(d, copiar, rotuloCopiar) {
         {d.cartas.map((c, i) => (
           <div key={c.nome} className="wr-pd in" data-testid="wrapped-carta" style={{ animationDelay: `${.26 + i * .09}s` }}>
             <span className="r">{i + 1}</span>
-            <div><b>{c.nome}</b><small>{plural(c.qtd, "unidade", "unidades")}</small></div>
+            <div><b>{c.nome}</b></div>
           </div>
         ))}
       </div>
