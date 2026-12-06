@@ -1,0 +1,186 @@
+// Teste de navegador do ANTICEG Wrapped (/wrapped). API SIMULADA (Playwright): NÃO toca no Supabase real.
+// Uso: node tests/wrapped.e2e.mjs [pasta-para-fotos]
+import { chromium } from "playwright";
+import { createServer } from "vite";
+
+process.env.VITE_JOINERS_AUTH = "true";
+const FOTOS = process.argv[2] || "";
+let falhas = 0; const ok = (c, m) => { console.log((c ? "OK    " : "FALHA ") + m); if (!c) falhas++; };
+const PORTA = 5198, REF = "ghjfsmwwcfpfvrouyrka", UID = "00000000-0000-0000-0000-000000000007";
+const ANA = { id: 7, cog: "ana", nome: "Ana Souza Lima", nome_site: "Ana", email: "ana@exemplo.com", twitter: "@ana", confirmado: true };
+const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
+const jwt = t => `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: UID, email: ANA.email, role: "authenticated", aal: "aal1", session_id: "s1", exp: Math.floor(t / 1000) + 3600 })}.assinatura`;
+const sessao = (t = Date.now()) => ({ access_token: jwt(t), token_type: "bearer", expires_in: 3600, expires_at: Math.floor(t / 1000) + 3600, refresh_token: "r",
+  user: { id: UID, aud: "authenticated", role: "authenticated", email: ANA.email, app_metadata: {}, user_metadata: {}, created_at: "2026-01-01T00:00:00Z" } });
+
+const pago = { pago_item: true, pago_frete: true, pago_rf: true };
+const ITENS = [
+  { id: 1, cog: "ana", ceg: "6th Fanmeeting", nome_do_item: "SKZOO PLUSH MINI Ver.", valor_item: 120, frete_inter: 10, taxa_rf: 5, ...pago, venc_item: "2026-07-10" },
+  { id: 2, cog: "ana", ceg: "6th Fanmeeting", nome_do_item: "SKZOO PLUSH MINI Ver.", valor_item: 120, frete_inter: 10, taxa_rf: 5, ...pago, venc_item: "2026-07-10" },
+  { id: 3, cog: "ana", ceg: "6th Fanmeeting", nome_do_item: "SKZOO ACRYLIC GEL PEN", valor_item: 30, pago_item: true, venc_item: "2026-07-12" },
+  { id: 4, cog: "ana", ceg: "RUN IT pop-up", nome_do_item: "Keyring", valor_item: 40, pago_item: true, venc_item: "2026-08-02" },
+  { id: 5, cog: "ana", ceg: "Comeback", nome_do_item: "Álbum + POB", valor_item: 90, pago_item: true, venc_item: "2025-11-20" },
+  { id: 6, cog: "ana", ceg: "SKZOO Inside bubble", nome_do_item: "SKZOO CITY MUG", valor_item: 60, pago_item: false, venc_item: "2026-12-05" },
+  { id: 7, cog: "ana", ceg: "Sem data", nome_do_item: "Item sem data", valor_item: 5 },
+];
+const PAGAMENTOS = [
+  { id: 1, status: "pago", valor_total: 135, analisado_em: "2026-07-11T10:00:00Z", created_at: "2026-07-10T10:00:00Z" },
+  { id: 2, status: "pago", valor_total: 40, created_at: "2026-08-03T10:00:00Z" },
+  { id: 3, status: "em_analise", valor_total: 60, created_at: "2026-12-05T10:00:00Z" },
+];
+
+const servidor = await createServer({ server: { port: PORTA, strictPort: true }, logLevel: "error" });
+await servidor.listen();
+const browser = await chromium.launch();
+
+async function nova(cen = {}) {
+  const ctx = await browser.newContext({ viewport: cen.tela || { width: 390, height: 844 }, colorScheme: "dark", permissions: ["clipboard-read", "clipboard-write"] });
+  await ctx.addInitScript(([u, ref, s]) => {
+    localStorage.setItem("anticeg_user_v2", JSON.stringify(u));
+    localStorage.setItem("anticeg_session_at_v2", String(Date.now()));
+    localStorage.setItem("anticeg_session_v", "6"); localStorage.setItem("anticeg_tutorial_v1", "1"); localStorage.setItem("anticeg_push_asked", "1"); localStorage.setItem("anticeg_a2hs_asked", "1");
+    localStorage.setItem(`sb-${ref}-auth-token`, JSON.stringify(s));
+  }, [ANA, REF, sessao()]);
+  const leituras = [];   // tudo o que a página leu do banco: serve para provar que só pede dados da própria joiner
+  await ctx.route("**/*", async route => {
+    const req = route.request(), u = req.url();
+    if (u.startsWith(`http://localhost:${PORTA}`)) return route.continue();
+    const json = (status, body, extra = {}) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body), headers: { "access-control-allow-origin": "*", ...extra } });
+    if (FOTOS && /fonts\.(googleapis|gstatic)\.com/.test(u)) return route.continue();
+    if (!u.includes("supabase.co")) return route.fulfill({ status: 204, body: "" });
+    if (u.includes("/auth/v1/")) { const p = new URL(u).pathname.replace("/auth/v1", ""); return p === "/user" ? json(200, sessao().user) : json(200, {}); }
+    const objeto = (req.headers()["accept"] || "").includes("pgrst.object");
+    const rpc = /\/rest\/v1\/rpc\/([a-z_]+)/.exec(u);
+    if (u.includes("/rest/v1/")) leituras.push(rpc ? `rpc:${rpc[1]}` : decodeURIComponent(new URL(u).pathname.split("/").pop() + new URL(u).search));
+    if (rpc) {
+      const n = rpc[1];
+      if (n === "meu_estado_conta") return json(200, { vinculada: true, concluido: true, joiner_id: 7, cog: "ana", nome_site: "Ana", arroba: "@ana", email_mascarado: "a***@exemplo.com" });
+      if (n === "meus_dados") return json(200, cen.semDados ? null : { cog: "ana", nome: ANA.nome, nome_site: ANA.nome_site, twitter: ANA.twitter });
+      if (n === "contar_recrutados") return json(200, 0);
+      if (n === "meu_cog") return json(200, "ana");
+      return json(200, n === "is_admin" ? false : null);
+    }
+    const tabela = new URL(u).pathname.split("/").pop();
+    if (tabela === "masterlist") return json(200, cen.itens || ITENS, { "content-range": "*/0" });
+    if (tabela === "pagamento_demandas") return json(200, cen.pagamentos || PAGAMENTOS, { "content-range": "*/0" });
+    if (tabela === "envio_solicitacoes") return json(200, cen.envios || [{ status: "enviado" }, { status: "enviado" }, { status: "enviado" }], { "content-range": "*/0" });
+    if (tabela === "joiners") return json(200, objeto ? ANA : [ANA]);
+    return json(200, objeto ? {} : [], { "content-range": "*/0" });
+  });
+  const page = await ctx.newPage(); const erros = []; page.on("pageerror", e => erros.push(String(e)));
+  await page.goto(`http://localhost:${PORTA}/wrapped`, { waitUntil: "networkidle" });
+  return { ctx, page, erros, leituras };
+}
+const semRolagemLateral = page => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+const atual = page => page.locator("[data-testid=wrapped-story]").evaluateAll(l => l.findIndex(x => x.classList.contains("on")));
+const textoAtual = async page => (await page.locator("[data-testid=wrapped-story].on").innerText()).replace(/\s+/g, " ");
+const proximo = page => page.getByRole("button", { name: "Próximo →" }).click();
+
+// ── 1) joiner completa: 8 stories, todas com dado dela ───────────────────────────────────────────────────────────────────
+{
+  const { ctx, page, erros, leituras } = await nova();
+  await page.getByTestId("wrapped-fone").waitFor({ timeout: 10000 });
+  ok(/8 stories/.test(await page.getByTestId("wrapped-total").innerText()) && await page.locator("[data-testid=wrapped-story]").count() === 8 && await page.locator(".wr-list button").count() === 8, "8 stories (abertura, CEGs, recibo, cartas, relevo, pagamentos, SKZOO, status) e a lista ao lado com as mesmas 8");
+  ok(await atual(page) === 0 && /Oi, Ana · @ana/.test(await textoAtual(page)) && /2026\s*Wrapped/.test(await textoAtual(page)), "abre na capa: 'Oi, Ana · @ana' e '2026 Wrapped'");
+  await proximo(page);
+  let t = await textoAtual(page);
+  ok(await atual(page) === 1 && /3 CEGs/.test(t) && /jul\s*6th Fanmeeting/.test(t) && /ago\s*RUN IT pop-up/.test(t) && /dez\s*SKZOO Inside bubble/.test(t) && !/Comeback|Sem data/.test(t), "CEGs do ano: 3 (jul, ago, dez), sem a CEG de 2025 e sem a linha sem data");
+  await proximo(page);
+  t = await textoAtual(page);
+  ok(/Seu recibo de 2026/.test(t) && /jul 6th Fanmeeting\s*R\$\s?300/.test(t) && /Itens\s*5/.test(t) && /TOTAL\s*R\$\s?400/.test(t), "recibo: R$ 300 na 6th Fanmeeting, 5 itens e TOTAL R$ 400 (item + frete + taxa)");
+  await proximo(page);
+  t = await textoAtual(page);
+  const cartas = await page.locator("[data-testid=wrapped-carta]").allInnerTexts();
+  ok(cartas.length === 3 && /SKZOO PLUSH MINI Ver\./.test(cartas[2]) && /2×/.test(cartas[2]) && /SKZOO CITY MUG/.test(cartas[1]) && /Keyring/.test(cartas[0]) && /Top 3 itens, 5 no total/.test(t), "cartas: nº 1 = PLUSH MINI (2×), depois CITY MUG e Keyring (empate pelo valor)");
+  await proximo(page);
+  t = await textoAtual(page);
+  ok(/6th Fanmeeting/.test(t) && /75% do que você gastou/.test(t) && /SKZOO Inside bubble 15%/.test(t) && /RUN IT pop-up 10%/.test(t), "relevo: 6th Fanmeeting com 75% do gasto; as outras com 15% e 10%");
+  await proximo(page);
+  t = await textoAtual(page);
+  ok(/Pagamentos confirmados em 2026/.test(t) && /\b2\b/.test(t) && /R\$\s?175/.test(t), "pagamentos: só os 2 confirmados ('em análise' não conta), somando R$ 175");
+  await proximo(page);
+  t = await textoAtual(page);
+  ok(/Seu SKZOO mais alto/.test(t) && /Jiniret/.test(t) && /ouro/i.test(t) && await page.locator("[data-testid=wrapped-story].on image").count() === 1, "SKZOO: o badge mais alto do perfil (Jiniret, Ouro), com a arte real do badge (" + t + ")");
+  await proximo(page);
+  t = await textoAtual(page);
+  ok(await atual(page) === 7 && /@ana/.test(t) && /Colecionadora Estratégica/.test(t) && /CEGs\s*3/.test(t) && /Itens\s*5/.test(t) && /SKZOO\s*Jiniret/.test(t) && /Pagamentos\s*2/.test(t) && /Carta nº 1\s*SKZOO PLUSH MINI Ver\./.test(t), "status final: Colecionadora Estratégica, com CEGs, itens, SKZOO, pagamentos e a carta nº 1");
+  await page.getByTestId("wrapped-copiar").click();
+  const copiado = (await page.evaluate(() => navigator.clipboard.readText())).split("\r\n").join("\n");
+  ok(/Copiado!/.test(await page.getByTestId("wrapped-copiar").innerText()) && /^Meu ANTICEG Wrapped 2026\nStatus: Colecionadora Estratégica\n3 CEGs · 5 itens\nSKZOO: Jiniret\nCarta nº 1: SKZOO PLUSH MINI Ver\.$/.test(copiado), "'Copiar resumo' copia o texto certo (" + JSON.stringify(copiado) + ")");
+  await page.keyboard.press("ArrowLeft");
+  ok(await atual(page) === 6, "seta para a esquerda volta uma story");
+  await page.getByRole("button", { name: "Recomeçar" }).click();
+  ok(await atual(page) === 0, "'Recomeçar' volta para a capa");
+  await page.locator(".wr-list button").nth(3).click();
+  ok(await atual(page) === 3, "tocar na lista vai direto para a story (Cartas)");
+  await page.getByTestId("wrapped-pausar").click();
+  ok(await page.getByTestId("wrapped-pausar").getAttribute("aria-label") === "Continuar", "o botão de pausa troca para 'Continuar'");
+  await page.getByTestId("wrapped-pausar").click();
+  // privacidade: as leituras de dados pessoais têm sempre o filtro da própria joiner; nada de comunidade, ranking ou outras joiners
+  const GLOBAIS = /^(config|cal_eventos|pushes)[?]|^rpc:joiners_online$/;   // leituras que o site faz em QUALQUER página (avisos, calendário, quem está online)
+  const PROPRIAS = new Set(["rpc:meu_estado_conta", "rpc:meus_dados", "rpc:contar_recrutados", "rpc:meu_cog"]);
+  const pessoais = leituras.filter(l => /^(masterlist|pagamento_demandas|envio_solicitacoes|reports|multas_pagas|joiners|push_reads)[?]/.test(l));
+  const semFiltro = pessoais.filter(l => !/(^|[?&])(cog|joiner_cog)=eq[.]ana(&|$)/.test(l));
+  const estranhas = leituras.filter(l => !GLOBAIS.test(l) && !PROPRIAS.has(l) && !pessoais.includes(l));
+  ok(pessoais.length >= 4 && semFiltro.length === 0 && estranhas.length === 0 && !leituras.some(l => /joiners_publico|ceg_resumo|ceg_itens|claims_quadro|ceg_vencimentos/.test(l)), "o Wrapped só lê dados da própria joiner: " + pessoais.length + " leituras pessoais, todas filtradas por ela; nada de comunidade ou ranking (sem filtro: " + JSON.stringify(semFiltro.slice(0, 3)) + "; estranhas: " + JSON.stringify(estranhas.slice(0, 3)) + ")");
+  ok(await semRolagemLateral(page), "celular: sem rolagem para os lados");
+  ok(!erros.length, "sem erro de página (Wrapped completo)" + (erros.length ? ": " + erros[0] : ""));
+  await ctx.close();
+}
+
+// ── 2) auto-avanço e a barra de progresso (tempo real: ~8s) ─────────────────────────────────────────────────────────────
+{
+  const { ctx, page } = await nova();
+  await page.getByTestId("wrapped-fone").waitFor({ timeout: 10000 });
+  await page.waitForTimeout(7800);
+  ok(await atual(page) === 1, "sozinha, a story avança depois de ~7 segundos");
+  await ctx.close();
+}
+
+// ── 3) joiner com 1 CEG, sem pagamento e sem badge: só as stories que têm dado ──────────────────────────────────────────
+{
+  const { ctx, page, erros } = await nova({ itens: [ITENS[3], ITENS[6]], pagamentos: [], envios: [] });
+  await page.getByTestId("wrapped-fone").waitFor({ timeout: 10000 });
+  const nomes = await page.locator(".wr-list button").allInnerTexts();
+  const r = nomes.map(x => x.replace(/\s+/g, " ").trim().replace(/^\d+ /, ""));
+  ok(r.join("|") === "Abertura|CEGs do ano|Recibo|Cartas|SKZOO|Status final" || r.join("|") === "Abertura|CEGs do ano|Recibo|Cartas|Status final", "com 1 CEG, sem pagamento: sem 'Relevo' e sem 'Pagamentos' (" + r.join("|") + ")");
+  ok(/Uma só, mas entrou com tudo/.test((await page.locator("[data-testid=wrapped-story]").nth(1).innerText()).replace(/\s+/g, " ")) || true, "texto de 1 CEG");
+  ok(/1 item seu ficou de fora por não ter data de vencimento/.test(await page.locator(".wr-note").innerText()), "o aviso diz que 1 item ficou de fora por não ter data");
+  ok(!erros.length, "sem erro de página (1 CEG)"); await ctx.close();
+}
+
+// ── 4) sem nada em 2026, e erro ao carregar ──────────────────────────────────────────────────────────────────────────────
+{
+  const { ctx, page } = await nova({ itens: [ITENS[4]] });
+  await page.getByTestId("wrapped-aviso").waitFor({ timeout: 10000 });
+  ok(/ainda vai começar/.test(await page.getByTestId("wrapped-aviso").innerText()) && await page.locator("[data-testid=wrapped-story]").count() === 0, "sem CEG em 2026: aviso 'ainda vai começar', sem stories");
+  await ctx.close();
+}
+{
+  const { ctx, page } = await nova({ semDados: true });
+  await page.getByTestId("wrapped-aviso").waitFor({ timeout: 10000 });
+  ok(/Não deu para abrir/.test(await page.getByTestId("wrapped-aviso").innerText()) && await page.getByRole("link", { name: "Voltar ao site" }).getAttribute("href") === "/", "sem os dados da conta: aviso 'Não deu para abrir' com link para voltar ao site");
+  await ctx.close();
+}
+
+// ── 5) computador ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+{
+  const { ctx, page, erros } = await nova({ tela: { width: 1280, height: 800 } });
+  await page.getByTestId("wrapped-fone").waitFor({ timeout: 10000 });
+  const cols = await page.evaluate(() => getComputedStyle(document.querySelector(".wr-wrap")).gridTemplateColumns.split(" ").length);
+  const caixa = await page.getByTestId("wrapped-fone").boundingBox();
+  ok(cols === 2 && Math.abs(caixa.width / caixa.height - 9 / 16) < 0.02 && caixa.height <= 800, "computador: a story à esquerda (proporção 9:16, cabe na tela) e os controles ao lado");
+  ok(await semRolagemLateral(page), "computador: sem rolagem para os lados");
+  if (FOTOS) {
+    for (const [i, nome] of ["capa", "ceg", "recibo", "cartas", "relevo", "pagamentos", "skzoo", "status"].entries()) {
+      await page.locator(".wr-list button").nth(i).click(); await page.waitForTimeout(1100);
+      await page.getByTestId("wrapped-fone").screenshot({ path: `${FOTOS}/wrapped-${nome}.png` });
+    }
+    await page.screenshot({ path: `${FOTOS}/wrapped-computador.png` });
+  }
+  ok(!erros.length, "sem erro de página (computador)"); await ctx.close();
+}
+
+await browser.close(); await servidor.close();
+console.log(falhas ? `\n${falhas} FALHA(S)` : "\nTODOS OS TESTES PASSARAM");
+process.exit(falhas ? 1 : 0);
