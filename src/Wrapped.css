@@ -123,6 +123,33 @@
 @keyframes wr-bob{to{translate:0 -7px}}
 .wr-shipnome{font-size:clamp(40px,17vw,80px);font-size:clamp(40px,17cqw,80px);text-align:center;line-height:1;letter-spacing:-.04em;white-space:nowrap;margin-top:6px}
 .wr-shipmem{margin:8px 0 0;text-align:center;font-weight:800;font-size:clamp(16px,5.4vw,22px);font-size:clamp(16px,5.4cqw,22px);overflow-wrap:anywhere}
+/* claim twins: pergunta + toque para revelar; depois o @ enorme, os dois SKZOOs, até 3 coincidências e o card para compartilhar (o @ sai oculto por padrão) */
+.wr-rev{width:100%;min-height:64px;border-radius:99px;border:0;background:var(--tinta);color:#fff;font-family:Nunito,system-ui,sans-serif;font-weight:1000;font-size:22px;letter-spacing:-.02em;box-shadow:5px 5px 0 rgba(255,255,255,.7)}
+.wr-rev:active{translate:2px 2px;box-shadow:3px 3px 0 rgba(255,255,255,.7)}
+.wr-twina{text-align:center;color:var(--tinta);line-height:1;letter-spacing:-.04em;margin:6px 0 0;overflow-wrap:anywhere}
+.wr-twina.l1{font-size:clamp(36px,14vw,64px);font-size:clamp(36px,14cqw,64px)}
+.wr-twina.l2{font-size:clamp(30px,10vw,46px);font-size:clamp(30px,10cqw,46px)}
+.wr-twina.l3{font-size:clamp(26px,8vw,36px);font-size:clamp(26px,8cqw,36px)}
+.wr-twina.l4{font-size:clamp(22px,6.4vw,28px);font-size:clamp(22px,6.4cqw,28px)}
+.wr-twinfoto{display:flex;justify-content:center;margin:8px 0 4px}
+.wr-tw{position:relative;margin:0;flex:none;width:min(30vw,128px);width:min(30cqw,128px);text-align:center}
+.wr-tw.b{margin-left:-3vw;margin-left:-3cqw;margin-top:4vw;margin-top:4cqw}
+.wr-tw .wr-skd{border-width:3px;box-shadow:4px 4px 0 var(--tinta)}
+.wr-tw.b .wr-skd{rotate:6deg;animation-duration:5s;animation-delay:-2s}
+.wr-skd.espelho img{transform:scaleX(-1)}
+.wr-skq{display:grid;place-items:center;width:100%;height:100%;font-family:Nunito,system-ui,sans-serif;font-weight:1000;font-size:40px;color:var(--tinta)}
+.wr-acc{position:absolute;top:-4px;z-index:2;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:15px;line-height:1;border:2.5px solid var(--tinta);color:var(--tinta)}
+.wr-acc.a{left:-2px;background:var(--lime)}
+.wr-acc.b{right:-2px;background:var(--pink)}
+.wr-tw figcaption{margin-top:6px;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--tinta)}
+.wr-cos{list-style:none;margin:8px 0 12px;padding:0;display:flex;flex-direction:column;gap:7px}
+.wr-co{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:start;padding:9px 13px;border-radius:14px;background:rgba(11,11,14,.86);border:1px solid #ffffff2e;backdrop-filter:blur(6px);color:var(--ink);font-size:14px;font-weight:600;line-height:1.35;overflow-wrap:anywhere}
+.wr-co::before{content:"✦";color:var(--lime)}
+.wr-share{display:flex;gap:8px}
+.wr-share .wr-cp{flex:1;margin-top:0;padding:0 8px;font-size:14px}
+.wr-cp.alt{background:rgba(255,255,255,.55);color:var(--tinta);border:1px solid rgba(27,15,16,.35)}
+.wr-cp.alt[aria-pressed=true]{background:#fff;box-shadow:inset 0 0 0 2px var(--tinta)}
+.wr-fine{font-size:12px;font-weight:600;margin:8px 0 0;text-align:center;color:var(--tinta)}
 /* avisos (carregando, vazio, erro) */
 .wr-msg{max-width:480px;margin:0 auto;padding:18vh 20px 40px;text-align:center}
 .wr-msg h1{font-family:Nunito,system-ui,sans-serif;font-weight:1000;font-size:clamp(34px,8vw,48px);line-height:1.02;letter-spacing:-.035em;margin:0 0 12px}

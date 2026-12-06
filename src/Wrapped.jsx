@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./Wrapped.css";
-import { carregarDadosPrivados } from "./joinerAuth.js";
+import { carregarDadosPrivados, claimsDaComunidade } from "./joinerAuth.js";
 import { montarWrapped, resumoParaCopiar, ANO_WRAPPED } from "./wrappedDados.js";
 import { TEMAS, TEMA_DA_STORY } from "./wrappedTemas.js";
 import { SKZOO_IMG } from "./wrappedShipImgs.js";
+import { SKZOO_DO_MEMBRO } from "./wrappedShips.js";
+import { twinDe, participantesDeLinhas, textoDoCard } from "./wrappedTwins.js";
 
-// ANTICEG Wrapped (/wrapped): a retrospectiva da própria joiner, em stories. Só dados dela; nada de outras joiners.
+// ANTICEG Wrapped (/wrapped): a retrospectiva da própria joiner, em stories. Os dados são dela; a ÚNICA leitura da comunidade é a story Claim Twins
+// (wrappedTwins.js), que mostra só o @ da twin, os dois membros e até 3 coincidências.
 const DUR = 7000;   // tempo de cada story
 const CATC = ["#d4ff5a", "#ff8fc8", "#26b7c9", "#989cfb", "#f8715f", "#cff6fc"];
 const TIER = { ouro: "Ouro", prata: "Prata", bronze: "Bronze" };
@@ -105,8 +108,68 @@ function Fundo({ ativo, usados }) {
   );
 }
 
+// ── Claim Twins: quem deu claim mais parecido com o seu ──────────────────────────────────────────────────────────────────
+// Abre com a pergunta e só mostra o @ depois de um toque (o player espera o toque: a story não passa sozinha). O card para compartilhar sai com o @ OCULTO por padrão.
+const tamanhoDoArroba = n => (n <= 9 ? "l1" : n <= 13 ? "l2" : n <= 18 ? "l3" : "l4");
+function TwinsStory({ twin, ano, revelada, onRevelar }) {
+  const [mostrarArroba, setMostrarArroba] = useState(false);
+  const [rotulo, setRotulo] = useState("Copiar card");
+  const copiarCard = async e => {
+    e.stopPropagation();
+    try { await navigator.clipboard.writeText(textoDoCard(twin, ano, mostrarArroba)); setRotulo("Copiado!"); }
+    catch { setRotulo("Não deu para copiar aqui"); }
+  };
+  const alternarArroba = e => { e.stopPropagation(); setMostrarArroba(v => !v); setRotulo("Copiar card"); };
+
+  if (!revelada) return (<>
+    <p className="wr-k in">Claim Twins</p>
+    <div className="wr-d wr-mid in" style={{ animationDelay: ".1s" }} data-testid="wrapped-twins-pergunta">Quem deu claim igualzinho a você em {ano}?</div>
+    <div className="wr-grow" />
+    <button type="button" className="wr-rev in" style={{ animationDelay: ".3s" }} data-testid="wrapped-twins-revelar" onClick={e => { e.stopPropagation(); onRevelar(); }}>Toque para revelar</button>
+    <p className="wr-sm in" style={{ animationDelay: ".4s", textAlign: "center", marginInline: "auto" }}>Comparamos os claims de todas as joiners da ANTICEG.</p>
+  </>);
+
+  if (twin.estado !== "twin") return (<>
+    <p className="wr-k in" style={{ textAlign: "center" }}>Claim Twins</p>
+    <div className="wr-grow" />
+    <div className="wr-d wr-mid in" style={{ textAlign: "center" }} data-testid="wrapped-twins-misterio">Sua twin ainda tá no mistério 👀</div>
+    <p className="wr-sm in" style={{ animationDelay: ".15s", textAlign: "center", marginInline: "auto" }}>Ainda não achamos alguém com claims parecidos o bastante com os seus.</p>
+    <div className="wr-grow" />
+  </>);
+
+  const { voce, twin: dela } = twin.membros;
+  const mesmo = !!voce && voce === dela;
+  return (<>
+    <p className="wr-k in" style={{ textAlign: "center", marginBottom: 2 }}>Claim Twins</p>
+    <p className="wr-sm in" style={{ animationDelay: ".05s", textAlign: "center", margin: "0 auto" }}>Sua claim twin é…</p>
+    <div className={`wr-d wr-twina ${tamanhoDoArroba(twin.twin.arroba.length + 1)} in`} style={{ animationDelay: ".12s" }} data-testid="wrapped-twins-arroba">@{twin.twin.arroba}</div>
+    {twin.selo === "verdadeira" && <span className="wr-pill in" style={{ animationDelay: ".18s", marginTop: 6 }} data-testid="wrapped-twins-selo">Twins de verdade</span>}
+    <div className="wr-twinfoto in" style={{ animationDelay: ".24s" }} data-testid="wrapped-twins-skzoos">
+      {[["Você", voce], ["Sua twin", dela]].map(([quem, membro], i) => {
+        const skzoo = membro ? SKZOO_DO_MEMBRO[membro] : null;
+        return (
+          <figure key={quem} className={`wr-tw${i ? " b" : ""}`}>
+            <div className={`wr-skd${mesmo && i ? " espelho" : ""}`}>{skzoo ? <img src={SKZOO_IMG[skzoo]} alt={skzoo} draggable="false" /> : <span className="wr-skq">?</span>}</div>
+            {mesmo && <span className={`wr-acc ${i ? "b" : "a"}`} aria-hidden="true">{i ? "♥" : "★"}</span>}
+            <figcaption>{quem}</figcaption>
+          </figure>
+        );
+      })}
+    </div>
+    <ul className="wr-cos" data-testid="wrapped-twins-coincidencias">
+      {twin.coincidencias.map((f, i) => <li key={f} className="wr-co in" style={{ animationDelay: `${.3 + i * .08}s` }}>{f}</li>)}
+    </ul>
+    <div className="wr-grow" />
+    <div className="wr-share in" style={{ animationDelay: ".5s" }}>
+      <button type="button" className="wr-cp alt" aria-pressed={mostrarArroba} data-testid="wrapped-twins-alternar" onClick={alternarArroba}>{mostrarArroba ? "Esconder @" : "Mostrar @"}</button>
+      <button type="button" className="wr-cp" data-testid="wrapped-twins-copiar" onClick={copiarCard}>{rotulo}</button>
+    </div>
+    <p className="wr-fine in" style={{ animationDelay: ".55s" }} data-testid="wrapped-twins-aviso">{mostrarArroba ? "O @ vai aparecer no card." : "No card, o @ fica oculto."}</p>
+  </>);
+}
+
 // ── as stories (só as que têm dado de verdade; as demais nem entram) ───────────────────────────────────────────────────
-function montarSlides(d, copiar, rotuloCopiar) {
+function montarSlides(d, copiar, rotuloCopiar, twinUI = {}) {
   const nCegs = d.cegs.length;
   const S = [];
 
@@ -157,7 +220,10 @@ function montarSlides(d, copiar, rotuloCopiar) {
     <div className="wr-grow" />
     <p className="wr-sm in" style={{ animationDelay: ".46s", textAlign: "center", marginInline: "auto" }}>Os dois membros que você mais deu claim em {d.ano}.</p>
   </>) };
-  if (slideShip && !d.categorias.some(c => c.tipo === "photocard")) S.push(slideShip);
+  // claim twins: logo depois do ship. Só existe se a leitura da comunidade deu certo (twin = "misterio" também conta; falha de leitura = sem story)
+  const slideTwins = !d.twin ? null : { chave: "twins", dot: "#ff8fc8", lab: "Claim Twins", h: <TwinsStory twin={d.twin} ano={d.ano} revelada={!!twinUI.revelada} onRevelar={twinUI.revelar} /> };
+  const empurrarShipETwins = () => { if (slideShip) S.push(slideShip); if (slideTwins) S.push(slideTwins); };
+  if (!d.categorias.some(c => c.tipo === "photocard")) empurrarShipETwins();
 
   // top 3 por tipo de produto: uma story para cada tipo em que ela tem itens
   d.categorias.forEach(c => {
@@ -175,7 +241,7 @@ function montarSlides(d, copiar, rotuloCopiar) {
         ))}
       </div>
     </>) });
-    if (slideShip && c.tipo === "photocard") S.push(slideShip);
+    if (c.tipo === "photocard") empurrarShipETwins();
   });
 
   // quem não tem nenhum item que se encaixe nos tipos fica com o top 3 geral
@@ -250,7 +316,8 @@ function Stories({ d }) {
   const [idx, setIdx] = useState(0);
   const [pausado, setPausado] = useState(false);
   const [rotuloCopiar, setRotuloCopiar] = useState("Copiar resumo para os stories");
-  const est = useRef({ idx: 0, elapsed: 0, t0: 0, pausado: false });
+  const [twinRevelada, setTwinRevelada] = useState(false);
+  const est = useRef({ idx: 0, elapsed: 0, t0: 0, pausado: false, espera: false });   // espera: a story de Twins aguarda o toque para revelar
   const barras = useRef([]);
   const fone = useRef(null);
   const toque = useRef({ timer: 0, segurou: false });
@@ -260,8 +327,10 @@ function Stories({ d }) {
     try { await navigator.clipboard.writeText(resumoParaCopiar(d)); setRotuloCopiar("Copiado!"); }
     catch { setRotuloCopiar("Não deu para copiar aqui"); }
   }, [d]);
-  const slides = useMemo(() => montarSlides(d, copiar, rotuloCopiar), [d, copiar, rotuloCopiar]);
+  const revelarTwin = useCallback(() => setTwinRevelada(true), []);
+  const slides = useMemo(() => montarSlides(d, copiar, rotuloCopiar, { revelada: twinRevelada, revelar: revelarTwin }), [d, copiar, rotuloCopiar, twinRevelada, revelarTwin]);
   const total = slides.length;
+  useEffect(() => { est.current.espera = slides[Math.min(idx, total - 1)].chave === "twins" && !twinRevelada; }, [slides, idx, total, twinRevelada]);
   const usados = useMemo(() => [...new Set(slides.map(x => TEMA_DA_STORY[x.chave]))], [slides]);
   const tema = TEMA_DA_STORY[slides[Math.min(idx, total - 1)].chave];
 
@@ -277,7 +346,7 @@ function Stories({ d }) {
     est.current.t0 = performance.now();
     const tick = agora => {
       const e = est.current;
-      if (!e.pausado) e.elapsed += Math.min(agora - e.t0, 100);   // aba escondida não pula stories
+      if (!e.pausado && !e.espera) e.elapsed += Math.min(agora - e.t0, 100);   // aba escondida não pula stories; a de Twins espera o toque
       e.t0 = agora;
       const p = Math.min(1, e.elapsed / DUR);
       barras.current.forEach((b, k) => { if (b) b.style.width = (k < e.idx ? 100 : k === e.idx ? p * 100 : 0) + "%"; });
@@ -348,19 +417,33 @@ function Stories({ d }) {
         <div className="wr-list">
           {slides.map((s, i) => <button key={s.lab} type="button" aria-current={i === idx} onClick={() => ir(i)}><span>{i + 1}</span><span>{s.lab}</span><i className="wr-sw" style={{ background: s.dot }} /></button>)}
         </div>
-        <p className="wr-note">Só você vê esta página, e nenhum valor em reais aparece nas stories.{d.semData > 0 ? ` ${plural(d.semData, "item seu ficou", "itens seus ficaram")} de fora por não ter${d.semData === 1 ? "" : "m"} data de vencimento.` : ""}</p>
+        <p className="wr-note">Só você vê esta página, e nenhum valor em reais aparece nas stories.{d.twin ? " A story Claim Twins compara os claims de todas as joiners da ANTICEG e mostra o @ da sua twin." : ""}{d.semData > 0 ? ` ${plural(d.semData, "item seu ficou", "itens seus ficaram")} de fora por não ter${d.semData === 1 ? "" : "m"} data de vencimento.` : ""}</p>
       </section>
     </main>
   );
 }
 
 // ── carregamento ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+const TEMPO_TWINS = 6000;   // a story de Twins não pode atrasar a abertura do Wrapped: se a comunidade demorar mais que isto, ela simplesmente não entra
+/** O resultado de twinDe() para esta joiner, ou null se a leitura da comunidade falhou (função ausente, sem login, demora): nesse caso não há story, e não "mistério". */
+async function carregarTwin(cog, buscar = claimsDaComunidade) {
+  let timer;
+  try {
+    const linhas = await Promise.race([buscar(), new Promise(r => { timer = setTimeout(() => r(null), TEMPO_TWINS); })]);
+    return linhas ? twinDe(participantesDeLinhas(linhas), String(cog).trim().toLowerCase()) : null;
+  } catch { return null; }
+  finally { clearTimeout(timer); }
+}
+
 async function carregar(carregarBadges) {
   const priv = await carregarDadosPrivados();
   if (!priv || !priv.joiner || !priv.joiner.cog) return { fase: "erro" };
   const { joiner, itens } = priv;
-  const badges = carregarBadges ? await Promise.resolve(carregarBadges(joiner.cog, itens)).catch(() => []) : [];
-  return { fase: "pronto", dados: montarWrapped({ joiner, itens, badges, ano: ANO_WRAPPED }) };
+  const [badges, twin] = await Promise.all([
+    carregarBadges ? Promise.resolve(carregarBadges(joiner.cog, itens)).catch(() => []) : [],
+    carregarTwin(joiner.cog),
+  ]);
+  return { fase: "pronto", dados: { ...montarWrapped({ joiner, itens, badges, ano: ANO_WRAPPED }), twin } };
 }
 
 function Aviso({ titulo, texto }) {

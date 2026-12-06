@@ -43,5 +43,5 @@ test("cada tema tem manchas válidas (posição, tamanho e movimento)", () => {
 
 test("toda story aponta para um tema que existe", () => {
   for (const [story, tema] of Object.entries(TEMA_DA_STORY)) assert.ok(TEMAS[tema], `${story} -> ${tema}`);
-  assert.deepEqual(Object.keys(TEMA_DA_STORY), ["abertura", "cegs", "recibo", "photocards", "ship", "pelucias", "roupas", "chaveiros", "itens", "relevo", "skzoo", "status"]);
+  assert.deepEqual(Object.keys(TEMA_DA_STORY), ["abertura", "cegs", "recibo", "photocards", "ship", "twins", "pelucias", "roupas", "chaveiros", "itens", "relevo", "skzoo", "status"]);
 });

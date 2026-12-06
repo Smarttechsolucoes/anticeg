@@ -1,7 +1,8 @@
-// ANTICEG Wrapped, CLAIM TWINS: entre as joiners que ACEITARAM participar, acha quem tem a coleção de claims mais parecida com a de cada uma.
-// Funções puras, sem rede e sem banco. Quem chama (hoje só testes; amanhã a função do servidor) entrega, para cada participante, as linhas da
-// masterlist DELA agrupadas pelo cadastro atual (id), e por isso uma troca de @ durante o ano não separa a coleção. Nada aqui é feito no navegador:
-// o navegador nunca recebe as linhas das outras joiners, só o resultado de twinDe() (o @ da twin, os dois membros e até 3 coincidências).
+// ANTICEG Wrapped, CLAIM TWINS: entre todas as joiners (decisão da dona em 06/12: todas autorizam aparecer), acha quem tem a coleção de claims mais parecida com a de cada uma.
+// Funções puras, sem rede e sem banco. RODA NO NAVEGADOR: a tela (Wrapped.jsx) recebe de wrapped_claims_comunidade() (supabase/sql/wrapped_twins.sql) uma linha por
+// claim de 2026 de todas as joiners (cadastro, @, CEG, nome do item, vencimentos, status; sem valor, pagamento nem dado pessoal: o mesmo que a lista de cada CEG
+// já mostra à comunidade), agrupa por cadastro atual (participantesDeLinhas: uma troca de @ durante o ano não separa a coleção) e pede twinDe().
+// O que a tela MOSTRA é só o resultado de twinDe(): o @ da twin, os dois membros e até 3 coincidências. As linhas das outras joiners não vão para a tela.
 //
 // Regras (as da dona do produto):
 //   1. Vale o claim confirmado do ano (linhasDoAno); cancelado, "Disponível" e linha que não é produto (frete, taxa...) ficam de fora.
@@ -99,6 +100,23 @@ export function comparar(a, b) {
   };
 }
 
+/**
+ * Junta as linhas que o servidor devolve (uma por claim, de todas as joiners: { cadastro, arroba, ceg, nome_do_item, venc_*, status }) em participantes,
+ * UM por cadastro, para a troca de @ não dividir a coleção de ninguém. `cadastro` vem em minúsculas do servidor; o @ mostrado é o de hoje.
+ */
+export function participantesDeLinhas(linhas) {
+  const por = new Map();
+  for (const r of linhas || []) {
+    const id = txt(r && r.cadastro).toLowerCase();
+    if (!id) continue;
+    const p = por.get(id) || { id, arroba: "", linhas: [] };
+    if (!p.arroba) p.arroba = txt(r.arroba);
+    p.linhas.push(r);
+    por.set(id, p);
+  }
+  return [...por.values()].map(p => ({ ...p, arroba: p.arroba || p.id }));
+}
+
 const elegivel = p => p.itens.size >= MIN_ITENS;
 
 /** A melhor twin de `p` no `pool` (já só com quem tem informação). Empate: nota, mais itens iguais, mais membro+CEG iguais, depois o id (não depende da ordem de entrada). */
@@ -162,7 +180,7 @@ export function coincidenciasDe(a, b, cmp) {
  * O que a tela pode receber sobre a twin de `id` (e SÓ isto): { estado: "misterio" } ou
  * { estado: "twin", selo: "verdadeira" | null, twin: { arroba }, membros: { voce, twin }, coincidencias: [até 3 frases] }.
  * Não devolve nota, tamanho da coleção da outra pessoa, nem as outras candidatas.
- * `participantes` = só quem aceitou participar: [{ id, arroba, linhas }].
+ * `participantes` = todas as joiners (decisão da dona em 06/12: todas autorizam aparecer): [{ id, arroba, linhas }].
  */
 export function twinDe(participantes, id, ano = ANO_WRAPPED) {
   const perfis = (participantes || []).map(p => perfilDe(p, ano));
@@ -180,4 +198,16 @@ export function twinDe(participantes, id, ano = ANO_WRAPPED) {
     membros: { voce: eu.topMembro, twin: minha.outro.topMembro },
     coincidencias: coincidenciasDe(eu, minha.outro, minha.cmp),
   };
+}
+
+/** O texto do card compartilhável. O @ da twin fica OCULTO por padrão (sempre o mesmo tamanho: não dá pista); `mostrarArroba` o mostra. Sem twin, vazio. */
+export function textoDoCard(twin, ano = ANO_WRAPPED, mostrarArroba = false) {
+  if (!twin || twin.estado !== "twin") return "";
+  return [
+    `CLAIM TWINS · antiCEG Wrapped ${ano}`,
+    `Minha claim twin é ${mostrarArroba ? `@${twin.twin.arroba}` : "@••••••"}`,
+    twin.selo === "verdadeira" ? "Twins de verdade ✦" : null,
+    "",
+    ...twin.coincidencias,
+  ].filter(x => x !== null).join("\n");
 }

@@ -1,7 +1,7 @@
 // Claim Twins do Wrapped: as regras da dona do produto, com dados FICTÍCIOS (nenhuma joiner real).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { versaoDoItem, perfilDe, claimsDoAno, twinDe, comparar, MIN_ITENS, PESOS } from "../src/wrappedTwins.js";
+import { versaoDoItem, perfilDe, claimsDoAno, twinDe, comparar, participantesDeLinhas, textoDoCard, MIN_ITENS, PESOS } from "../src/wrappedTwins.js";
 
 const L = (ceg, nome, extra = {}) => ({ ceg, nome_do_item: nome, venc_item: "2026-03-10", ...extra });
 const P = (id, linhas, arroba = id) => ({ id, arroba, linhas });
@@ -147,4 +147,29 @@ test("o @ vem do cadastro atual: sem @ no começo, e a coleção é a do mesmo i
   const r = twinDe([eu, ela], "cad-1");
   assert.equal(r.twin.arroba, "exemplo");
   assert.equal(r.coincidencias[0], "Vocês deram claim em 4 photocards iguais.");
+});
+
+test("linhas do servidor viram um participante por cadastro (caixa do cadastro não divide; @ de hoje; sem cadastro é ignorada)", () => {
+  const r = (cadastro, arroba, n) => ({ cadastro, arroba, ceg: "X", nome_do_item: `LEE KNOW PHOTOCARD VERSAO${n}`, venc_item: "2026-03-10", venc_frete: null, venc_rf: null, status: null });
+  const ps = participantesDeLinhas([r("ana", "@ana_nova", 1), r("ana", "@ana_nova", 2), r("ANA", "", 3), r("bia", "", 1), r("", "@fantasma", 1), null]);
+  assert.deepEqual(ps.map(p => [p.id, p.arroba, p.linhas.length]), [["ana", "@ana_nova", 3], ["bia", "bia", 1]]);   // sem @ cai para o id
+  assert.deepEqual(participantesDeLinhas(null), []);
+  // ponta a ponta com o formato do servidor: duas pessoas com os mesmos 3 itens são twins uma da outra
+  const todos = participantesDeLinhas([...[1, 2, 3].map(n => r("ana", "@ana", n)), ...[1, 2, 3].map(n => r("bia", "@bia", n))]);
+  const t = twinDe(todos, "ana");
+  assert.equal(t.twin.arroba, "bia"); assert.equal(t.selo, "verdadeira");
+});
+
+test("card compartilhável: o @ sai OCULTO por padrão (sempre do mesmo tamanho) e só aparece se pedido; sem twin não há card", () => {
+  const twin = { estado: "twin", selo: "verdadeira", twin: { arroba: "exemplo_bem_comprido" }, membros: { voce: "Lee Know", twin: "Lee Know" },
+    coincidencias: ["Vocês deram claim em 7 photocards iguais.", "Lee Know foi o membro com mais claim das duas."] };
+  const oculto = textoDoCard(twin, 2026);
+  assert.equal(oculto, "CLAIM TWINS · antiCEG Wrapped 2026\nMinha claim twin é @••••••\nTwins de verdade ✦\n\nVocês deram claim em 7 photocards iguais.\nLee Know foi o membro com mais claim das duas.");
+  assert.ok(!/exemplo/.test(oculto));
+  assert.equal(textoDoCard({ ...twin, twin: { arroba: "x" } }, 2026).split("\n")[1], oculto.split("\n")[1]);   // o tamanho do @ não dá pista
+  const aberto = textoDoCard(twin, 2026, true);
+  assert.ok(/Minha claim twin é @exemplo_bem_comprido\n/.test(aberto));
+  assert.ok(!/Twins de verdade/.test(textoDoCard({ ...twin, selo: null }, 2026)));
+  assert.equal(textoDoCard({ estado: "misterio" }, 2026), "");
+  assert.equal(textoDoCard(null, 2026), "");
 });

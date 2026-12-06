@@ -67,6 +67,7 @@ export const TEMA_DA_STORY = {
   recibo: "sunset",
   photocards: "ondas",
   ship: "ship",
+  twins: "sunset",    // Claim Twins: vem logo depois do ship (que usa as formas chapadas)
   pelucias: "lilas",
   roupas: "pessego",
   chaveiros: "sunset",
