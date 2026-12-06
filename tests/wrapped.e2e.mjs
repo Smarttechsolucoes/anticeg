@@ -103,7 +103,7 @@ const proximo = page => page.getByRole("button", { name: "Próximo →" }).click
   const cartas = async () => (await page.locator("[data-testid=wrapped-story].on [data-testid=wrapped-carta]").allInnerTexts()).map(x => x.replace(/\s+/g, " ").trim());
   let tipos = t;   // texto só das stories de tipo (para provar que caneca e caneta ficam fora)
   let top = await cartas();
-  ok(top.length === 2 && top[0] === "1 Felix 2 photocards" && top[1] === "2 Hyunjin 1 photocard" && /Seus photocards, por membro/.test(t) && /Seu top 2/.test(t) && /3 photocards em 2026\./.test(t), "photocards por membro: 1º Felix (2), 2º Hyunjin (1) (" + top.join(" | ") + ")");
+  ok(top.length === 2 && top[0] === "1 Felix" && top[1] === "2 Hyunjin" && /Seus photocards, por membro/.test(t) && /Seu top 2/.test(t) && /3 photocards em 2026\./.test(t), "photocards por membro: 1º Felix, 2º Hyunjin, só posição e nome, sem quantidades (" + top.join(" | ") + ")");
   ok(await page.locator(".wr-pd b").evaluateAll(l => l.every(x => x.scrollHeight <= x.clientHeight + 1)), "photocards: o nome de cada linha aparece inteiro, sem corte");
   await proximo(page);
   // ship do ano: logo depois do ranking de membros. Felix 2, Hyunjin 1 e Lee Know 1 (o moletom do Leebit): empate no 2º lugar vai pelo nome => Hyunjin + Felix = HyunLix
@@ -125,13 +125,14 @@ const proximo = page => page.getByRole("button", { name: "Próximo →" }).click
   ok(ship.tema === "ship", "ship: fundo gráfico próprio (tema 'ship')");
   await proximo(page);
   t = await textoAtual(page); todos += t; tipos += t; top = await cartas();
-  ok(top.length === 1 && top[0] === "1 SKZOO PLUSH MINI Ver. 2 pelúcias" && /Suas pelúcias/.test(t) && /Seu favorito/.test(t) && /2 pelúcias em 2026/.test(t), "pelúcias: a pelúcia mais pedida, 2 unidades (" + top.join(" | ") + ")");
+  ok(top.length === 1 && top[0] === "1 SKZOO PLUSH MINI Ver." && /Suas pelúcias/.test(t) && /Seu favorito/.test(t) && /2 pelúcias em 2026/.test(t), "pelúcias: a pelúcia mais pedida, 2 unidades (" + top.join(" | ") + ")");
   await proximo(page);
   t = await textoAtual(page); todos += t; tipos += t; top = await cartas();
-  ok(top.length === 1 && top[0] === "1 SKZOO FLEECE HOOD ZIP-UP - RUN IT - Leebit 1 peça" && /Suas roupas/.test(t) && /1 peça em 2026/.test(t), "roupas: o moletom, 1 peça (" + top.join(" | ") + ")");
+  ok(top.length === 1 && top[0] === "1 SKZOO FLEECE HOOD ZIP-UP - RUN IT - Leebit" && /Suas roupas/.test(t) && /1 peça em 2026/.test(t), "roupas: o moletom, 1 peça (" + top.join(" | ") + ")");
   await proximo(page);
   t = await textoAtual(page); todos += t; tipos += t; top = await cartas();
-  ok(top.length === 1 && top[0] === "1 Keyring 1 chaveiro" && /Seus chaveiros/.test(t) && /1 chaveiro em 2026/.test(t), "chaveiros: o Keyring (" + top.join(" | ") + ")");
+  ok(top.length === 1 && top[0] === "1 Keyring" && /Seus chaveiros/.test(t) && /1 chaveiro em 2026/.test(t), "chaveiros: o Keyring (" + top.join(" | ") + ")");
+  ok(await page.locator(".wr-pd small").count() === 0 && !/unidade|\d (photocards?|pelúcias?|peças?|chaveiros?)\b/.test(tipos.replace(/\d+ (photocards?|pelúcias?|peças?|chaveiros?) em 2026/g, "")), "os itens do top mostram só posição e nome: nenhuma quantidade por item");
   ok(!/CITY MUG|ACRYLIC GEL PEN/.test(tipos), "item que não é photocard, pelúcia, roupa nem chaveiro (caneca, caneta) fica fora dos tops");
   await proximo(page);
   t = await textoAtual(page); todos += t;
@@ -219,6 +220,9 @@ const proximo = page => page.getByRole("button", { name: "Próximo →" }).click
   const caixaFone = await page.getByTestId("wrapped-fone").boundingBox();
   ok(caixaLegenda.x >= caixaFone.x && caixaLegenda.x + caixaLegenda.width <= caixaFone.x + caixaFone.width && caixaLegenda.y + caixaLegenda.height <= caixaFone.y + caixaFone.height, "9 CEGs: a legenda cabe inteira dentro da story");
   ok(nomes.some(x => x.includes("Itens mais pedidos")) && !nomes.some(x => /Photocards|Pelúcias|Roupas|Chaveiros/.test(x)), "9 CEGs, itens sem tipo (não são photocard, pelúcia, roupa nem chaveiro): cai no top 3 geral 'Itens mais pedidos'");
+  await page.locator(".wr-list button").nth(nomes.findIndex(x => x.includes("Itens mais pedidos"))).click(); await page.waitForTimeout(300);
+  const topGeral = (await page.locator("[data-testid=wrapped-story].on [data-testid=wrapped-carta]").allInnerTexts()).map(x => x.replace(/\s+/g, " ").trim());
+  ok(topGeral.join(" | ") === "1 Item 1 | 2 Item 2 | 3 Item 3" && await page.locator(".wr-pd small").count() === 0, "top 3 geral: só posição e nome, sem quantidades (" + topGeral.join(" | ") + ")");
   await page.locator(".wr-list button").nth(nomes.findIndex(x => x.includes("Recibo"))).click();
   await page.waitForTimeout(300);
   const reciboMuitas = (await page.getByTestId("wrapped-recibo").innerText()).replace(/\s+/g, " ");
@@ -244,7 +248,7 @@ const proximo = page => page.getByRole("button", { name: "Próximo →" }).click
   await page.waitForTimeout(300);
   const top = (await page.locator("[data-testid=wrapped-story].on [data-testid=wrapped-carta]").allInnerTexts()).map(x => x.replace(/\s+/g, " ").trim());
   const t = await textoAtual(page);
-  ok(top.join(" | ") === "1 Hyunjin 3 photocards | 2 Bang Chan 2 photocards | 3 Felix 2 photocards" && /Seu top 3/.test(t) && /7 photocards em 2026/.test(t), "photocards por membro: Hyunjin 3, Bang Chan 2 e Felix 2 (empate pelo nome); a unit conta para Bang Chan e Han; postal e card sem membro ficam fora (" + top.join(" | ") + ")");
+  ok(top.join(" | ") === "1 Hyunjin | 2 Bang Chan | 3 Felix" && /Seu top 3/.test(t) && /7 photocards em 2026/.test(t), "photocards por membro: Hyunjin 3, Bang Chan 2 e Felix 2 (empate pelo nome); a unit conta para Bang Chan e Han; postal e card sem membro ficam fora (" + top.join(" | ") + ")");
   ok(!nomes.some(x => /Pelúcias|Roupas|Chaveiros/.test(x)), "só aparece a story dos tipos que ela tem");
   // ship: Hyunjin 3, Bang Chan e Felix e Han com 2 (empate pelo nome) => Bang Chan + Hyunjin = HyunChan, logo depois do ranking de membros
   const iShip = nomes.findIndex(x => x.includes("Ship do ano"));
