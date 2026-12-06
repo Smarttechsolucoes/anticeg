@@ -12,12 +12,11 @@ import { twinDe, participantesDeLinhas, textoDoCard } from "./wrappedTwins.js";
 const DUR = 7000;   // tempo de cada story
 const CATC = ["#d4ff5a", "#ff8fc8", "#26b7c9", "#989cfb", "#f8715f", "#cff6fc"];
 const TIER = { ouro: "Ouro", prata: "Prata", bronze: "Bronze" };
-// os blocos da story "Seus tops" (um por tipo de produto, nesta ordem): rótulo do bloco e unidade da contagem
+// os blocos da story "Seus tops" (um por tipo, nesta ordem): rótulo do bloco e unidade da contagem. Roupa e chaveiro SAÍRAM dos tops a pedido dela
+// (wrappedDados.js ainda calcula esses tipos, mas nenhuma tela os mostra).
 const CATEGORIAS = {
   photocard: { rotulo: "Membro do SKZ", un: ["photocard", "photocards"] },
   pelucia: { rotulo: "SKZOO", un: ["pelúcia", "pelúcias"] },
-  roupa: { rotulo: "Roupa", un: ["peça", "peças"] },
-  chaveiro: { rotulo: "Chaveiro", un: ["chaveiro", "chaveiros"] },
 };
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
@@ -185,7 +184,7 @@ function montarSlides(d, copiar, rotuloCopiar, twinUI = {}) {
   // claim twins: logo depois do ship. Só existe se a leitura da comunidade deu certo (twin = "misterio" também conta; falha de leitura = sem story)
   const slideTwins = !d.twin ? null : { chave: "twins", dot: "#ff8fc8", lab: "Claim Twins", h: <TwinsStory twin={d.twin} ano={d.ano} revelada={!!twinUI.revelada} onRevelar={twinUI.revelar} /> };
 
-  // top 3 de cada tipo de produto, todos JUNTOS numa story só: membro do SKZ (photocards), SKZOO (pelúcias), roupa e chaveiro. Bloco sem itens não aparece;
+  // top 3 juntos numa story só: membro do SKZ (photocards) e SKZOO (pelúcias). Bloco sem itens não aparece;
   // só o nome, nunca a quantidade de cada item (a contagem do tipo fica no alto do bloco). Ship e Claim Twins vêm logo depois.
   const blocos = Object.keys(CATEGORIAS).map(tipo => d.categorias.find(c => c.tipo === tipo)).filter(Boolean);
   if (blocos.length) {
@@ -213,8 +212,8 @@ function montarSlides(d, copiar, rotuloCopiar, twinUI = {}) {
   if (slideShip) S.push(slideShip);
   if (slideTwins) S.push(slideTwins);
 
-  // quem não tem nenhum item que se encaixe nos tipos fica com o top 3 geral
-  if (!d.categorias.length && d.cartas.length) {
+  // quem não tem nenhum bloco nos tops (nem photocard com membro, nem pelúcia) fica com o top 3 geral
+  if (!blocos.length && d.cartas.length) {
     S.push({ chave: "itens", dot: "#ff8fc8", lab: "Itens mais pedidos", h: (<>
       <p className="wr-k in">Os itens que você mais pediu</p>
       <div className="wr-d wr-mid in" style={{ animationDelay: ".1s" }}>{d.cartas.length === 1 ? "Seu item do ano" : `Seu top ${d.cartas.length}`}</div>

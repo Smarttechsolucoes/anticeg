@@ -85,9 +85,10 @@
 .wr-pd:first-child{border-color:var(--lime);box-shadow:0 0 0 1px var(--lime) inset}
 .wr-pd .r{font-family:Nunito,system-ui,sans-serif;font-weight:1000;font-size:44px;line-height:1;color:var(--lime);min-width:.7em;text-align:center}
 .wr-pd b{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-size:18px;line-height:1.25;overflow-wrap:anywhere}
-/* "Seus tops": os top 3 de cada tipo juntos (até 4 blocos). Tudo em em e o corpo da letra acompanha a ALTURA da story para o último bloco sempre caber
-   (mesma conta do recibo: com 4 blocos o conjunto mede ≈ 40 vezes o corpo da letra; sobra a altura da story menos ~145px de topo, título e rodapé) */
-.wr-tpw{flex:1;display:flex;flex-direction:column;font-size:min(15px,calc(4.445vw - 4.1px));font-size:min(15px,calc(4.445cqw - 4.1px))}
+/* "Seus tops": os top 3 do membro do SKZ e do SKZOO juntos (até 2 blocos). Tudo em em e o corpo da letra acompanha a ALTURA da story para o último bloco sempre
+   caber (mesma conta do recibo): o pior caso (2 blocos, 3 itens, todos com nome de 2 linhas) mede ≈ 31 vezes o corpo da letra e sobra a altura da story menos
+   ~145px de topo, título e rodapé. Teto de 19px e de 5% da largura (nomes não passam das laterais). */
+.wr-tpw{flex:1;display:flex;flex-direction:column;font-size:min(19px,5vw,calc(5.735vw - 5.2px));font-size:min(19px,5cqw,calc(5.735cqw - 5.2px))}
 .wr-tt{font-size:3.1em;color:var(--tinta);margin:0 0 .1em}
 .wr-tops{display:flex;flex-direction:column;gap:.5em}
 .wr-tpp{padding:.6em .9em;border-radius:1.1em;background:rgba(11,11,14,.86);border:1px solid #ffffff2e;backdrop-filter:blur(6px);color:var(--ink)}
@@ -97,8 +98,8 @@
 .wr-tpp .l{display:grid;grid-template-columns:1.6em minmax(0,1fr);gap:.6em;align-items:center;padding:.22em 0}
 .wr-tpp .l+.l{border-top:1px solid #ffffff1c}
 .wr-tpp .r{font-family:Nunito,system-ui,sans-serif;font-weight:1000;font-size:1.5em;line-height:1;color:var(--lime);text-align:center}
-.wr-tpp b{font-size:1.1em;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-@media(max-width:480px){.wr-tpw{font-size:min(15px,calc(2.5vh - 4.1px));font-size:min(15px,calc(2.5svh - 4.1px))}}   /* celular: a story tem a altura da tela, não 9:16 */
+.wr-tpp b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:1.1em;line-height:1.25;overflow-wrap:anywhere}
+@media(max-width:480px){.wr-tpw{font-size:min(19px,5vw,calc(3.226vh - 5.2px));font-size:min(19px,5cqw,calc(3.226svh - 5.2px))}}   /* celular: a story tem a altura da tela, não 9:16 */
 /* relevo */
 .wr-lg{display:flex;flex-direction:column;gap:7px;margin-top:10px;padding:12px 14px;border-radius:16px;background:rgba(11,11,14,.88);border:1px solid #ffffff2e;backdrop-filter:blur(6px);font-size:14px;font-weight:600}
 .wr-lg .row{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:10px;align-items:center}

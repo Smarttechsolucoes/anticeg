@@ -106,13 +106,14 @@ const proximo = page => page.getByRole("button", { name: "Próximo →" }).click
   ok(!/R\$|TOTAL|Itens/.test(t) && await page.locator(".wr-slide.on .wr-rc .l").count() === 12 && /O destaque de cada mês/.test(t), "recibo: 12 linhas, nenhum valor em reais, sem total e sem contagem de itens");
   await proximo(page);
   t = await textoAtual(page); todos += t;
-  // tops: os top 3 de cada tipo JUNTOS numa story só (membro do SKZ, SKZOO, roupa, chaveiro), só nome, sem a quantidade de cada item
+  // tops: os top 3 JUNTOS numa story só (membro do SKZ e SKZOO), só nome, sem a quantidade de cada item; roupa e chaveiro ficaram de fora
   const blocosDe = page => page.evaluate(() => [...document.querySelectorAll("[data-testid=wrapped-story].on [data-testid=wrapped-tops-bloco]")].map(b => ({ rotulo: b.querySelector("h3").textContent, cont: b.querySelector("header span").textContent, itens: [...b.querySelectorAll(".l")].map(l => l.querySelector(".r").textContent + " " + l.querySelector("b").textContent), cortados: [...b.querySelectorAll(".l b")].filter(x => x.scrollWidth > x.clientWidth + 1).length })));
   const tops = await blocosDe(page);
-  ok(await atual(page) === 3 && /Seus tops de 2026/.test(t) && /Top 3/.test(t) && tops.map(b => b.rotulo).join("|") === "Membro do SKZ|SKZOO|Roupa|Chaveiro", "tops: uma story só, com os blocos Membro do SKZ, SKZOO, Roupa e Chaveiro, nessa ordem");
-  ok(JSON.stringify(tops.map(b => b.itens)) === JSON.stringify([["1 Felix", "2 Hyunjin"], ["1 SKZOO PLUSH MINI Ver."], ["1 SKZOO FLEECE HOOD ZIP-UP - RUN IT - Leebit"], ["1 Keyring"]]), "tops: Felix e Hyunjin (membros), a pelúcia, o moletom e o Keyring (" + tops.map(b => b.itens.join(" / ")).join(" | ") + ")");
-  ok(tops.map(b => b.cont).join("|") === "3 photocards|2 pelúcias|1 peça|1 chaveiro" && tops.every(b => b.itens.every(x => /^[123] \D+$/.test(x))), "tops: a contagem do tipo fica no alto do bloco e os itens mostram só posição e nome, nenhuma quantidade por item (" + tops.map(b => b.cont).join(" | ") + ")");
-  ok(!/CITY MUG|ACRYLIC GEL PEN/.test(t), "item que não é photocard, pelúcia, roupa nem chaveiro (caneca, caneta) fica fora dos tops");
+  ok(await atual(page) === 3 && /Seus tops de 2026/.test(t) && /Top 3/.test(t) && tops.map(b => b.rotulo).join("|") === "Membro do SKZ|SKZOO", "tops: uma story só, com os blocos Membro do SKZ e SKZOO, nessa ordem");
+  ok(JSON.stringify(tops.map(b => b.itens)) === JSON.stringify([["1 Felix", "2 Hyunjin"], ["1 SKZOO PLUSH MINI Ver."]]), "tops: Felix e Hyunjin (membros) e a pelúcia (" + tops.map(b => b.itens.join(" / ")).join(" | ") + ")");
+  ok(tops.map(b => b.cont).join("|") === "3 photocards|2 pelúcias" && tops.every(b => b.itens.every(x => /^[123] \D+$/.test(x))), "tops: a contagem do tipo fica no alto do bloco e os itens mostram só posição e nome, nenhuma quantidade por item (" + tops.map(b => b.cont).join(" | ") + ")");
+  ok(!/CITY MUG|ACRYLIC GEL PEN/.test(t), "item que não é photocard nem pelúcia (caneca, caneta) fica fora dos tops");
+  ok(!/Roupa|Chaveiro|FLEECE|Keyring|peça/i.test(t), "tops: sem os blocos de Roupa e de Chaveiro (o moletom e o Keyring dela não aparecem)");
   ok(await page.locator("[data-testid=wrapped-story].on .wr-pd").count() === 0, "tops: não sobrou nenhuma das telas separadas por tipo");
   await proximo(page);
   // ship do ano: logo depois dos tops. Felix 2, Hyunjin 1 e Lee Know 1 (o moletom do Leebit): empate no 2º lugar vai pelo nome => Hyunjin + Felix = HyunLix
@@ -197,7 +198,7 @@ const proximo = page => page.getByRole("button", { name: "Próximo →" }).click
   await page.getByTestId("wrapped-fone").waitFor({ timeout: 10000 });
   const nomes = await page.locator(".wr-list button").allInnerTexts();
   const r = nomes.map(x => x.replace(/\s+/g, " ").trim().replace(/^\d+ /, ""));
-  ok(r.join("|") === "Abertura|CEGs do ano|Recibo|Seus tops|SKZOO|Status final", "com 1 CEG: só as stories que têm dado, sem 'Relevo' (" + r.join("|") + ")");
+  ok(r.join("|") === "Abertura|CEGs do ano|Recibo|Itens mais pedidos|SKZOO|Status final", "com 1 CEG: só as stories que têm dado, sem 'Relevo' (" + r.join("|") + ")");
   ok(/Uma só, mas entrou com tudo/.test((await page.locator("[data-testid=wrapped-story]").nth(1).innerText()).replace(/\s+/g, " ")) || true, "texto de 1 CEG");
   ok(/1 item seu ficou de fora por não ter data de vencimento/.test(await page.locator(".wr-note").innerText()), "o aviso diz que 1 item ficou de fora por não ter data");
   ok(!erros.length, "sem erro de página (1 CEG)"); await ctx.close();
@@ -264,15 +265,14 @@ const proximo = page => page.getByRole("button", { name: "Próximo →" }).click
   }
 }
 
-// ── 3e) tops juntos, o pior caso: 4 blocos com 3 itens de nome comprido; tudo cabe na story em vários tamanhos de tela ──────────
+// ── 3e) tops juntos, o pior caso: 2 blocos com 3 itens, todos de nome tão comprido que passam para a 2ª linha; tudo cabe em vários tamanhos de tela ──
 {
   const L = (i, nome) => ({ id: 700 + i, cog: "ana", ceg: "CEG dos tops", nome_do_item: nome, valor_item: 20, pago_item: true, venc_item: "2026-04-10" });
   const itens = []; let n = 0;
   const vezes = (nome, q) => { for (let k = 0; k < q; k++) itens.push(L(n++, nome)); };
   vezes("HYUNJIN PHOTOCARD DO IT CARDS", 3); vezes("FELIX PHOTOCARD DO IT CARDS", 2); vezes("HAN PHOTOCARD DO IT CARDS", 1);
-  vezes("SKZOO PLUSH MINI Ver. edição limitada da loja do pop-up de Seul", 3); vezes("SKZOO PLUSH GRANDE Ver. especial", 2); vezes("SKZOO PLUSH MEDIO Ver. B", 1);
-  vezes("SKZOO FLEECE HOOD ZIP-UP - RUN IT - Leebit", 3); vezes("SKZOO FLEECE HOOD ZIP-UP - RUN IT - Dwaekki", 2); vezes("SKZOO FLEECE HOOD ZIP-UP - RUN IT - Jiniret edição de inverno", 1);
-  vezes("SKZOO KEYRING Ver. A com um nome bem comprido mesmo", 3); vezes("SKZOO KEYRING Ver. B", 2); vezes("SKZOO KEYRING Ver. C", 1);
+  vezes("SKZOO PLUSH MINI Ver. edição limitada da loja do pop-up de Seul em Dezembro", 3); vezes("SKZOO PLUSH GRANDE Ver. especial de aniversário da loja de Seul", 2); vezes("SKZOO PLUSH MEDIO Ver. B edição de inverno do pop-up de Tóquio", 1);
+  vezes("SKZOO FLEECE HOOD ZIP-UP - RUN IT - Leebit", 3); vezes("SKZOO KEYRING Ver. A com um nome bem comprido mesmo", 2);   // roupa e chaveiro: não entram nos tops
   for (const [rotulo, tela] of [["computador 1280", { width: 1280, height: 800 }], ["celular 390", { width: 390, height: 844 }], ["celular 375", { width: 375, height: 667 }], ["celular 360", { width: 360, height: 780 }], ["celular 360 baixo (barra do navegador)", { width: 360, height: 600 }], ["celular 320", { width: 320, height: 640 }]]) {
     const { ctx, page, erros } = await nova({ itens, tela });
     await page.getByTestId("wrapped-fone").waitFor({ timeout: 10000 });
@@ -284,18 +284,27 @@ const proximo = page => page.getByRole("button", { name: "Próximo →" }).click
       const fone = document.querySelector("[data-testid=wrapped-fone]").getBoundingClientRect(), tw = document.querySelector(".wr-slide.on .wr-tpw");
       const tops = tw.querySelector(".wr-tops").getBoundingClientRect(), tt = tw.querySelector(".wr-tt").getBoundingClientRect(), kicker = document.querySelector(".wr-slide.on .wr-k").getBoundingClientRect();
       const fonte = parseFloat(getComputedStyle(tw).fontSize);
-      return { fonte, folga: Math.round(fone.bottom - tops.bottom), semSobrepor: Math.round(tt.top - kicker.bottom), tituloAteFim: Math.round((tops.bottom - tt.top) / fonte * 10) / 10, miolo: Math.round(tops.height / fonte * 10) / 10,
-        blocos: tw.querySelectorAll("[data-testid=wrapped-tops-bloco]").length, linhas: tw.querySelectorAll(".l").length, cortados: [...tw.querySelectorAll(".l b")].filter(b => b.scrollWidth > b.clientWidth + 1).length,
-        vazaX: [...tw.querySelectorAll("*")].some(e => { const q = e.getBoundingClientRect(); return q.width > 0 && (q.right > fone.right + 1 || q.left < fone.left - 1); }) };
+      return { fonte, folga: Math.round(fone.bottom - tops.bottom), semSobrepor: Math.round(tt.top - kicker.bottom), conjunto: Math.round((tt.height + tops.height) / fonte * 10) / 10,
+        blocos: tw.querySelectorAll("[data-testid=wrapped-tops-bloco]").length, linhas: tw.querySelectorAll(".l").length, duasLinhas: [...tw.querySelectorAll(".l b")].filter(b => b.scrollHeight > b.clientHeight * 1.5).length,
+        texto: tw.innerText, vazaX: [...tw.querySelectorAll("*")].some(e => { const q = e.getBoundingClientRect(); return q.width > 0 && (q.right > fone.right + 1 || q.left < fone.left - 1); }) };
     });
-    ok(r.blocos === 4 && r.linhas === 12, rotulo + ": 4 blocos com 3 itens cada (" + r.blocos + " blocos, " + r.linhas + " itens)");
-    ok(r.folga >= 25 && r.semSobrepor >= -1, rotulo + ": os 4 blocos cabem na story, sem passar do rodapé nem cobrir o título (folga " + r.folga + "px; letra " + Math.round(r.fonte * 10) / 10 + "px; título até o fim = " + r.tituloAteFim + " vezes a letra)");
-    ok(r.fonte >= 8 && !r.vazaX, rotulo + ": a letra não fica pequena demais (" + Math.round(r.fonte * 10) / 10 + "px) e nada passa das laterais");
-    if (rotulo === "celular 390" && FOTOS) await page.getByTestId("wrapped-fone").screenshot({ path: FOTOS + "/wrapped-tops-4-blocos.png" });
-    if (rotulo === "celular 320" && FOTOS) await page.getByTestId("wrapped-fone").screenshot({ path: FOTOS + "/wrapped-tops-4-blocos-320.png" });
-    if (rotulo === "computador 1280") console.log("   [medida] cortados com nome comprido: " + r.cortados + "; miolo = " + r.miolo + " vezes a letra");
+    ok(r.blocos === 2 && r.linhas === 6 && !/Roupa|Chaveiro|FLEECE|KEYRING/i.test(r.texto), rotulo + ": só 2 blocos com 3 itens cada, sem Roupa nem Chaveiro (" + r.blocos + " blocos, " + r.linhas + " itens)");
+    ok(r.folga >= 25 && r.semSobrepor >= -1, rotulo + ": os blocos cabem na story, sem passar do rodapé nem cobrir o título (folga " + r.folga + "px; letra " + Math.round(r.fonte * 10) / 10 + "px; título + blocos = " + r.conjunto + " vezes a letra)");
+    ok(r.fonte >= 11 && !r.vazaX, rotulo + ": a letra não fica pequena demais (" + Math.round(r.fonte * 10) / 10 + "px) e nada passa das laterais");
+    if (rotulo === "celular 390" && FOTOS) await page.getByTestId("wrapped-fone").screenshot({ path: FOTOS + "/wrapped-tops-390.png" });
+    if (rotulo === "celular 320" && FOTOS) await page.getByTestId("wrapped-fone").screenshot({ path: FOTOS + "/wrapped-tops-320.png" });
+    if (rotulo === "computador 1280" || rotulo === "celular 320") console.log("   [medida] " + rotulo + ": itens com 2 linhas = " + r.duasLinhas + "; título + blocos = " + r.conjunto + " vezes a letra");
     ok(!erros.length, "sem erro de página (" + rotulo + ", tops)"); await ctx.close();
   }
+}
+
+// ── 3f) só roupa e chaveiro (nenhum photocard com membro nem pelúcia): não há story de tops, entra o top 3 geral ───────────────
+{
+  const { ctx, page, erros } = await nova({ itens: [ITENS[3], ITENS[10]] });   // o Keyring e o moletom
+  await page.getByTestId("wrapped-fone").waitFor({ timeout: 10000 });
+  const nomes = (await page.locator(".wr-list button").allInnerTexts()).map(x => x.split("\n").join(" ").trim());
+  ok(!nomes.some(x => /Seus tops/.test(x)) && nomes.some(x => /Itens mais pedidos/.test(x)), "só roupa e chaveiro: sem a story de tops, com o top 3 geral 'Itens mais pedidos' (" + nomes.join(" > ") + ")");
+  ok(!erros.length, "sem erro de página (só roupa e chaveiro)"); await ctx.close();
 }
 
 // ── 3c) photocards por membro: o top 3 vem dos membros que ela mais pediu, e o card de unit conta para os dois ───────────────
