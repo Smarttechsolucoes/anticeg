@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { FORMS_PREVENDA, normalizarPedido, filtroDoDono } from "../src/historicoPreVenda.js";
-import { NA_COREIA_ITENS, CAMINHO_NA_COREIA, ehCaminho, linkCompleto, situacaoDoItem, periodoCurto, EXPLORAR, LINHA_DO_TEMPO, linhaDoTempo, rotuloDias, contagem, alvoDaContagem, rotuloCurtoDoItem, ACOMPANHE, FAQ } from "../src/naCoreia.js";
+import { NA_COREIA_ITENS, CAMINHO_NA_COREIA, ehCaminho, linkCompleto, situacaoDoItem, periodoCurto, EXPLORAR, LINHA_DO_TEMPO, linhaDoTempo, rotuloDias, rotuloCurtoDoItem, ACOMPANHE, FAQ } from "../src/naCoreia.js";
 import { PERSONAL_SHOP_CFG as CFG, janelaDeEnvio, linkSeguro, validarProduto, itemParaPedido, montarPedido, tamanhoEmBytes, produtoVazio, tituloDoProduto, LIMITES } from "../src/personalShopDados.js";
 
 const prod = campos => ({ ...produtoVazio(1), foto: {}, ...campos });
@@ -130,15 +130,8 @@ test("Na Coreia: linha do tempo (passado / agora / próximo / futuro) e rótulos
   assert.equal(rotuloDias(alvo, new Date("2026-12-10T12:00:00-03:00")), "EM 5 DIAS");
 });
 
-test("Na Coreia: contagem regressiva da capa (abre em / fecha em / some) e rótulo curto da aba", () => {
+test("Na Coreia: rótulo curto da situação na aba (abre / aberto / encerrado)", () => {
   const ps = NA_COREIA_ITENS.find(i => i.id === "personal-shop");
   const antes = new Date("2026-12-10T12:00:00-03:00"), durante = new Date("2026-12-20T12:00:00-03:00"), depois = new Date("2027-01-05T12:00:00-03:00");
-  assert.deepEqual(contagem(ps.cfg.abre, antes), { d: 4, h: 12, m: 0, s: 0, fim: false });
-  assert.deepEqual(contagem(ps.cfg.fecha, durante), { d: 14, h: 11, m: 59, s: 59, fim: false });
-  assert.deepEqual(contagem(ps.cfg.abre, durante), { d: 0, h: 0, m: 0, s: 0, fim: true }, "não fica negativa");
-  assert.equal(alvoDaContagem(ps, antes).rotulo, "Personal Shopper abre em");
-  assert.equal(alvoDaContagem(ps, antes).alvo.getTime(), ps.cfg.abre.getTime());
-  assert.equal(alvoDaContagem(ps, durante).rotulo, "Personal Shopper fecha em");
-  assert.equal(alvoDaContagem(ps, depois), null);
   assert.deepEqual([antes, durante, depois].map(d => rotuloCurtoDoItem(ps, d)), ["Abre 15/12", "Aberto", "Encerrado"]);
 });
