@@ -31,6 +31,7 @@ async function nova(cen = {}) {
     const req = route.request(), u = req.url(), m = req.method();
     if (u.startsWith(`http://localhost:${PORTA}`)) return route.continue();
     const json = (status, body, extra = {}) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body), headers: { "access-control-allow-origin": "*", ...extra } });
+    if (FOTOS && /fonts\.(googleapis|gstatic)\.com/.test(u)) return route.continue();   // só para as fotos saírem com as fontes certas
     if (!u.includes("supabase.co")) return route.fulfill({ status: 204, body: "" });
     const objeto = (req.headers()["accept"] || "").includes("pgrst.object");
     if (m !== "GET" && m !== "OPTIONS" && m !== "HEAD" && u.includes("/rest/v1/") && !u.includes("/rpc/")) reg.escritas.push(`${m} ${new URL(u).pathname.split("/").pop()}`);
@@ -53,6 +54,14 @@ async function nova(cen = {}) {
   if (cen.data) await page.clock.setFixedTime(cen.data);
   await page.goto(`http://localhost:${PORTA}/na-coreia/personal-shop`, { waitUntil: "networkidle" }); await page.waitForTimeout(700);
   return { ctx, page, reg, erros };
+}
+
+// foto da página inteira (o site rola dentro de html/body/#root, então o "fullPage" do Playwright não pega tudo)
+async function fotoInteira(page, arquivo) {
+  await page.evaluate(() => { document.querySelectorAll("details").forEach(d => { d.open = true; }); });   // perguntas abertas para aparecerem no print
+  const { w, h } = await page.evaluate(() => ({ w: window.innerWidth, h: Math.max(...[document.documentElement, document.body, document.getElementById("root"), document.querySelector(".nc")].filter(Boolean).map(e => e.scrollHeight)) }));
+  await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(500);
+  await page.screenshot({ path: arquivo });
 }
 
 // uma foto grande de verdade (3000x2000), para provar que ela é reduzida antes de subir
@@ -205,12 +214,25 @@ const campoEm = (page, n, rotulo) => produto(page, n).getByLabel(rotulo, { exact
 
 // ── 7) página dos joiners (/na-coreia) ──────────────────────────────────────────────────────────────────────────────────────
 {
-  const { ctx, page, erros } = await nova({ data: new Date("2026-12-10T12:00:00-03:00") });
+  const { ctx, page, erros } = await nova({ data: new Date("2026-12-10T12:00:00-03:00"), tela: { width: 360, height: 780 } });
   await page.goto(`http://localhost:${PORTA}/na-coreia/`, { waitUntil: "networkidle" }); await page.waitForTimeout(500);   // com barra no fim
   const corpo = await page.locator("body").innerText();
-  ok(/Na Coreia/.test(corpo) && await page.getByTestId("na-coreia-item").count() === 1, "/na-coreia mostra a página com o Personal Shopper");
-  ok((await page.getByTestId("na-coreia-item").getAttribute("href")) === "/na-coreia/personal-shop" && /EM BREVE · abre 15\/12/.test(corpo) && /15\/12\/2026 — 03\/01\/2027/.test(corpo), "o cartão leva ao formulário e diz 'EM BREVE · abre 15/12' com o período");
-  if (FOTOS) await page.screenshot({ path: `${FOTOS}/na-coreia-celular.png` });
+  ok(/NA\s+COREIA/i.test(corpo) && await page.getByTestId("na-coreia-item").count() === 1, "/na-coreia mostra a página com o Personal Shopper");
+  ok(await page.getByTestId("na-coreia-embreve").count() === 3, "os outros 3 cartões do passaporte aparecem como 'Em breve'");
+  ok((await page.getByTestId("na-coreia-item").getAttribute("href")) === "/na-coreia/personal-shop" && /EM BREVE · abre 15\/12/i.test(corpo) && /15 dez a 3 jan/i.test(corpo), "o cartão leva ao formulário e diz 'EM BREVE · abre 15/12' com o período");
+  const cta = page.getByTestId("na-coreia-cta");
+  ok(await cta.count() === 1 && (await cta.getAttribute("href")) === "/na-coreia/personal-shop" && /CONHECER O PERSONAL SHOPPER/i.test(await cta.innerText()) && /15\/12/.test(await cta.innerText()), "o botão da capa leva ao formulário e avisa que abre 15/12");
+  ok(/RUN IT TOUR/i.test(corpo) && /01–02 JAN/i.test(corpo), "a agenda mostra o RUN IT TOUR · SEOUL");
+  ok(/sem calendário fixo/i.test(corpo), "o aviso de que as próximas etapas saem no grupo está na página");
+  const larg = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, janela: window.innerWidth }));
+  ok(larg.doc <= larg.janela, `celular de 360px: sem rolagem para os lados (${larg.doc} ≤ ${larg.janela})`);
+  const fundo = await page.evaluate(() => getComputedStyle(document.querySelector(".nc")).backgroundColor);
+  ok(fundo === "rgb(19, 19, 16)", "fundo escuro da identidade (" + fundo + ")");
+  const faq = page.locator(".nc-faq details");
+  ok(await faq.count() === 4 && await page.locator(".nc-faq details[open]").count() === 0, "4 perguntas, todas fechadas no começo");
+  await faq.first().locator("summary").click();
+  ok(await page.locator(".nc-faq details[open]").count() === 1 && /Não\. A aquisição depende/.test(await faq.first().innerText()), "tocar numa pergunta abre a resposta");
+  if (FOTOS) await fotoInteira(page, `${FOTOS}/na-coreia-celular.png`);
   await page.getByTestId("na-coreia-item").click(); await page.waitForURL("**/na-coreia/personal-shop");
   await page.waitForTimeout(500);
   ok(/Personal Shopper/.test(await page.locator("body").innerText()), "clicar no cartão abre o formulário");
@@ -220,9 +242,32 @@ const campoEm = (page, n, rotulo) => produto(page, n).getByLabel(rotulo, { exact
   ok(!erros.length, "sem erro de página (Na Coreia)"); await ctx.close();
 }
 {
-  const { ctx, page } = await nova({ data: ABERTA });
+  const { ctx, page, erros } = await nova({ data: ABERTA, tela: { width: 1280, height: 800 } });
   await page.goto(`http://localhost:${PORTA}/na-coreia`, { waitUntil: "networkidle" }); await page.waitForTimeout(400);
-  ok(/ABERTO · até 03\/01/.test(await page.locator("body").innerText()), "depois de 15/12 o cartão diz 'ABERTO · até 03/01'"); await ctx.close();
+  const corpo = await page.locator("body").innerText();
+  ok(/ABERTO · até 03\/01/i.test(corpo), "depois de 15/12 o cartão diz 'ABERTO · até 03/01'");
+  ok(/MONTAR MINHA WISHLIST/i.test(await page.getByTestId("na-coreia-cta").innerText()), "depois de 15/12 o botão da capa vira 'Montar minha wishlist'");
+  const larg = await page.evaluate(() => ({ doc: document.documentElement.scrollWidth, janela: window.innerWidth }));
+  ok(larg.doc <= larg.janela, `computador: sem rolagem para os lados (${larg.doc} ≤ ${larg.janela})`);
+  const colunas = await page.evaluate(() => getComputedStyle(document.querySelector(".nc-grid")).gridTemplateColumns.split(" ").length);
+  ok(colunas === 2, "no computador o passaporte tem 2 colunas");
+  if (FOTOS) await fotoInteira(page, `${FOTOS}/na-coreia-computador.png`);
+  ok(!erros.length, "sem erro de página (Na Coreia, computador)"); await ctx.close();
+}
+{
+  const { ctx, page } = await nova({ data: ENCERRADA });
+  await page.goto(`http://localhost:${PORTA}/na-coreia`, { waitUntil: "networkidle" }); await page.waitForTimeout(400);
+  ok(/ENCERRADO/i.test(await page.locator("body").innerText()) && await page.getByTestId("na-coreia-cta").count() === 0, "depois de 03/01 o cartão diz 'ENCERRADO' e o botão da capa some"); await ctx.close();
+}
+{
+  // quem pediu "reduzir movimento" não vê a faixa andando
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
+  const page = await ctx.newPage();
+  await page.route("**/*", r => r.request().url().startsWith(`http://localhost:${PORTA}`) ? r.continue() : r.fulfill({ status: 204, body: "" }));
+  await page.goto(`http://localhost:${PORTA}/`, { waitUntil: "domcontentloaded" });
+  await page.addStyleTag({ url: `http://localhost:${PORTA}/src/NaCoreia.css` }).catch(() => {});
+  const anim = await page.evaluate(() => { const d = document.createElement("div"); d.className = "nc-trilho"; document.body.appendChild(d); return getComputedStyle(d).animationName; });
+  ok(anim === "none", "com 'reduzir movimento' a faixa não anima (" + anim + ")"); await ctx.close();
 }
 
 await browser.close(); await servidor.close();

@@ -1,0 +1,85 @@
+/* Página dos joiners /na-coreia — identidade antiCEG: fundo escuro, Bebas Neue nos títulos, DM Mono nos rótulos, laranja / lilás / verde. */
+.nc { min-height: 100vh; background: #131310; color: var(--offwhite); overflow-x: hidden; }
+.nc * { box-sizing: border-box; }
+.nc-wrap { width: 100%; max-width: 1000px; margin: 0 auto; padding: 22px 18px 72px; }
+.nc a:focus-visible, .nc summary:focus-visible { outline: 2px solid var(--verde); outline-offset: 3px; border-radius: 6px; }
+
+/* topo */
+.nc-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid rgba(245,240,232,.12); }
+.nc-logo { font-family: 'Bebas Neue', sans-serif; font-size: 28px; letter-spacing: .08em; color: var(--offwhite); text-decoration: none; }
+.nc-logo span { color: var(--laranja); }
+.nc-mono { font-family: 'DM Mono', monospace; }
+.nc-top small { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 3px; color: rgba(245,240,232,.45); text-transform: uppercase; text-align: right; }
+
+/* capa */
+.nc-hero { position: relative; overflow: hidden; margin: 22px 0 0; padding: 38px 28px 34px; background: #0D0D0D; border: 1px solid rgba(245,240,232,.12); border-bottom: 8px solid var(--laranja); border-radius: 22px; }
+.nc-hero::after { content: "✳"; position: absolute; right: -28px; bottom: -64px; font-size: 260px; line-height: 1; color: rgba(188,155,255,.09); pointer-events: none; }
+.nc-eyebrow { font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 4px; color: var(--lilas); text-transform: uppercase; max-width: 70%; }
+.nc-flag { position: absolute; right: 22px; top: 20px; z-index: 2; background: #fff; color: #000; padding: 6px 12px; border-radius: 30px; font-size: 22px; line-height: 1.3; transform: rotate(8deg); box-shadow: 3px 3px 0 var(--laranja); }
+.nc-hero h1 { position: relative; z-index: 1; margin: 30px 0 10px; font-family: 'Bebas Neue', 'Arial Black', sans-serif; font-weight: 400; font-size: clamp(76px, 21vw, 168px); line-height: .84; letter-spacing: -.01em; text-transform: uppercase; }
+.nc-hero h1 i { font-style: normal; color: var(--lilas); }
+.nc-hero h1 span { display: block; color: var(--laranja); font-size: .62em; line-height: .95; }
+.nc-hangul { font-family: 'DM Mono', monospace; font-size: 13px; letter-spacing: 4px; color: var(--lilas); margin-bottom: 14px; position: relative; z-index: 1; }
+.nc-hero p { position: relative; z-index: 1; max-width: 480px; margin: 0 0 22px; font-size: 16px; line-height: 1.6; color: rgba(245,240,232,.8); }
+.nc-cta { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 10px; padding: 14px 22px; background: var(--verde); color: #0D0D0D; border-radius: 10px; font-family: 'Bebas Neue', sans-serif; font-size: 20px; letter-spacing: .08em; text-decoration: none; box-shadow: 4px 4px 0 var(--laranja); }
+.nc-cta:hover { transform: translate(-1px, -1px); box-shadow: 5px 5px 0 var(--laranja); }
+.nc-cta small { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 1px; padding: 3px 8px; border-radius: 20px; background: #0D0D0D; color: var(--verde); }
+
+/* faixa */
+.nc-faixa { margin: 18px -18px 0; overflow: hidden; white-space: nowrap; background: var(--laranja); color: #0D0D0D; transform: rotate(-1.2deg); padding: 7px 0; }
+.nc-trilho { display: inline-block; font-family: 'Bebas Neue', sans-serif; font-size: 22px; letter-spacing: .12em; animation: nc-marquee 38s linear infinite; }
+@keyframes nc-marquee { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .nc-trilho { animation: none; } }
+
+/* seções */
+.nc-sec { margin-top: 44px; }
+.nc-kicker { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 3px; color: rgba(245,240,232,.4); text-transform: uppercase; }
+.nc-sec h2 { margin: 6px 0 18px; font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: clamp(34px, 7vw, 52px); letter-spacing: .02em; line-height: 1; }
+.nc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+/* cartões */
+.nc-card { --c: var(--offwhite); position: relative; display: flex; flex-direction: column; gap: 6px; min-height: 176px; padding: 18px 18px 16px; background: #1b1b17; border: 1px solid rgba(245,240,232,.14); border-top: 5px solid var(--c); border-radius: 16px; color: inherit; text-decoration: none; }
+.nc-card.laranja { --c: var(--laranja); } .nc-card.lilas { --c: var(--lilas); } .nc-card.verde { --c: var(--verde); } .nc-card.offwhite { --c: var(--offwhite); }
+.nc-num { font-family: 'Bebas Neue', sans-serif; font-size: 44px; line-height: .9; color: var(--c); }
+.nc-quando { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: rgba(245,240,232,.55); }
+.nc-card h3 { margin: 2px 0 0; font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 28px; letter-spacing: .03em; line-height: 1.05; }
+.nc-card p { margin: 0; font-size: 14px; line-height: 1.55; color: rgba(245,240,232,.72); }
+.nc-card.ativo { background: #211b15; box-shadow: 5px 5px 0 var(--c); transition: transform .12s; }
+.nc-card.ativo:hover { transform: translate(-2px, -2px); box-shadow: 7px 7px 0 var(--c); }
+.nc-ir { margin-top: auto; padding-top: 8px; font-family: 'DM Mono', monospace; font-size: 12px; font-weight: 500; color: var(--c); }
+.nc-chip { align-self: flex-start; font-family: 'DM Mono', monospace; font-size: 9px; letter-spacing: 1.5px; padding: 3px 9px; border-radius: 20px; border: 1px solid currentColor; text-transform: uppercase; }
+.nc-chip.embreve { color: #FFD166; } .nc-chip.aberto { color: #4ade80; } .nc-chip.encerrado { color: rgba(245,240,232,.5); } .nc-chip.neutro { color: rgba(245,240,232,.5); }
+.nc-card.simples { min-height: 0; }
+.nc-card.apagado { background: rgba(245,240,232,.03); border-style: dashed; border-top-style: dashed; min-height: 120px; }
+.nc-card.apagado h3 { color: rgba(245,240,232,.75); }
+
+/* agenda */
+.nc-agenda { display: flex; gap: 16px; align-items: stretch; background: #0D0D0D; border: 1px solid rgba(245,240,232,.12); border-left: 8px solid var(--laranja); border-radius: 16px; padding: 20px 22px; margin-bottom: 14px; }
+.nc-agenda strong { font-family: 'DM Mono', monospace; font-size: 12px; letter-spacing: 1.5px; color: var(--verde); }
+.nc-agenda h3 { margin: 6px 0 4px; font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 30px; letter-spacing: .03em; line-height: 1.05; }
+.nc-agenda p { margin: 0; font-size: 14px; color: rgba(245,240,232,.72); }
+.nc-aviso { margin: 0; font-family: 'DM Mono', monospace; font-size: 11px; line-height: 1.7; color: rgba(245,240,232,.5); }
+
+/* perguntas */
+.nc-faq details { border-bottom: 1px solid rgba(245,240,232,.12); }
+.nc-faq summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 2px; cursor: pointer; list-style: none; font-size: 16px; font-weight: 600; }
+.nc-faq summary::-webkit-details-marker { display: none; }
+.nc-faq summary::after { content: "+"; font-family: 'DM Mono', monospace; font-size: 20px; color: var(--laranja); flex-shrink: 0; }
+.nc-faq details[open] summary::after { content: "−"; }
+.nc-faq details p { margin: 0 0 16px; padding: 0 2px; max-width: 620px; font-size: 14px; line-height: 1.6; color: rgba(245,240,232,.72); }
+
+.nc-rodape { margin-top: 48px; padding-top: 18px; border-top: 1px solid rgba(245,240,232,.12); text-align: center; font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 2px; color: rgba(245,240,232,.35); }
+
+@media (max-width: 640px) {
+  .nc-wrap { padding: 16px 14px 56px; }
+  .nc-hero { padding: 26px 20px 26px; border-radius: 18px; }
+  .nc-hero::after { font-size: 200px; right: -40px; bottom: -50px; }
+  .nc-eyebrow { max-width: 62%; font-size: 10px; letter-spacing: 3px; }
+  .nc-flag { right: 12px; top: 12px; font-size: 16px; padding: 5px 10px; }
+  .nc-hero h1 { margin-top: 26px; }
+  .nc-grid { grid-template-columns: 1fr; }
+  .nc-card { min-height: 0; }
+  .nc-faixa { margin-left: -14px; margin-right: -14px; }
+  .nc-agenda { padding: 16px 16px; }
+  .nc-top small { display: none; }
+}
