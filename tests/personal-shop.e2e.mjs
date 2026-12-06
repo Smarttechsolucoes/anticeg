@@ -226,11 +226,10 @@ const colunas = (page, sel) => page.evaluate(s => getComputedStyle(document.quer
   ok(/^ANTICEG\s+SEOUL VERSION$/i.test(tituloCapa.trim()) && !/NA\s+COREIA/i.test(tituloCapa), "o título da capa é 'antiCEG Seoul Version' (sem 'Na Coreia')");
   ok(await page.locator(".nc-hero a, .nc-flag, .nc-faixa, .nc-trilho").count() === 0, "a capa não tem botão, bolha da bandeira nem faixa");
   ok(await cabeNaCapa(page), "celular de 360px: 'Seoul Version' cabe inteiro dentro da capa");
-  const conta = (await page.getByTestId("na-coreia-contagem").innerText()).replace(/\s+/g, " ");
-  ok(/ABRE EM/i.test(conta) && /04 DIAS 12 HORAS 00 MIN 00 SEG/i.test(conta), "a capa conta quanto falta para abrir: 04 dias 12 horas (" + conta + ")");
+  ok(await page.locator(".nc-conta, [data-testid=na-coreia-contagem]").count() === 0, "a capa não tem contagem regressiva");
   if (FOTOS) await page.locator(".nc-hero").screenshot({ path: `${FOTOS}/na-coreia-capa-celular.png` });
   await page.setViewportSize({ width: 320, height: 700 }); await page.waitForTimeout(300);
-  ok(await cabeNaCapa(page) && await semRolagemLateral(page) && await page.evaluate(() => { const c = document.querySelector(".nc-conta-cx").getBoundingClientRect(), h = document.querySelector(".nc-hero").getBoundingClientRect(); return c.right <= h.right; }), "celular pequeno de 320px: título e contagem cabem, sem rolagem lateral");
+  ok(await cabeNaCapa(page) && await semRolagemLateral(page), "celular pequeno de 320px: o título cabe, sem rolagem lateral");
   await page.setViewportSize({ width: 360, height: 780 });
 
   // abas
@@ -285,8 +284,6 @@ const colunas = (page, sel) => page.evaluate(s => getComputedStyle(document.quer
   const { ctx, page, erros } = await nova({ data: ABERTA, tela: { width: 1280, height: 800 } });
   await page.goto(`http://localhost:${PORTA}/na-coreia`, { waitUntil: "networkidle" }); await page.waitForTimeout(400);
   ok(/ABERTO · até 03\/01/i.test(await page.getByTestId("na-coreia-painel").innerText()), "depois de 15/12 o painel diz 'ABERTO · até 03/01'");
-  const conta = (await page.getByTestId("na-coreia-contagem").innerText()).replace(/\s+/g, " ");
-  ok(/FECHA EM/i.test(conta) && /14 DIAS 11 HORAS 59 MIN 59 SEG/i.test(conta), "depois de 15/12 a capa conta quanto falta para fechar (" + conta + ")");
   const estados = await page.locator(".nc-marco").evaluateAll(l => l.map(x => x.dataset.estado));
   ok(estados.join() === "passado,proximo,futuro" && /EM 12 DIAS/.test(await page.locator(".nc-marco").nth(1).innerText()), "em 20/12: a abertura já passou (✓) e o RUN IT TOUR é o próximo (EM 12 DIAS) (" + estados.join() + ")");
   ok(await semRolagemLateral(page), "computador: sem rolagem para os lados");
@@ -298,7 +295,7 @@ const colunas = (page, sel) => page.evaluate(s => getComputedStyle(document.quer
   const { ctx, page } = await nova({ data: ENCERRADA });
   await page.goto(`http://localhost:${PORTA}/na-coreia`, { waitUntil: "networkidle" }); await page.waitForTimeout(400);
   const estados = await page.locator(".nc-marco").evaluateAll(l => l.map(x => x.dataset.estado));
-  ok(/ENCERRADO/i.test(await page.getByTestId("na-coreia-painel").innerText()) && await page.getByTestId("na-coreia-contagem").count() === 0 && estados.join() === "passado,passado,passado", "depois de 03/01: 'ENCERRADO', sem contagem e a linha do tempo toda como passada"); await ctx.close();
+  ok(/ENCERRADO/i.test(await page.getByTestId("na-coreia-painel").innerText()) && estados.join() === "passado,passado,passado", "depois de 03/01: 'ENCERRADO' e a linha do tempo toda como passada"); await ctx.close();
 }
 {
   // quem pediu "reduzir movimento" não vê as animações do painel nem o pulso da linha do tempo

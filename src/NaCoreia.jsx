@@ -1,37 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import "./NaCoreia.css";
-import { NA_COREIA_ITENS, situacaoDoItem, periodoCurto, rotuloCurtoDoItem, EXPLORAR, linhaDoTempo, contagem, alvoDaContagem, ACOMPANHE, AGENDA_AVISO, FAQ } from "./naCoreia.js";
-
-const dois = n => String(n).padStart(2, "0");
-
-// Relógio que anda de 1 em 1 segundo. Com `fixo` (só nos testes) fica parado naquela data.
-function useRelogio(fixo) {
-  const [t, setT] = useState(() => Date.now());
-  useEffect(() => {
-    if (fixo) return undefined;
-    const id = setInterval(() => setT(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, [fixo]);
-  return fixo || new Date(t);
-}
-
-// Contagem regressiva da capa: "abre em" antes de 15/12, "fecha em" até 03/01, some depois.
-function Contagem({ item, agora }) {
-  const relogio = useRelogio(agora);
-  const alvo = alvoDaContagem(item, relogio);
-  if (!alvo) return null;
-  const c = contagem(alvo.alvo, relogio);
-  return (
-    <div className="nc-conta" data-testid="na-coreia-contagem" role="group" aria-label={`${alvo.rotulo} ${c.d} dias`}>
-      <span className="nc-conta-rot">{alvo.rotulo}</span>
-      <div className="nc-conta-cx" aria-hidden="true">
-        {[["dias", c.d], ["horas", c.h], ["min", c.m], ["seg", c.s]].map(([r, n]) => (
-          <div key={r}><b>{dois(n)}</b><small>{r}</small></div>
-        ))}
-      </div>
-    </div>
-  );
-}
+import { NA_COREIA_ITENS, situacaoDoItem, periodoCurto, rotuloCurtoDoItem, EXPLORAR, linhaDoTempo, ACOMPANHE, AGENDA_AVISO, FAQ } from "./naCoreia.js";
 
 // "O que vem por aí": abas à esquerda (2x2 no celular) e o detalhe da aba escolhida ao lado (embaixo no celular).
 function Explorar({ agora }) {
@@ -107,7 +76,6 @@ function LinhaDoTempo({ agora }) {
 // Os textos e as abas vêm de naCoreia.js; `agora` só existe para os testes simularem a data.
 export function NaCoreiaPage({ agora }) {
   const hoje = agora || new Date();
-  const principal = NA_COREIA_ITENS[0];
 
   return (
     <div className="nc">
@@ -122,7 +90,6 @@ export function NaCoreiaPage({ agora }) {
           <h1 id="nc-titulo">antiCEG<span>Seoul Version</span></h1>
           <div className="nc-hangul" aria-hidden="true">대한민국 · SEOUL</div>
           <p>Wishlists, dicas de Seoul e achadinhos direto da Coreia do Sul. Tudo o que a gente abrir durante a viagem aparece aqui.</p>
-          {principal && <Contagem item={principal} agora={agora} />}
         </section>
 
         <section className="nc-sec" aria-labelledby="nc-passaporte">

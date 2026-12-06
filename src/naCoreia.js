@@ -82,20 +82,6 @@ export function linhaDoTempo(agora = new Date()) {
   });
 }
 
-/** Contagem regressiva até `alvo`: { d, h, m, s, fim } (para em zero). */
-export function contagem(alvo, agora = new Date()) {
-  const seg = Math.floor(Math.max(0, alvo.getTime() - agora.getTime()) / 1000);
-  return { d: Math.floor(seg / 86400), h: Math.floor((seg % 86400) / 3600), m: Math.floor((seg % 3600) / 60), s: seg % 60, fim: seg === 0 };
-}
-
-/** O que a contagem da capa conta: { rotulo, alvo } (abre / fecha) ou null quando já encerrou. */
-export function alvoDaContagem(item, agora = new Date()) {
-  const j = janelaDeEnvio(agora, item.cfg);
-  if (j === "embreve") return { rotulo: `${item.titulo} abre em`, alvo: item.cfg.abre };
-  if (j === "aberto") return { rotulo: `${item.titulo} fecha em`, alvo: item.cfg.fecha };
-  return null;
-}
-
 /** Texto curto da situação para a aba: "Abre 15/12" / "Aberto" / "Encerrado". */
 export function rotuloCurtoDoItem(item, agora = new Date()) {
   const j = janelaDeEnvio(agora, item.cfg);

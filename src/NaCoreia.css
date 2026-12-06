@@ -20,14 +20,6 @@
 .nc-hangul { font-family: 'DM Mono', monospace; font-size: 13px; letter-spacing: 4px; color: var(--lilas); margin-bottom: 14px; position: relative; z-index: 1; }
 .nc-hero p { position: relative; z-index: 1; max-width: 480px; margin: 0; font-size: 16px; line-height: 1.6; color: rgba(245,240,232,.8); }
 
-/* contagem regressiva */
-.nc-conta { position: relative; z-index: 1; margin-top: 26px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
-.nc-conta-rot { font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 3px; text-transform: uppercase; color: var(--verde); }
-.nc-conta-cx { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; width: 100%; max-width: 340px; }
-.nc-conta-cx > div { padding: 8px 4px 6px; text-align: center; background: rgba(245,240,232,.05); border: 1px solid rgba(245,240,232,.14); border-radius: 12px; }
-.nc-conta-cx b { display: block; font-family: 'Bebas Neue', sans-serif; font-weight: 400; font-size: 38px; line-height: 1; color: var(--offwhite); font-variant-numeric: tabular-nums; }
-.nc-conta-cx small { font-family: 'DM Mono', monospace; font-size: 9px; letter-spacing: 2px; text-transform: uppercase; color: rgba(245,240,232,.5); }
-
 /* seções */
 .nc-sec { margin-top: 44px; }
 .nc-kicker { font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 3px; color: rgba(245,240,232,.4); text-transform: uppercase; }
