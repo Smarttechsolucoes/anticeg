@@ -9,6 +9,10 @@ import { SmolMerchFormPage, AdminSmolMerch } from "./SmolMerch.jsx";
 import { DiconOriginFormPage } from "./DiconOrigin.jsx";
 import { DICON_GRUPOS, DICON_OPCOES, DICON_CFG, diconLinhas } from "./diconOriginDados.js";
 import { PromoMakestarFormPage } from "./PromoMakestar.jsx";
+import { PersonalShopFormPage } from "./PersonalShop.jsx";
+import { AdminCoreia } from "./AdminCoreia.jsx";
+import { NaCoreiaPage } from "./NaCoreia.jsx";
+import { CAMINHO_NA_COREIA, ehCaminho } from "./naCoreia.js";
 import { MAKESTAR_GRUPOS, MAKESTAR_CFG, makestarLinhas } from "./promoMakestarDados.js";
 import { PROMO_50_MURCEKALY_PRODUTOS, PROMO_50_MURCEKALY_CFG, PROMO_50_MURCEKALY_FAIXA, fotoP50 } from "./promo50MurcekalyDados.js";
 import { WBF_PRODUTOS, WBF_CFG, fotoWbf } from "./weverseBlackFridayDados.js";
@@ -8713,6 +8717,7 @@ function AdminTab({ owner = false, userCog = "", resetSignal = 0, calEventos, se
   const [diconCount,        setDiconCount]        = useState(0);
   const [promoMurceCount,   setPromoMurceCount]   = useState(0);
   const [makestarCount,     setMakestarCount]     = useState(0);
+  const [personalShopCount, setPersonalShopCount] = useState(0);   // wishlists novas do Personal Shopper (área Coreia)
   const [promo50Count,       setPromo50Count]       = useState(0);
   const [wbfCount,          setWbfCount]          = useState(0);
   const [fansCount,         setFansCount]         = useState(0);
@@ -9099,6 +9104,8 @@ function AdminTab({ owner = false, userCog = "", resetSignal = 0, calEventos, se
       .then(({ count }) => { if (count != null) setPromoMurceCount(count); });
     supabase.from("pedidos_promo_makestar").select("id", { count: "exact", head: true }).neq("status", "confirmado").neq("status", "cancelado")
       .then(({ count }) => { if (count != null) setMakestarCount(count); });
+    supabase.from("pedidos_personal_shop").select("id", { count: "exact", head: true }).eq("status", "recebido")
+      .then(({ count }) => { if (count != null) setPersonalShopCount(count); });
     supabase.from("pedidos_promo_50_murcekaly").select("id", { count: "exact", head: true }).neq("status", "confirmado").neq("status", "cancelado")
       .then(({ count }) => { if (count != null) setPromo50Count(count); });
     supabase.from("pedidos_weverse_black_friday").select("id", { count: "exact", head: true }).neq("status", "confirmado").neq("status", "cancelado")
@@ -9465,6 +9472,11 @@ function AdminTab({ owner = false, userCog = "", resetSignal = 0, calEventos, se
               <div className="admin-sidebar-group">
                 <div className="admin-sidebar-group-label">Drops</div>
                 {nav("todos-drops", "Todos os drops", "◫", revistaCount + wmagCount + wmagLkCount + wmagDzCount + dazedHanCount + bazaarVCount + skzooOnlineCount + esqHjCount + marieClaireCount + popupCount + bazaarInCount + lightstickCount + popcornSleeveCount + singbaCount + waveMakerCount + runItCount + paperTalesCount + oddFreshCount + promo13Count + oddPopupCount + suiatsuCount + suiatsuPopupCount + smolmerchCount + murceCount + diconCount + promoMurceCount + makestarCount + promo50Count + wbfCount + fansCount + bubbleCount)}
+              </div>
+              <div className="admin-sidebar-group">
+                <div className="admin-sidebar-group-label">Na Coreia</div>
+                {nav("coreia-personal-shop", "Personal Shopper", "☆", personalShopCount)}
+                <a className="admin-sidebar-item" href={CAMINHO_NA_COREIA} target="_blank" rel="noopener noreferrer" style={{ textDecoration:"none", boxSizing:"border-box" }}><span>↗</span>Página dos joiners</a>
               </div>
               {(temAcesso("envios") || owner) && (
               <div className="admin-sidebar-group">
@@ -10287,6 +10299,7 @@ Isso é um pagamento feito por terceiros? Confirme só se o comprovante cobrir e
       {adminMainTab === "dicon-origin"      && <AdminSmolMerch cfg={DICON_CFG} produtos={DICON_GRUPOS} onCountChange={setDiconCount} />}
       {adminMainTab === "promo-murce-50"    && <AdminSmolMerch cfg={PROMO_MURCE_50_CFG} produtos={PROMO_MURCE_50_PRODUTOS} fotoDe={fotoPm} onCountChange={setPromoMurceCount} />}
       {adminMainTab === "promo-makestar"    && <AdminSmolMerch cfg={MAKESTAR_CFG} produtos={MAKESTAR_GRUPOS} onCountChange={setMakestarCount} />}
+      {adminMainTab === "coreia-personal-shop" && <AdminCoreia onCountChange={setPersonalShopCount} />}
       {adminMainTab === "promo-50-murcekaly" && <AdminSmolMerch cfg={PROMO_50_MURCEKALY_CFG} produtos={PROMO_50_MURCEKALY_PRODUTOS} fotoDe={fotoP50} onCountChange={setPromo50Count} />}
       {adminMainTab === "weverse-black-friday" && <AdminSmolMerch cfg={WBF_CFG} produtos={WBF_PRODUTOS} onCountChange={setWbfCount} />}
       {adminMainTab === "fans-promo" && <AdminSmolMerch cfg={FANS_PROMO_CFG} produtos={FANS_PRODUTOS} fotoDe={fotoFans} onCountChange={setFansCount} />}
@@ -28800,6 +28813,8 @@ function AppPrincipal() {
   if (window.location.pathname === "/weverse-black-friday") return <ExigeContaAtiva><SmolMerchFormPage pixKey={PIX_KEY} cfg={WBF_CFG} produtos={WBF_PRODUTOS} fotoDe={fotoWbf} /></ExigeContaAtiva>;
   if (window.location.pathname === "/promo-50-murcekaly") return <ExigeContaAtiva><SmolMerchFormPage pixKey={PIX_KEY} cfg={PROMO_50_MURCEKALY_CFG} produtos={PROMO_50_MURCEKALY_PRODUTOS} fotoDe={fotoP50} /></ExigeContaAtiva>;
   if (window.location.pathname === "/promo-makestar") return <ExigeContaAtiva><PromoMakestarFormPage pixKey={PIX_KEY} /></ExigeContaAtiva>;
+  if (ehCaminho(window.location.pathname, "/na-coreia/personal-shop")) return <ExigeContaAtiva><PersonalShopFormPage /></ExigeContaAtiva>;
+  if (ehCaminho(window.location.pathname, CAMINHO_NA_COREIA)) return <ExigeContaAtiva><NaCoreiaPage /></ExigeContaAtiva>;
   if (window.location.pathname === "/promo-murce-50") return <ExigeContaAtiva><SmolMerchFormPage pixKey={PIX_KEY} cfg={PROMO_MURCE_50_CFG} produtos={PROMO_MURCE_50_PRODUTOS} fotoDe={fotoPm} /></ExigeContaAtiva>;
   if (window.location.pathname === "/murce-itens" && !user) return <ExigeContaAtiva><SmolMerchFormPage pixKey={PIX_KEY} cfg={PHOTOCARD_CFG} produtos={PHOTOCARD_PRODUTOS_ABERTOS} fotoDe={fotoPc} /></ExigeContaAtiva>;
   if (window.location.pathname === "/popup-this-that") return <ExigeContaAtiva><PopupThisAndThatPage /></ExigeContaAtiva>;
