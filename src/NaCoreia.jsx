@@ -34,8 +34,6 @@ function CartaoEmBreve({ p, i }) {
 // O texto e a lista de cartões vêm de naCoreia.js; `agora` só existe para os testes simularem a data.
 export function NaCoreiaPage({ agora }) {
   const hoje = agora || new Date();
-  const principal = NA_COREIA_ITENS[0];
-  const sp = principal ? situacaoDoItem(principal, hoje) : null;
   // 4 repetições: a animação anda metade (2 repetições) e recomeça, sem buraco nem em tela larga
   const faixa = FAIXA.map(t => `${t} ☆ `).join("").repeat(4);
 
@@ -53,12 +51,6 @@ export function NaCoreiaPage({ agora }) {
           <h1 id="nc-titulo"><i>Na</i> Coreia<span>antiCEG <b>Seoul Version</b></span></h1>
           <div className="nc-hangul" aria-hidden="true">대한민국 · SEOUL</div>
           <p>Wishlists, encomendas e achadinhos direto da Coreia do Sul. Tudo o que a gente abrir durante a viagem aparece aqui.</p>
-          {principal && sp && sp.chave !== "encerrado" && (
-            <a className="nc-cta" data-testid="na-coreia-cta" href={principal.caminho}>
-              {sp.chave === "aberto" ? "MONTAR MINHA WISHLIST" : "CONHECER O PERSONAL SHOPPER"} →
-              {sp.chave === "embreve" && <small>{sp.rotulo.replace("EM BREVE · ", "")}</small>}
-            </a>
-          )}
         </section>
 
         <div className="nc-faixa" aria-hidden="true"><div className="nc-trilho">{faixa}</div></div>
