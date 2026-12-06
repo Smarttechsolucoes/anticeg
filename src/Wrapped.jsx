@@ -169,7 +169,7 @@ function montarSlides(d, copiar, rotuloCopiar) {
     S.push({ dot: "#cff6fc", lab: "Pagamentos", h: (<>
       <Topo seed={sd + 6} spots={[[330, 620, 320]]} pal={PAL.heat} />
       <p className="wr-k in">Pagamentos confirmados em {d.ano}</p>
-      <div className="wr-d wr-big in" style={{ animationDelay: ".1s", fontSize: "clamp(60px,20vw,100px)" }}>{d.pagamentos.qtd}</div>
+      <div className="wr-d wr-num in" style={{ animationDelay: ".1s", color: "var(--lime)" }}>{d.pagamentos.qtd}</div>
       <p className="wr-sm in" style={{ animationDelay: ".2s" }}>{d.pagamentos.total > 0 ? `Somando ${brl(d.pagamentos.total)} confirmados pela equipe.` : "Todos confirmados pela equipe."}</p>
     </>) });
   }
@@ -192,7 +192,7 @@ function montarSlides(d, copiar, rotuloCopiar) {
     <div className="wr-card in"><div>
       <div className="wr-ch"><span>@{d.handle}</span><span>ANTICEG {d.ano}</span></div>
       <p style={{ margin: "12px 0 0", fontSize: 13, color: "var(--mute)" }}>Status de colecionadora</p>
-      <div className="wr-d" style={{ fontSize: "clamp(30px,9vw,40px)", margin: "4px 0 6px", color: "var(--lime)" }} data-testid="wrapped-status">{d.status.titulo}</div>
+      <div className="wr-d wr-st" data-testid="wrapped-status">{d.status.titulo}</div>
       <p style={{ margin: "0 0 14px", fontSize: 15 }}>{d.status.texto}</p>
       <div className="wr-cgrid">
         <div><span>CEGs</span><b>{nCegs}</b></div><div><span>Itens</span><b>{d.itens}</b></div>

@@ -181,6 +181,49 @@ const proximo = page => page.getByRole("button", { name: "Próximo →" }).click
   ok(!erros.length, "sem erro de página (computador)"); await ctx.close();
 }
 
+// ── 6) nenhum texto passa da borda da story, em nenhuma das stories, em vários tamanhos de tela e com nomes bem longos ──────
+// (o texto é medido pelo próprio trecho escrito: uma palavra grande demais estoura a caixa e a caixa em si não mostra isso)
+const vazando = page => page.evaluate(() => {
+  const fone = document.querySelector("[data-testid=wrapped-fone]").getBoundingClientRect();
+  const ruins = [];
+  document.querySelector("[data-testid=wrapped-story].on").querySelectorAll("*").forEach(el => {
+    if (el.closest("svg")) return;
+    const cs = getComputedStyle(el);
+    if (cs.textOverflow === "ellipsis" || cs.webkitLineClamp !== "none") return;   // esses cortam o texto de propósito
+    el.childNodes.forEach(n => {
+      if (n.nodeType !== 3 || !n.textContent.trim()) return;
+      const g = document.createRange(); g.selectNodeContents(n);
+      const r = g.getBoundingClientRect();
+      if (r.right > fone.right + 1 || r.left < fone.left - 1) ruins.push(n.textContent.trim().slice(0, 28) + " (" + Math.round(r.right - fone.right) + "px)");
+    });
+  });
+  return ruins;
+});
+const LONGOS = [
+  { ...ITENS[0], ceg: "SKZOO Inside bubble · NYC · edição especial de dezembro", nome_do_item: "SKZOO PLUSH ORIGINAL Ver. edição limitada gigante" },
+  { ...ITENS[1], ceg: "SKZOO Inside bubble · NYC · edição especial de dezembro", nome_do_item: "SKZOO PLUSH ORIGINAL Ver. edição limitada gigante" },
+  { ...ITENS[3], ceg: "Superlongonomedeceg6thFanmeetingFANSshop", nome_do_item: "Keyring" },
+  ...ITENS.slice(4),
+];
+for (const [rotulo, tela, itens] of [
+  ["computador 1280", { width: 1280, height: 800 }, ITENS], ["celular 390", { width: 390, height: 844 }, ITENS], ["celular 360", { width: 360, height: 780 }, ITENS],
+  ["celular 320", { width: 320, height: 640 }, ITENS], ["computador, nomes longos", { width: 1280, height: 800 }, LONGOS], ["celular 320, nomes longos", { width: 320, height: 640 }, LONGOS],
+]) {
+  const { ctx, page } = await nova({ tela, itens });
+  await page.getByTestId("wrapped-fone").waitFor({ timeout: 10000 });
+  await page.getByTestId("wrapped-pausar").click();   // para o avanço automático enquanto mede
+  const total = await page.locator("[data-testid=wrapped-story]").count();
+  const problemas = [];
+  for (let i = 0; i < total; i++) {
+    await page.waitForTimeout(150);
+    const v = await vazando(page);
+    if (v.length) problemas.push(`story ${i + 1}: ${v.join(", ")}`);
+    await page.keyboard.press("ArrowRight");
+  }
+  ok(total === 8 && problemas.length === 0, `${rotulo}: nenhum texto passa da borda da story nas ${total} stories` + (problemas.length ? " — " + problemas.join(" | ") : ""));
+  await ctx.close();
+}
+
 await browser.close(); await servidor.close();
 console.log(falhas ? `\n${falhas} FALHA(S)` : "\nTODOS OS TESTES PASSARAM");
 process.exit(falhas ? 1 : 0);
