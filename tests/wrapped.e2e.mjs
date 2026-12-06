@@ -374,13 +374,13 @@ for (const [rotulo, tela, itens] of [
   await page.keyboard.press("Space");   // pausa o avanço automático para olhar com calma
   const fundo = page.getByTestId("wrapped-fundo");
   const temaAtual = () => fundo.getAttribute("data-tema");
-  const esperado = ["fogo", "pessego", "sunset", "ondas", "ship", "lilas", "pessego", "sunset", "lilas", "ondas", "fogo"];
+  const esperado = ["fogo", "pessego", "magenta", "ondas", "ship", "aquarela", "rosa", "sunset", "lilas", "nuvem", "fogo"];
   const vistos = [];
   for (let i = 0; i < 11; i++) { vistos.push(await temaAtual()); if (i < 10) await page.keyboard.press("ArrowRight"); }
   ok(JSON.stringify(vistos) === JSON.stringify(esperado), "cada story tem o seu fundo: " + vistos.join(" → "));
   await page.getByRole("button", { name: "Recomeçar" }).click();
   await page.waitForTimeout(1200);
-  ok(await page.locator(".wr-tema.on").count() === 1 && await page.locator(".wr-tema").count() === 6, "um único tema aceso por vez (6 temas montados: fogo, pêssego, pôr do sol, ondas, ship e lilás)");
+  ok(await page.locator(".wr-tema.on").count() === 1 && await page.locator(".wr-tema").count() === 10, "um único tema aceso por vez (10 temas montados, um por story; só a abertura e o status dividem o fogo)");
   ok(await page.locator(".wr-tema:not(.on)").evaluateAll(l => l.every(e => getComputedStyle(e).visibility === "hidden")), "os temas apagados ficam escondidos (não pesam na tela)");
 
   // o fundo está se mexendo: a mesma mancha em dois instantes tem posição diferente
@@ -518,6 +518,22 @@ for (const [rotulo, tela, itens] of [
     ok((await copiado(page)).includes("@••••••"), "desligando de novo, o card volta a sair com o @ oculto");
     await page.keyboard.press("ArrowRight"); await page.waitForTimeout(300); await page.keyboard.press("ArrowLeft"); await page.waitForTimeout(900);
     ok(await atual(page) === iT && (await page.getByTestId("wrapped-twins-arroba").innerText()).trim() === "@bia_stay", "ao voltar para a story, o @ continua revelado");
+    // fundo próprio da story (aurora, com brilhinhos) e legível: contraste medido nos pixels, com o texto escondido
+    ok(await page.getByTestId("wrapped-fundo").getAttribute("data-tema") === "aurora" && await page.locator(".wr-tema.on .wr-bf").count() === 12, "Claim Twins tem o fundo 'aurora' (brilho radial com 12 brilhinhos)");
+    await page.addStyleTag({ content: ".wr-slide,.wr-bars,.wr-top{visibility:hidden!important}" });
+    await page.getByTestId("wrapped-fone").scrollIntoViewIfNeeded(); await page.waitForTimeout(600);
+    const pior = await page.evaluate(async ([b64, tinta]) => {
+      const img = new Image(); img.src = "data:image/png;base64," + b64; await img.decode();
+      const cv = document.createElement("canvas"); cv.width = img.width; cv.height = img.height;
+      const g = cv.getContext("2d"); g.drawImage(img, 0, 0);
+      const canal = v => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+      const lum = (r, gg, b) => 0.2126 * canal(r) + 0.7152 * canal(gg) + 0.0722 * canal(b);
+      const n = parseInt(tinta.slice(1), 16), lt = lum((n >> 16) & 255, (n >> 8) & 255, n & 255);
+      const d = g.getImageData(0, 0, cv.width, cv.height).data; let min = 99;
+      for (let y = 4; y < cv.height - 4; y += 5) for (let x = 4; x < cv.width - 4; x += 5) { const k = (y * cv.width + x) * 4; min = Math.min(min, (lum(d[k], d[k + 1], d[k + 2]) + 0.05) / (lt + 0.05)); }
+      return Math.round(min * 100) / 100;
+    }, [(await page.screenshot({ clip: await page.getByTestId("wrapped-fone").boundingBox() })).toString("base64"), INK]);
+    ok(pior >= 4.5, "contraste real (pixels) texto x fundo 'aurora' ≥ 4,5:1 (pior ponto: " + pior + ")");
     ok(!erros.length, "sem erro de página (Claim Twins)" + (erros.length ? ": " + erros[0] : ""));
     await ctx.close();
   }
