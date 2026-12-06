@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { FORMS_PREVENDA, normalizarPedido, filtroDoDono } from "../src/historicoPreVenda.js";
-import { NA_COREIA_ITENS, CAMINHO_NA_COREIA, ehCaminho, linkCompleto, situacaoDoItem, periodoCurto, PASSAPORTE, ACOMPANHE, AGENDA, FAQ } from "../src/naCoreia.js";
+import { NA_COREIA_ITENS, CAMINHO_NA_COREIA, ehCaminho, linkCompleto, situacaoDoItem, periodoCurto, EXPLORAR, LINHA_DO_TEMPO, linhaDoTempo, rotuloDias, contagem, alvoDaContagem, rotuloCurtoDoItem, ACOMPANHE, FAQ } from "../src/naCoreia.js";
 import { PERSONAL_SHOP_CFG as CFG, janelaDeEnvio, linkSeguro, validarProduto, itemParaPedido, montarPedido, tamanhoEmBytes, produtoVazio, tituloDoProduto, LIMITES } from "../src/personalShopDados.js";
 
 const prod = campos => ({ ...produtoVazio(1), foto: {}, ...campos });
@@ -91,13 +91,54 @@ test("Na Coreia: endereços, barra no fim e situação de cada item (em breve / 
   assert.equal(new Set(NA_COREIA_ITENS.map(i => i.id)).size, NA_COREIA_ITENS.length, "ids únicos");
 });
 
-test("Na Coreia: conteúdo da página dos joiners (período curto, cartões do passaporte, agenda e perguntas)", () => {
+test("Na Coreia: abas de 'O que vem por aí' (nomes, textos e vínculo com os itens abertos)", () => {
   const ps = NA_COREIA_ITENS.find(i => i.id === "personal-shop");
   assert.equal(periodoCurto(ps.cfg), "15 dez a 3 jan");
-  // todo cartão do passaporte que aponta para um item precisa apontar para um item que existe (senão viraria "em breve" sem querer)
-  for (const p of PASSAPORTE) { if (p.item) assert.ok(NA_COREIA_ITENS.some(i => i.id === p.item), `item inexistente: ${p.item}`); else assert.ok(p.quando, `cartão sem data/situação: ${p.titulo}`); }
-  assert.ok(NA_COREIA_ITENS.every(i => PASSAPORTE.some(p => p.item === i.id)), "todo item aberto aparece no passaporte");
-  assert.equal(PASSAPORTE.length, 4); assert.equal(new Set(PASSAPORTE.map(p => p.titulo)).size, PASSAPORTE.length, "títulos únicos (são a chave do React)");
-  assert.ok(ACOMPANHE.length && AGENDA.length && FAQ.length === 4);
-  assert.ok(AGENDA.every(a => a.quando && a.titulo) && FAQ.every(f => f.p && f.r) && new Set(FAQ.map(f => f.p)).size === FAQ.length);
+  assert.deepEqual(EXPLORAR.map(e => e.titulo), ["Personal Shopper", "Cool Hunting", "Claims ao vivo", "Poca Market Shop"]);
+  assert.equal(new Set(EXPLORAR.map(e => e.id)).size, EXPLORAR.length, "ids únicos (são a chave do React e do foco do teclado)");
+  assert.equal(new Set(EXPLORAR.map(e => e.titulo)).size, EXPLORAR.length);
+  // toda aba que aponta para um item precisa apontar para um item que existe (senão viraria "em breve" sem querer); e todo item aberto tem aba
+  for (const e of EXPLORAR) { if (e.item) assert.ok(NA_COREIA_ITENS.some(i => i.id === e.item), `item inexistente: ${e.item}`); else assert.ok(e.quando, `aba sem situação: ${e.titulo}`); }
+  assert.ok(NA_COREIA_ITENS.every(i => EXPLORAR.some(e => e.item === i.id)), "todo item aberto aparece nas abas");
+  // textos pedidos pela dona do produto
+  const por = id => EXPLORAR.find(e => e.id === id);
+  assert.match(por("cool-hunting").resumo, /lugares para ir, lojas para visitar e lugares para gastar em Seoul/);
+  assert.match(por("claims").resumo, /Achadinhos diretamente das lojas/);
+  assert.match(por("poca-market").resumo, /compra é feita online e a retirada, dentro da loja/);
+  assert.ok(!JSON.stringify(EXPLORAR).match(/Encomendas antecipadas|Photocards especiais/));
+  // passos do Personal Shopper: período e limite vêm da configuração
+  const passos = por("personal-shop").passos(ps.cfg);
+  assert.equal(passos.length, 3);
+  assert.ok(passos[1].includes("15 dez a 3 jan") && passos[1].includes(`${ps.cfg.maxItens} produtos`));
+  assert.ok(ACOMPANHE.length && FAQ.length === 4 && new Set(FAQ.map(f => f.p)).size === FAQ.length);
+});
+
+test("Na Coreia: linha do tempo (passado / agora / próximo / futuro) e rótulos de dias", () => {
+  const est = d => linhaDoTempo(new Date(d)).map(m => m.estado).join();
+  assert.equal(LINHA_DO_TEMPO.length, 3);
+  assert.deepEqual(LINHA_DO_TEMPO.map(m => m.quando), ["15 DEZ", "01–02 JAN", "3 JAN"]);
+  assert.equal(est("2026-12-10T12:00:00-03:00"), "proximo,futuro,futuro");
+  assert.equal(est("2026-12-20T12:00:00-03:00"), "passado,proximo,futuro");
+  assert.equal(est("2027-01-01T12:00:00-03:00"), "passado,agora,proximo", "durante o RUN IT TOUR: o tour acontece e o fechamento é o próximo");
+  assert.equal(est("2027-01-03T12:00:00-03:00"), "passado,passado,proximo");
+  assert.equal(est("2027-01-05T12:00:00-03:00"), "passado,passado,passado");
+  assert.equal(linhaDoTempo(new Date("2026-12-10T12:00:00-03:00"))[0].faltam, "EM 5 DIAS");
+  // pelos dias do calendário de Brasília, não pelas horas
+  const alvo = new Date("2026-12-15T00:00:00-03:00");
+  assert.equal(rotuloDias(alvo, new Date("2026-12-14T23:30:00-03:00")), "AMANHÃ");
+  assert.equal(rotuloDias(alvo, new Date("2026-12-15T08:00:00-03:00")), "HOJE");
+  assert.equal(rotuloDias(alvo, new Date("2026-12-10T12:00:00-03:00")), "EM 5 DIAS");
+});
+
+test("Na Coreia: contagem regressiva da capa (abre em / fecha em / some) e rótulo curto da aba", () => {
+  const ps = NA_COREIA_ITENS.find(i => i.id === "personal-shop");
+  const antes = new Date("2026-12-10T12:00:00-03:00"), durante = new Date("2026-12-20T12:00:00-03:00"), depois = new Date("2027-01-05T12:00:00-03:00");
+  assert.deepEqual(contagem(ps.cfg.abre, antes), { d: 4, h: 12, m: 0, s: 0, fim: false });
+  assert.deepEqual(contagem(ps.cfg.fecha, durante), { d: 14, h: 11, m: 59, s: 59, fim: false });
+  assert.deepEqual(contagem(ps.cfg.abre, durante), { d: 0, h: 0, m: 0, s: 0, fim: true }, "não fica negativa");
+  assert.equal(alvoDaContagem(ps, antes).rotulo, "Personal Shopper abre em");
+  assert.equal(alvoDaContagem(ps, antes).alvo.getTime(), ps.cfg.abre.getTime());
+  assert.equal(alvoDaContagem(ps, durante).rotulo, "Personal Shopper fecha em");
+  assert.equal(alvoDaContagem(ps, depois), null);
+  assert.deepEqual([antes, durante, depois].map(d => rotuloCurtoDoItem(ps, d)), ["Abre 15/12", "Aberto", "Encerrado"]);
 });
