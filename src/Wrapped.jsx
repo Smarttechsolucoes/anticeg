@@ -12,12 +12,12 @@ import { twinDe, participantesDeLinhas, textoDoCard } from "./wrappedTwins.js";
 const DUR = 7000;   // tempo de cada story
 const CATC = ["#d4ff5a", "#ff8fc8", "#26b7c9", "#989cfb", "#f8715f", "#cff6fc"];
 const TIER = { ouro: "Ouro", prata: "Prata", bronze: "Bronze" };
-// os tipos do "top 3 por tipo": texto de cada story (a chave de tema está em wrappedTemas.js)
+// os blocos da story "Seus tops" (um por tipo de produto, nesta ordem): rótulo do bloco e unidade da contagem
 const CATEGORIAS = {
-  photocard: { chave: "photocards", dot: "#cff6fc", lab: "Photocards por membro", kicker: "Seus photocards, por membro", un: ["photocard", "photocards"] },
-  pelucia: { chave: "pelucias", dot: "#ffd1c4", lab: "Pelúcias", kicker: "Suas pelúcias", un: ["pelúcia", "pelúcias"] },
-  roupa: { chave: "roupas", dot: "#ff9a3c", lab: "Roupas", kicker: "Suas roupas", un: ["peça", "peças"] },
-  chaveiro: { chave: "chaveiros", dot: "#d4ff5a", lab: "Chaveiros", kicker: "Seus chaveiros", un: ["chaveiro", "chaveiros"] },
+  photocard: { rotulo: "Membro do SKZ", un: ["photocard", "photocards"] },
+  pelucia: { rotulo: "SKZOO", un: ["pelúcia", "pelúcias"] },
+  roupa: { rotulo: "Roupa", un: ["peça", "peças"] },
+  chaveiro: { rotulo: "Chaveiro", un: ["chaveiro", "chaveiros"] },
 };
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
@@ -51,11 +51,6 @@ function brilhinhos(n) {
   const rnd = () => { s = s * 16807 % 2147483647; return s / 2147483647; };
   return Array.from({ length: n }, () => ({ x: Math.round(rnd() * 96 + 2), y: Math.round(rnd() * 96 + 2), t: Math.round(rnd() * 10 + 7), atraso: Math.round(rnd() * 40) / 10, dur: Math.round(rnd() * 25 + 25) / 10 }));
 }
-// sol (estrela de 16 pontas) do tema "ship"
-const SOL = "polygon(" + Array.from({ length: 32 }, (_, k) => {
-  const a = k / 32 * Math.PI * 2, r = k % 2 ? 40 : 50;
-  return `${(50 + r * Math.cos(a)).toFixed(1)}% ${(50 + r * Math.sin(a)).toFixed(1)}%`;
-}).join(",") + ")";
 function Fundo({ ativo, usados }) {
   return (
     <div className="wr-bgs" aria-hidden="true" data-testid="wrapped-fundo" data-tema={ativo}>
@@ -66,11 +61,6 @@ function Fundo({ ativo, usados }) {
             {t.manchas.map((m, i) => (
               <span key={i} className="wr-bl" style={{ "--x": m.x, "--y": m.y, "--w": m.w, "--h": m.h, "--r": m.r + "deg" }}>
                 <i style={{ "--c": m.cor, "--dx": m.dx, "--dy": m.dy, "--dur": m.dur + "s", "--atraso": m.atraso + "s" }} />
-              </span>
-            ))}
-            {(t.formas || []).map((f, i) => (
-              <span key={"f" + i} className={`wr-fm ${f.tipo}`} style={{ "--x": f.x, "--y": f.y, "--w": f.w, "--rel": f.rel, "--r": f.r + "deg" }}>
-                <i style={{ "--c": f.cor, "--dx": f.dx, "--dy": f.dy, "--dur": f.dur + "s", "--atraso": f.atraso + "s", clipPath: f.tipo === "sol" ? SOL : undefined }} />
               </span>
             ))}
             {t.estrelas > 0 && brilhinhos(t.estrelas).map((b, i) => <b key={i} className="wr-bf" style={{ left: b.x + "%", top: b.y + "%", "--t": b.t + "px", "--atraso": b.atraso + "s", "--dur": b.dur + "s" }} />)}
@@ -178,8 +168,7 @@ function montarSlides(d, copiar, rotuloCopiar, twinUI = {}) {
     <p className="wr-sm in" style={{ animationDelay: ".3s", fontSize: 13 }}>O destaque de cada mês.</p>
   </>) });
 
-  // ship do ano: os dois membros que ela mais claimou, com o nome da dupla e os dois SKZOOs. Vem logo depois do ranking de membros
-  // (os photocards por membro); sem essa story, logo depois do recibo.
+  // ship do ano: os dois membros que ela mais claimou, com o nome da dupla e os dois SKZOOs. Vem logo depois dos tops (e antes da Claim Twins).
   const slideShip = !d.ship ? null : { chave: "ship", dot: "#ff5fa8", lab: "Ship do ano", h: (<>
     <p className="wr-k in" style={{ textAlign: "center" }}>Seu ship do ano</p>
     <div className="wr-grow" />
@@ -195,27 +184,34 @@ function montarSlides(d, copiar, rotuloCopiar, twinUI = {}) {
   </>) };
   // claim twins: logo depois do ship. Só existe se a leitura da comunidade deu certo (twin = "misterio" também conta; falha de leitura = sem story)
   const slideTwins = !d.twin ? null : { chave: "twins", dot: "#ff8fc8", lab: "Claim Twins", h: <TwinsStory twin={d.twin} ano={d.ano} revelada={!!twinUI.revelada} onRevelar={twinUI.revelar} /> };
-  const empurrarShipETwins = () => { if (slideShip) S.push(slideShip); if (slideTwins) S.push(slideTwins); };
-  if (!d.categorias.some(c => c.tipo === "photocard")) empurrarShipETwins();
 
-  // top 3 por tipo de produto: uma story para cada tipo em que ela tem itens
-  d.categorias.forEach(c => {
-    const t = CATEGORIAS[c.tipo];
-    S.push({ chave: t.chave, dot: t.dot, lab: t.lab, h: (<>
-      <p className="wr-k in">{t.kicker}</p>
-      <div className="wr-d wr-mid in" style={{ animationDelay: ".1s" }}>{c.top.length === 1 ? "Seu favorito" : `Seu top ${c.top.length}`}</div>
-      <p className="wr-sm in" style={{ animationDelay: ".18s" }}>{plural(c.qtdTotal, t.un[0], t.un[1])} em {d.ano}.</p>
-      <div className="wr-top3">
-        {c.top.map((x, i) => (
-          <div key={x.nome} className="wr-pd in" data-testid="wrapped-carta" style={{ animationDelay: `${.26 + i * .09}s` }}>
-            <span className="r">{i + 1}</span>
-            <div><b>{x.nome}</b></div>
-          </div>
-        ))}
+  // top 3 de cada tipo de produto, todos JUNTOS numa story só: membro do SKZ (photocards), SKZOO (pelúcias), roupa e chaveiro. Bloco sem itens não aparece;
+  // só o nome, nunca a quantidade de cada item (a contagem do tipo fica no alto do bloco). Ship e Claim Twins vêm logo depois.
+  const blocos = Object.keys(CATEGORIAS).map(tipo => d.categorias.find(c => c.tipo === tipo)).filter(Boolean);
+  if (blocos.length) {
+    S.push({ chave: "tops", dot: "#cff6fc", lab: "Seus tops", h: (<>
+      <p className="wr-k in">Seus tops de {d.ano}</p>
+      <div className="wr-tpw">
+        <div className="wr-d wr-tt in" style={{ animationDelay: ".05s" }}>Top 3</div>
+        <div className="wr-grow" />
+        <div className="wr-tops" data-testid="wrapped-tops">
+          {blocos.map((c, b) => {
+            const t = CATEGORIAS[c.tipo];
+            return (
+              <section key={c.tipo} className="wr-tpp in" data-testid="wrapped-tops-bloco" style={{ animationDelay: `${.1 + b * .09}s` }}>
+                <header><h3>{t.rotulo}</h3><span>{plural(c.qtdTotal, t.un[0], t.un[1])}</span></header>
+                {c.top.map((x, i) => (
+                  <div key={x.nome} className="l" data-testid="wrapped-carta"><span className="r">{i + 1}</span><b title={x.nome}>{x.nome}</b></div>
+                ))}
+              </section>
+            );
+          })}
+        </div>
       </div>
     </>) });
-    if (c.tipo === "photocard") empurrarShipETwins();
-  });
+  }
+  if (slideShip) S.push(slideShip);
+  if (slideTwins) S.push(slideTwins);
 
   // quem não tem nenhum item que se encaixe nos tipos fica com o top 3 geral
   if (!d.categorias.length && d.cartas.length) {
