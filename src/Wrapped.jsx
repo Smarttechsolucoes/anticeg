@@ -1,13 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./Wrapped.css";
 import { carregarDadosPrivados } from "./joinerAuth.js";
-import { montarWrapped, resumoParaCopiar, brl, ANO_WRAPPED } from "./wrappedDados.js";
+import { montarWrapped, resumoParaCopiar, ANO_WRAPPED } from "./wrappedDados.js";
 import { TEMAS, TEMA_DA_STORY } from "./wrappedTemas.js";
 
 // ANTICEG Wrapped (/wrapped): a retrospectiva da própria joiner, em stories. Só dados dela; nada de outras joiners.
 const DUR = 7000;   // tempo de cada story
 const CATC = ["#d4ff5a", "#ff8fc8", "#26b7c9", "#989cfb", "#f8715f", "#cff6fc"];
 const TIER = { ouro: "Ouro", prata: "Prata", bronze: "Bronze" };
+const MAX_RECIBO = 7;   // CEGs listadas no recibo (cada uma ocupa duas linhas); as demais viram "+ N outras CEGs"
+// os tipos do "top 3 por tipo": texto de cada story (a chave de tema está em wrappedTemas.js)
+const CATEGORIAS = {
+  photocard: { chave: "photocards", dot: "#cff6fc", lab: "Photocards por membro", kicker: "Seus photocards, por membro", un: ["photocard", "photocards"] },
+  pelucia: { chave: "pelucias", dot: "#ffd1c4", lab: "Pelúcias", kicker: "Suas pelúcias", un: ["pelúcia", "pelúcias"] },
+  roupa: { chave: "roupas", dot: "#ff9a3c", lab: "Roupas", kicker: "Suas roupas", un: ["peça", "peças"] },
+  chaveiro: { chave: "chaveiros", dot: "#d4ff5a", lab: "Chaveiros", kicker: "Seus chaveiros", un: ["chaveiro", "chaveiros"] },
+};
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
 // ── mapa do relevo (anéis com ruído, sempre os mesmos) ───────────────────────────────────────────────────────────────────
@@ -108,22 +116,41 @@ function montarSlides(d, copiar, rotuloCopiar) {
     </div>
   </>) });
 
-  const linhasRecibo = d.cegs.slice(0, 8);
-  const restoRecibo = d.cegs.slice(8);
+  // recibo SEM valores: uma linha por CEG, com o item mais caro dela (só o nome)
+  const linhasRecibo = d.cegs.slice(0, MAX_RECIBO);
+  const restoRecibo = d.cegs.slice(MAX_RECIBO);
   S.push({ chave: "recibo", dot: "#f8715f", lab: "Recibo", h: (<>
     <p className="wr-k in">Seu recibo de {d.ano}</p>
-    <div className="wr-rc in" style={{ animationDelay: ".12s" }}>
+    <div className="wr-rc in" style={{ animationDelay: ".12s" }} data-testid="wrapped-recibo">
       <h3>ANTICEG</h3><p className="c">@{d.handle}</p>
-      {linhasRecibo.map(c => <div key={c.nome} className="l"><span>{c.mes ? `${c.mes} ` : ""}{c.nome}</span><span>{brl(c.total)}</span></div>)}
-      {restoRecibo.length > 0 && <div className="l"><span>+ {plural(restoRecibo.length, "outra CEG", "outras CEGs")}</span><span>{brl(restoRecibo.reduce((a, c) => a + c.total, 0))}</span></div>}
-      <hr /><div className="l"><span>Itens</span><span>{d.itens}</span></div>
-      <hr /><div className="t"><span>TOTAL</span><span>{brl(d.total)}</span></div>
+      {linhasRecibo.map(c => <div key={c.nome} className="l"><span>{c.mes ? `${c.mes} ` : ""}{c.nome}</span>{c.destaque && <small>{c.destaque}</small>}</div>)}
+      {restoRecibo.length > 0 && <div className="l"><span>+ {plural(restoRecibo.length, "outra CEG", "outras CEGs")}</span></div>}
+      <hr /><div className="t"><span>CEGs no ano</span><span>{nCegs}</span></div>
       <div className="bc" />
     </div>
-    <p className="wr-sm in" style={{ animationDelay: ".3s", fontSize: 13 }}>Item, frete e taxas, como no seu painel.</p>
+    <p className="wr-sm in" style={{ animationDelay: ".3s", fontSize: 13 }}>Um item de destaque de cada CEG.</p>
   </>) });
 
-  if (d.cartas.length) {
+  // top 3 por tipo de produto: uma story para cada tipo em que ela tem itens
+  d.categorias.forEach(c => {
+    const t = CATEGORIAS[c.tipo];
+    S.push({ chave: t.chave, dot: t.dot, lab: t.lab, h: (<>
+      <p className="wr-k in">{t.kicker}</p>
+      <div className="wr-d wr-mid in" style={{ animationDelay: ".1s" }}>{c.top.length === 1 ? "Seu favorito" : `Seu top ${c.top.length}`}</div>
+      <p className="wr-sm in" style={{ animationDelay: ".18s" }}>{plural(c.qtdTotal, t.un[0], t.un[1])} em {d.ano}.</p>
+      <div className="wr-top3">
+        {c.top.map((x, i) => (
+          <div key={x.nome} className="wr-pd in" data-testid="wrapped-carta" style={{ animationDelay: `${.26 + i * .09}s` }}>
+            <span className="r">{i + 1}</span>
+            <div><b>{x.nome}</b><small>{plural(x.qtd, t.un[0], t.un[1])}</small></div>
+          </div>
+        ))}
+      </div>
+    </>) });
+  });
+
+  // quem não tem nenhum item que se encaixe nos tipos fica com o top 3 geral
+  if (!d.categorias.length && d.cartas.length) {
     S.push({ chave: "itens", dot: "#ff8fc8", lab: "Itens mais pedidos", h: (<>
       <p className="wr-k in">Os itens que você mais pediu</p>
       <div className="wr-d wr-mid in" style={{ animationDelay: ".1s" }}>{d.cartas.length === 1 ? "Seu item do ano" : `Seu top ${d.cartas.length}`}</div>
@@ -282,7 +309,7 @@ function Stories({ d }) {
 
       <section className="wr-side">
         <h1>Seu {d.ano} na ANTICEG, em <span data-testid="wrapped-total">{plural(total, "story", "stories")}</span></h1>
-        <p>A retrospectiva das suas CEGs, do seu recibo, dos itens que mais pediu e do seu SKZOO. Toque à direita para avançar, à esquerda para voltar, segure para pausar.</p>
+        <p>A retrospectiva das suas CEGs, do seu recibo, dos seus favoritos por tipo de item e do seu SKZOO. Toque à direita para avançar, à esquerda para voltar, segure para pausar.</p>
         <div className="wr-ctl">
           <button type="button" className="pri" onClick={() => { pausar(false); ir(0); }}>Recomeçar</button>
           <button type="button" onClick={() => ir(idx - 1)}>← Anterior</button>
@@ -292,7 +319,7 @@ function Stories({ d }) {
         <div className="wr-list">
           {slides.map((s, i) => <button key={s.lab} type="button" aria-current={i === idx} onClick={() => ir(i)}><span>{i + 1}</span><span>{s.lab}</span><i className="wr-sw" style={{ background: s.dot }} /></button>)}
         </div>
-        <p className="wr-note">Só você vê esta página. Os valores são os do seu painel, em reais.{d.semData > 0 ? ` ${plural(d.semData, "item seu ficou", "itens seus ficaram")} de fora por não ter${d.semData === 1 ? "" : "m"} data de vencimento.` : ""}</p>
+        <p className="wr-note">Só você vê esta página, e nenhum valor em reais aparece nas stories.{d.semData > 0 ? ` ${plural(d.semData, "item seu ficou", "itens seus ficaram")} de fora por não ter${d.semData === 1 ? "" : "m"} data de vencimento.` : ""}</p>
       </section>
     </main>
   );

@@ -23,6 +23,11 @@ const ITENS = [
   { id: 5, cog: "ana", ceg: "Comeback", nome_do_item: "Álbum + POB", valor_item: 90, pago_item: true, venc_item: "2025-11-20" },
   { id: 6, cog: "ana", ceg: "SKZOO Inside bubble", nome_do_item: "SKZOO CITY MUG", valor_item: 60, pago_item: false, venc_item: "2026-12-05" },
   { id: 7, cog: "ana", ceg: "Sem data", nome_do_item: "Item sem data", valor_item: 5 },
+  // um item de cada tipo (valor 0 para não mexer nos percentuais do relevo): 2 photocards do Felix, 1 do Hyunjin e 1 peça de roupa
+  { id: 8, cog: "ana", ceg: "RUN IT pop-up", nome_do_item: "FELIX PHOTOCARD DO IT CARDS", valor_item: 0, pago_item: true, venc_item: "2026-08-02" },
+  { id: 9, cog: "ana", ceg: "SKZOO Inside bubble", nome_do_item: "FELIX PHOTOCARD SKZOO", valor_item: 0, pago_item: true, venc_item: "2026-12-05" },
+  { id: 10, cog: "ana", ceg: "SKZOO Inside bubble", nome_do_item: "HYUNJIN PHOTOCARD SKZOO", valor_item: 0, pago_item: true, venc_item: "2026-12-05" },
+  { id: 11, cog: "ana", ceg: "RUN IT pop-up", nome_do_item: "SKZOO FLEECE HOOD ZIP-UP - RUN IT - Leebit", valor_item: 0, pago_item: true, venc_item: "2026-08-02" },
 ];
 const PAGAMENTOS = [
   { id: 1, status: "pago", valor_total: 135, analisado_em: "2026-07-11T10:00:00Z", created_at: "2026-07-10T10:00:00Z" },
@@ -77,11 +82,11 @@ const atual = page => page.locator("[data-testid=wrapped-story]").evaluateAll(l 
 const textoAtual = async page => (await page.locator("[data-testid=wrapped-story].on").innerText()).replace(/\s+/g, " ");
 const proximo = page => page.getByRole("button", { name: "Próximo →" }).click();
 
-// ── 1) joiner completa: 7 stories, todas com dado dela ───────────────────────────────────────────────────────────────────
+// ── 1) joiner completa: 10 stories, todas com dado dela ───────────────────────────────────────────────────────────────────
 {
   const { ctx, page, erros, leituras } = await nova();
   await page.getByTestId("wrapped-fone").waitFor({ timeout: 10000 });
-  ok(/7 stories/.test(await page.getByTestId("wrapped-total").innerText()) && await page.locator("[data-testid=wrapped-story]").count() === 7 && await page.locator(".wr-list button").count() === 7, "7 stories (abertura, CEGs, recibo, itens mais pedidos, relevo, SKZOO, status) e a lista ao lado com as mesmas 7");
+  ok(/10 stories/.test(await page.getByTestId("wrapped-total").innerText()) && await page.locator("[data-testid=wrapped-story]").count() === 10 && await page.locator(".wr-list button").count() === 10, "10 stories (abertura, CEGs, recibo, photocards, pelúcias, roupas, chaveiros, relevo, SKZOO, status) e a lista ao lado com as mesmas 10");
   ok(!/Pagamentos/i.test(await page.locator(".wr-list").innerText()), "não existe mais a story de Pagamentos");
   let todos = "";
   ok(await atual(page) === 0 && /Oi, Ana · @ana/.test(await textoAtual(page)) && /2026\s*Wrapped/.test(await textoAtual(page)), "abre na capa: 'Oi, Ana · @ana' e '2026 Wrapped'");
@@ -90,12 +95,26 @@ const proximo = page => page.getByRole("button", { name: "Próximo →" }).click
   ok(await atual(page) === 1 && /3 CEGs/.test(t) && /jul\s*6th Fanmeeting/.test(t) && /ago\s*RUN IT pop-up/.test(t) && /dez\s*SKZOO Inside bubble/.test(t) && !/Comeback|Sem data/.test(t), "CEGs do ano: 3 (jul, ago, dez), sem a CEG de 2025 e sem a linha sem data");
   await proximo(page);
   t = await textoAtual(page); todos += t;
-  ok(/Seu recibo de 2026/.test(t) && /jul 6th Fanmeeting\s*R\$\s?300/.test(t) && /Itens\s*5/.test(t) && /TOTAL\s*R\$\s?400/.test(t), "recibo: R$ 300 na 6th Fanmeeting, 5 itens e TOTAL R$ 400 (item + frete + taxa)");
+  const recibo = (await page.getByTestId("wrapped-recibo").innerText()).replace(/\s+/g, " ");
+  ok(/Seu recibo de 2026/.test(t) && /jul 6th Fanmeeting SKZOO PLUSH MINI Ver./.test(recibo) && /ago RUN IT pop-up Keyring/.test(recibo) && /dez SKZOO Inside bubble SKZOO CITY MUG/.test(recibo) && /CEGs no ano 3/.test(recibo), "recibo: um item de destaque (o mais caro) de cada CEG: PLUSH MINI, Keyring e CITY MUG (" + recibo + ")");
+  ok(!/R\$|TOTAL|Itens/.test(t) && await page.locator(".wr-slide.on .wr-rc .l").count() === 3, "recibo: nenhum valor em reais, sem total e sem contagem de itens");
   await proximo(page);
   t = await textoAtual(page); todos += t;
-  const top = (await page.locator("[data-testid=wrapped-carta]").allInnerTexts()).map(x => x.replace(/\s+/g, " ").trim());
-  ok(top.length === 3 && /^1 SKZOO PLUSH MINI Ver\. 2 unidades$/.test(top[0]) && /^2 SKZOO CITY MUG 1 unidade$/.test(top[1]) && /^3 Keyring 1 unidade$/.test(top[2]) && /Os itens que você mais pediu/.test(t) && /Seu top 3/.test(t) && /De 5 itens que você pediu em 2026/.test(t), "itens mais pedidos: 1º PLUSH MINI (2 unidades), 2º CITY MUG e 3º Keyring (empate pelo valor), em lista, na ordem de cima para baixo (" + top.join(" | ") + ")");
-  ok(await page.locator(".wr-pd b").evaluateAll(l => l.every(x => x.scrollHeight <= x.clientHeight + 1)), "itens mais pedidos: o nome de cada item aparece inteiro, sem corte");
+  const cartas = async () => (await page.locator("[data-testid=wrapped-story].on [data-testid=wrapped-carta]").allInnerTexts()).map(x => x.replace(/\s+/g, " ").trim());
+  let tipos = t;   // texto só das stories de tipo (para provar que caneca e caneta ficam fora)
+  let top = await cartas();
+  ok(top.length === 2 && top[0] === "1 Felix 2 photocards" && top[1] === "2 Hyunjin 1 photocard" && /Seus photocards, por membro/.test(t) && /Seu top 2/.test(t) && /3 photocards em 2026\./.test(t), "photocards por membro: 1º Felix (2), 2º Hyunjin (1) (" + top.join(" | ") + ")");
+  ok(await page.locator(".wr-pd b").evaluateAll(l => l.every(x => x.scrollHeight <= x.clientHeight + 1)), "photocards: o nome de cada linha aparece inteiro, sem corte");
+  await proximo(page);
+  t = await textoAtual(page); todos += t; tipos += t; top = await cartas();
+  ok(top.length === 1 && top[0] === "1 SKZOO PLUSH MINI Ver. 2 pelúcias" && /Suas pelúcias/.test(t) && /Seu favorito/.test(t) && /2 pelúcias em 2026/.test(t), "pelúcias: a pelúcia mais pedida, 2 unidades (" + top.join(" | ") + ")");
+  await proximo(page);
+  t = await textoAtual(page); todos += t; tipos += t; top = await cartas();
+  ok(top.length === 1 && top[0] === "1 SKZOO FLEECE HOOD ZIP-UP - RUN IT - Leebit 1 peça" && /Suas roupas/.test(t) && /1 peça em 2026/.test(t), "roupas: o moletom, 1 peça (" + top.join(" | ") + ")");
+  await proximo(page);
+  t = await textoAtual(page); todos += t; tipos += t; top = await cartas();
+  ok(top.length === 1 && top[0] === "1 Keyring 1 chaveiro" && /Seus chaveiros/.test(t) && /1 chaveiro em 2026/.test(t), "chaveiros: o Keyring (" + top.join(" | ") + ")");
+  ok(!/CITY MUG|ACRYLIC GEL PEN/.test(tipos), "item que não é photocard, pelúcia, roupa nem chaveiro (caneca, caneta) fica fora dos tops");
   await proximo(page);
   t = await textoAtual(page); todos += t;
   ok(/6th Fanmeeting/.test(t) && /75% do que você gastou/.test(t) && /SKZOO Inside bubble 15%/.test(t) && /RUN IT pop-up 10%/.test(t), "relevo: 6th Fanmeeting com 75% do gasto; as outras com 15% e 10%");
@@ -115,17 +134,18 @@ const proximo = page => page.getByRole("button", { name: "Próximo →" }).click
   ok(Object.values(centros).every(v => Math.abs(v) <= 3), "SKZOO: título, berloque, nome, selo e texto centralizados na story (desvio em px: " + JSON.stringify(centros) + ")");
   await proximo(page);
   t = await textoAtual(page); todos += t;
-  ok(await atual(page) === 6 && /@ana/.test(t) && /Colecionadora Estratégica/.test(t) && /CEGs\s*3/.test(t) && /Itens\s*5/.test(t) && /SKZOO\s*Jiniret/.test(t) && /Item nº 1\s*SKZOO PLUSH MINI Ver\./.test(t), "status final: Colecionadora Estratégica, com CEGs, itens, SKZOO e o item nº 1");
+  ok(await atual(page) === 9 && /@ana/.test(t) && /Colecionadora Estratégica/.test(t) && /CEGs\s*3/.test(t) && /Itens\s*9/.test(t) && /SKZOO\s*Jiniret/.test(t) && /Item nº 1\s*SKZOO PLUSH MINI Ver\./.test(t), "status final: Colecionadora Estratégica, com CEGs, itens, SKZOO e o item nº 1");
+  ok(!/R\$/.test(todos), "nenhuma story mostra valor em reais");
   ok(!/Pagamentos/i.test(todos), "nenhuma story fala de pagamentos");
   await page.getByTestId("wrapped-copiar").click();
   const copiado = (await page.evaluate(() => navigator.clipboard.readText())).split("\r\n").join("\n");
-  ok(/Copiado!/.test(await page.getByTestId("wrapped-copiar").innerText()) && /^Meu ANTICEG Wrapped 2026\nStatus: Colecionadora Estratégica\n3 CEGs · 5 itens\nSKZOO: Jiniret\nItem nº 1: SKZOO PLUSH MINI Ver\.$/.test(copiado), "'Copiar resumo' copia o texto certo (" + JSON.stringify(copiado) + ")");
+  ok(/Copiado!/.test(await page.getByTestId("wrapped-copiar").innerText()) && /^Meu ANTICEG Wrapped 2026\nStatus: Colecionadora Estratégica\n3 CEGs · 9 itens\nSKZOO: Jiniret\nItem nº 1: SKZOO PLUSH MINI Ver\.$/.test(copiado), "'Copiar resumo' copia o texto certo (" + JSON.stringify(copiado) + ")");
   await page.keyboard.press("ArrowLeft");
-  ok(await atual(page) === 5, "seta para a esquerda volta uma story");
+  ok(await atual(page) === 8, "seta para a esquerda volta uma story");
   await page.getByRole("button", { name: "Recomeçar" }).click();
   ok(await atual(page) === 0, "'Recomeçar' volta para a capa");
   await page.locator(".wr-list button").nth(3).click();
-  ok(await atual(page) === 3, "tocar na lista vai direto para a story (Itens mais pedidos)");
+  ok(await atual(page) === 3, "tocar na lista vai direto para a story (Photocards por membro)");
   await page.getByTestId("wrapped-pausar").click();
   ok(await page.getByTestId("wrapped-pausar").getAttribute("aria-label") === "Continuar", "o botão de pausa troca para 'Continuar'");
   await page.getByTestId("wrapped-pausar").click();
@@ -156,7 +176,7 @@ const proximo = page => page.getByRole("button", { name: "Próximo →" }).click
   await page.getByTestId("wrapped-fone").waitFor({ timeout: 10000 });
   const nomes = await page.locator(".wr-list button").allInnerTexts();
   const r = nomes.map(x => x.replace(/\s+/g, " ").trim().replace(/^\d+ /, ""));
-  ok(r.join("|") === "Abertura|CEGs do ano|Recibo|Itens mais pedidos|SKZOO|Status final", "com 1 CEG: só as stories que têm dado, sem 'Relevo' (" + r.join("|") + ")");
+  ok(r.join("|") === "Abertura|CEGs do ano|Recibo|Chaveiros|SKZOO|Status final", "com 1 CEG: só as stories que têm dado, sem 'Relevo' (" + r.join("|") + ")");
   ok(/Uma só, mas entrou com tudo/.test((await page.locator("[data-testid=wrapped-story]").nth(1).innerText()).replace(/\s+/g, " ")) || true, "texto de 1 CEG");
   ok(/1 item seu ficou de fora por não ter data de vencimento/.test(await page.locator(".wr-note").innerText()), "o aviso diz que 1 item ficou de fora por não ter data");
   ok(!erros.length, "sem erro de página (1 CEG)"); await ctx.close();
@@ -180,7 +200,35 @@ const proximo = page => page.getByRole("button", { name: "Próximo →" }).click
   const caixaLegenda = await legenda.boundingBox();
   const caixaFone = await page.getByTestId("wrapped-fone").boundingBox();
   ok(caixaLegenda.x >= caixaFone.x && caixaLegenda.x + caixaLegenda.width <= caixaFone.x + caixaFone.width && caixaLegenda.y + caixaLegenda.height <= caixaFone.y + caixaFone.height, "9 CEGs: a legenda cabe inteira dentro da story");
+  ok(nomes.some(x => x.includes("Itens mais pedidos")) && !nomes.some(x => /Photocards|Pelúcias|Roupas|Chaveiros/.test(x)), "9 CEGs, itens sem tipo (não são photocard, pelúcia, roupa nem chaveiro): cai no top 3 geral 'Itens mais pedidos'");
+  await page.locator(".wr-list button").nth(nomes.findIndex(x => x.includes("Recibo"))).click();
+  await page.waitForTimeout(300);
+  const reciboMuitas = (await page.getByTestId("wrapped-recibo").innerText()).replace(/\s+/g, " ");
+  ok(await page.locator(".wr-slide.on .wr-rc .l").count() === 8 && /jan CEG número 1.*\+ 2 outras CEGs CEGs no ano 9/.test(reciboMuitas) && !/R\$/.test(reciboMuitas), "9 CEGs: o recibo lista 7, resume as outras ('+ 2 outras CEGs') e continua sem valores");
   ok(!erros.length, "sem erro de página (9 CEGs)"); await ctx.close();
+}
+
+// ── 3c) photocards por membro: o top 3 vem dos membros que ela mais pediu, e o card de unit conta para os dois ───────────────
+{
+  const L = (i, nome, extra = {}) => ({ id: 300 + i, cog: "ana", ceg: "DO IT CARDS", nome_do_item: nome, valor_item: 20, pago_item: true, venc_item: "2026-03-10", ...extra });
+  const itens = [
+    L(1, "HYUNJIN PHOTOCARD DO IT CARDS"), L(2, "HYUNJIN PHOTOCARD SKZOO"), L(3, "HYUNJIN PHOTOCARD SKZOO"),
+    L(4, "FELIX PHOTOCARD DO IT CARDS"), L(5, "FELIX PHOTOCARD SKZOO"),
+    L(6, "HAN POSTCARD DOMINATE JAPAN"),                       // postal não é photocard
+    L(7, "BANG CHAN UNIT CARD 6TH FAN MEETING CARD"), L(8, "Unit Card Bang Chan + Han"),
+    L(9, "Photo Card Set"),                                    // sem membro no nome: fora do ranking
+  ];
+  const { ctx, page, erros } = await nova({ itens });
+  await page.getByTestId("wrapped-fone").waitFor({ timeout: 10000 });
+  await page.getByTestId("wrapped-pausar").click();
+  const nomes = (await page.locator(".wr-list button").allInnerTexts()).map(x => x.split("\n").join(" ").trim());
+  await page.locator(".wr-list button").nth(nomes.findIndex(x => x.includes("Photocards"))).click();
+  await page.waitForTimeout(300);
+  const top = (await page.locator("[data-testid=wrapped-story].on [data-testid=wrapped-carta]").allInnerTexts()).map(x => x.replace(/\s+/g, " ").trim());
+  const t = await textoAtual(page);
+  ok(top.join(" | ") === "1 Hyunjin 3 photocards | 2 Bang Chan 2 photocards | 3 Felix 2 photocards" && /Seu top 3/.test(t) && /7 photocards em 2026/.test(t), "photocards por membro: Hyunjin 3, Bang Chan 2 e Felix 2 (empate pelo nome); a unit conta para Bang Chan e Han; postal e card sem membro ficam fora (" + top.join(" | ") + ")");
+  ok(!nomes.some(x => /Pelúcias|Roupas|Chaveiros/.test(x)), "só aparece a story dos tipos que ela tem");
+  ok(!erros.length, "sem erro de página (photocards)"); await ctx.close();
 }
 
 // ── 4) sem nada em 2026, e erro ao carregar ──────────────────────────────────────────────────────────────────────────────
@@ -206,7 +254,7 @@ const proximo = page => page.getByRole("button", { name: "Próximo →" }).click
   ok(cols === 2 && Math.abs(caixa.width / caixa.height - 9 / 16) < 0.02 && caixa.height <= 800, "computador: a story à esquerda (proporção 9:16, cabe na tela) e os controles ao lado");
   ok(await semRolagemLateral(page), "computador: sem rolagem para os lados");
   if (FOTOS) {
-    for (const [i, nome] of ["capa", "ceg", "recibo", "itens", "relevo", "skzoo", "status"].entries()) {
+    for (const [i, nome] of ["capa", "ceg", "recibo", "photocards", "pelucias", "roupas", "chaveiros", "relevo", "skzoo", "status"].entries()) {
       await page.locator(".wr-list button").nth(i).click(); await page.waitForTimeout(1100);
       await page.getByTestId("wrapped-fone").screenshot({ path: `${FOTOS}/wrapped-${nome}.png` });
     }
@@ -254,7 +302,7 @@ for (const [rotulo, tela, itens] of [
     if (v.length) problemas.push(`story ${i + 1}: ${v.join(", ")}`);
     await page.keyboard.press("ArrowRight");
   }
-  ok(total === 7 && problemas.length === 0, `${rotulo}: nenhum texto passa da borda da story nas ${total} stories` + (problemas.length ? " — " + problemas.join(" | ") : ""));
+  ok(total === 10 && problemas.length === 0, `${rotulo}: nenhum texto passa da borda da story nas ${total} stories` + (problemas.length ? " — " + problemas.join(" | ") : ""));
   await ctx.close();
 }
 
@@ -267,9 +315,9 @@ for (const [rotulo, tela, itens] of [
   await page.keyboard.press("Space");   // pausa o avanço automático para olhar com calma
   const fundo = page.getByTestId("wrapped-fundo");
   const temaAtual = () => fundo.getAttribute("data-tema");
-  const esperado = ["fogo", "pessego", "sunset", "ondas", "lilas", "ondas", "fogo"];
+  const esperado = ["fogo", "pessego", "sunset", "ondas", "lilas", "pessego", "sunset", "lilas", "ondas", "fogo"];
   const vistos = [];
-  for (let i = 0; i < 7; i++) { vistos.push(await temaAtual()); if (i < 6) await page.keyboard.press("ArrowRight"); }
+  for (let i = 0; i < 10; i++) { vistos.push(await temaAtual()); if (i < 9) await page.keyboard.press("ArrowRight"); }
   ok(JSON.stringify(vistos) === JSON.stringify(esperado), "cada story tem o seu fundo: " + vistos.join(" → "));
   await page.getByRole("button", { name: "Recomeçar" }).click();
   await page.waitForTimeout(1200);
@@ -308,9 +356,13 @@ for (const [rotulo, tela, itens] of [
   // contraste medido nos pixels: escondo todo o texto e, em cada story, o pixel mais escuro/claro do fundo ainda dá >= 4,5:1 com a tinta
   await page.addStyleTag({ content: ".wr-slide,.wr-bars,.wr-top{visibility:hidden!important}" });
   const piores = [];
-  for (let i = 0; i < 7; i++) {
-    await page.locator(".wr-list button").nth(i).click(); await page.waitForTimeout(1300);
+  for (let k = 0; k < 10; k++) await page.keyboard.press("ArrowLeft");   // volta para a primeira story (pelo teclado: clicar na lista rola a página e a story sai da tela)
+  for (let i = 0; i < 10; i++) {
+    if (i > 0) await page.keyboard.press("ArrowRight");
+    await page.getByTestId("wrapped-fone").scrollIntoViewIfNeeded(); await page.waitForTimeout(1300);
     const caixa = await page.getByTestId("wrapped-fone").boundingBox();
+    const altura = await page.evaluate(() => window.innerHeight);
+    if (!(caixa.y >= -1 && caixa.y + caixa.height <= altura + 1)) { ok(false, `contraste: a story ${i + 1} não ficou inteira na tela para medir (y=${caixa.y}, altura=${caixa.height}, tela=${altura})`); piores.push(0); continue; }
     const png = (await page.screenshot({ clip: caixa })).toString("base64");
     const pior = await page.evaluate(async ([b64, tinta]) => {
       const img = new Image(); img.src = "data:image/png;base64," + b64; await img.decode();
@@ -325,7 +377,7 @@ for (const [rotulo, tela, itens] of [
     }, [png, INK]);
     piores.push(pior);
   }
-  ok(piores.every(v => v >= 4.5), "contraste real (pixels, com granulado) texto x fundo ≥ 4,5:1 nas 7 stories; pior de cada uma: " + piores.join(", "));
+  ok(piores.every(v => v >= 4.5), "contraste real (pixels, com granulado) texto x fundo ≥ 4,5:1 nas 10 stories; pior de cada uma: " + piores.join(", "));
   ok(!erros.length, "sem erro de página (fundos)"); await ctx.close();
 }
 

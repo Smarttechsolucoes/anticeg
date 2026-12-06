@@ -70,9 +70,11 @@
 .wr-rc{background:#f6f4ee;color:#16151a;font:13px/1.45 "JetBrains Mono",ui-monospace,monospace;padding:16px 16px 22px;margin-top:6px;border-radius:4px 4px 0 0;position:relative;-webkit-mask:radial-gradient(circle 6px at 8px 100%,#0000 98%,#000) 0 0/16px 100% repeat-x;mask:radial-gradient(circle 6px at 8px 100%,#0000 98%,#000) 0 0/16px 100% repeat-x}
 .wr-rc h3{font-family:Nunito,system-ui,sans-serif;font-weight:1000;font-size:22px;letter-spacing:-.02em;margin:0 0 2px;text-align:center}
 .wr-rc .c{text-align:center;margin:0 0 10px;font-size:12px}
-.wr-rc .l{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:3px 0}
-.wr-rc .l span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.wr-rc .l span:last-child,.wr-rc .t span:last-child{white-space:nowrap}
+.wr-rc .l{padding:4px 0}
+.wr-rc .l span{display:block;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wr-rc .l small{display:block;font-size:12px;line-height:1.35;color:#4a4850;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wr-rc .l small::before{content:"› "}
+.wr-rc .t span:last-child{white-space:nowrap}
 .wr-rc hr{border:0;border-top:1.5px dashed #16151a66;margin:8px 0}
 .wr-rc .t{display:grid;grid-template-columns:minmax(0,1fr) auto;font-weight:700;font-size:15px}
 .wr-rc .bc{height:34px;margin-top:12px;background:repeating-linear-gradient(90deg,#16151a 0 2px,#0000 2px 4px,#16151a 4px 7px,#0000 7px 8px,#16151a 8px 9px,#0000 9px 12px)}
