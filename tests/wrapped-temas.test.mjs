@@ -45,3 +45,23 @@ test("toda story aponta para um tema que existe", () => {
   for (const [story, tema] of Object.entries(TEMA_DA_STORY)) assert.ok(TEMAS[tema], `${story} -> ${tema}`);
   assert.deepEqual(Object.keys(TEMA_DA_STORY), ["abertura", "cegs", "recibo", "photocards", "ship", "twins", "pelucias", "roupas", "chaveiros", "itens", "relevo", "skzoo", "status"]);
 });
+
+test("cada story tem o seu fundo: só repetem a abertura e o status final (moldura) e o top 3 geral, que nunca aparece junto com os photocards", () => {
+  const porTema = {};
+  for (const [story, tema] of Object.entries(TEMA_DA_STORY)) (porTema[tema] ||= []).push(story);
+  const repetidos = Object.entries(porTema).filter(([, s]) => s.length > 1).map(([t, s]) => `${t}: ${s.join("+")}`).sort();
+  assert.deepEqual(repetidos, ["fogo: abertura+status", "ondas: photocards+itens"]);
+});
+
+test("nenhum tema fica sobrando: todo fundo criado é usado por alguma story", () => {
+  const usados = new Set(Object.values(TEMA_DA_STORY));
+  for (const nome of Object.keys(TEMAS)) assert.ok(usados.has(nome), `o tema ${nome} não é usado por nenhuma story`);
+  assert.equal(Object.keys(TEMAS).length, 11);
+});
+
+test("os fundos novos são distintos entre si: cor-base e manchas não se repetem", () => {
+  const novos = ["aquarela", "nuvem", "rosa", "magenta", "aurora"];
+  assert.equal(new Set(novos.map(n => TEMAS[n].base)).size, 5);
+  const assinatura = n => TEMAS[n].manchas.map(m => m.cor).join(",");
+  assert.equal(new Set(Object.keys(TEMAS).filter(n => !TEMAS[n].formas).map(assinatura)).size, 10);   // 10 temas macios, 10 paletas diferentes
+});
