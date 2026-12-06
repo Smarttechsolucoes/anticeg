@@ -2,20 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./Wrapped.css";
 import { carregarDadosPrivados } from "./joinerAuth.js";
 import { montarWrapped, resumoParaCopiar, brl, ANO_WRAPPED } from "./wrappedDados.js";
+import { TEMAS, TEMA_DA_STORY } from "./wrappedTemas.js";
 
 // ANTICEG Wrapped (/wrapped): a retrospectiva da própria joiner, em stories. Só dados dela; nada de outras joiners.
 const DUR = 7000;   // tempo de cada story
-const PAL = {
-  heat:  ["#0f1020", "#16206a", "#2b49ff", "#26b7c9", "#cff6fc", "#ff8fc8", "#f8715f", "#ff9a3c", "#d4ff5a"],
-  coral: ["#141311", "#3b2422", "#643837", "#f8715f", "#989cfb", "#cff6fc", "#67cfd6", "#ffd1c4"],
-  cool:  ["#0e0f22", "#1f2566", "#3e46d9", "#989cfb", "#67cfd6", "#cff6fc", "#ff5fa8", "#ff8a3d"],
-  pink:  ["#140b12", "#3d1230", "#8a1f62", "#ff5fa8", "#ff8fc8", "#ffd1e6", "#f8715f", "#d4ff5a"],
-};
 const CATC = ["#d4ff5a", "#ff8fc8", "#26b7c9", "#989cfb", "#f8715f", "#cff6fc"];
 const TIER = { ouro: "Ouro", prata: "Prata", bronze: "Bronze" };
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
-// ── mapas topográficos (anéis com ruído, sempre os mesmos para a mesma joiner) ───────────────────────────────────────────
+// ── mapa do relevo (anéis com ruído, sempre os mesmos) ───────────────────────────────────────────────────────────────────
 function anel(cx, cy, r, ph, k, sy) {
   const p = [];
   for (let i = 0; i < 64; i++) {
@@ -24,29 +19,6 @@ function anel(cx, cy, r, ph, k, sy) {
     p.push((cx + r * f * Math.cos(a)).toFixed(1) + "," + (cy + r * f * Math.sin(a) * sy).toFixed(1));
   }
   return "M" + p.join("L") + "Z";
-}
-// fases do ruído de cada mancha, sempre as mesmas para a mesma semente
-function fases(seed, n) {
-  let s = seed;
-  const rnd = () => { s = s * 16807 % 2147483647; return s / 2147483647; };
-  return Array.from({ length: n }, () => [rnd() * 6.28, rnd() * 6.28, rnd() * 6.28]);
-}
-function Topo({ seed, spots, pal }) {
-  const fs = fases(seed, spots.length);
-  return (
-    <svg className="wr-topo" viewBox="0 0 400 711" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <g className="wr-mv">
-        {spots.map(([cx, cy, R], si) => {
-          const ph = fs[si], n = pal.length;
-          return (
-            <g key={si} className="wr-br" style={{ transformOrigin: `${cx}px ${cy}px` }}>
-              {pal.map((cor, k) => <path key={k} d={anel(cx, cy, R * Math.pow(1 - k / n, .85), ph, k, 1.15)} fill={cor} stroke="#0b0b0e" strokeOpacity=".55" strokeWidth="1.4" />)}
-            </g>
-          );
-        })}
-      </g>
-    </svg>
-  );
 }
 // "O relevo do seu ano": uma faixa por CEG, a maior por fora
 function TopoRelevo({ pesos }) {
@@ -86,26 +58,49 @@ function Berloque({ badge }) {
   );
 }
 
-const semente = handle => { let h = 7; for (const c of String(handle)) h = (h * 31 + c.charCodeAt(0)) % 100000; return h + 1; };
+// ── fundo animado: degradês macios com granulado, um tema por story, que trocam com um fade ─────────────────────────────
+// brilhinhos do tema "ondas": as mesmas posições sempre (nada de sorteio a cada abertura)
+function brilhinhos(n) {
+  let s = 20260;
+  const rnd = () => { s = s * 16807 % 2147483647; return s / 2147483647; };
+  return Array.from({ length: n }, () => ({ x: Math.round(rnd() * 96 + 2), y: Math.round(rnd() * 96 + 2), t: Math.round(rnd() * 10 + 7), atraso: Math.round(rnd() * 40) / 10, dur: Math.round(rnd() * 25 + 25) / 10 }));
+}
+function Fundo({ ativo, usados }) {
+  return (
+    <div className="wr-bgs" aria-hidden="true" data-testid="wrapped-fundo" data-tema={ativo}>
+      {usados.map(nome => {
+        const t = TEMAS[nome];
+        return (
+          <div key={nome} className={`wr-tema${nome === ativo ? " on" : ""}`} data-tema={nome} style={{ background: t.base }}>
+            {t.manchas.map((m, i) => (
+              <span key={i} className="wr-bl" style={{ "--x": m.x, "--y": m.y, "--w": m.w, "--h": m.h, "--r": m.r + "deg" }}>
+                <i style={{ "--c": m.cor, "--dx": m.dx, "--dy": m.dy, "--dur": m.dur + "s", "--atraso": m.atraso + "s" }} />
+              </span>
+            ))}
+            {t.estrelas > 0 && brilhinhos(t.estrelas).map((b, i) => <b key={i} className="wr-bf" style={{ left: b.x + "%", top: b.y + "%", "--t": b.t + "px", "--atraso": b.atraso + "s", "--dur": b.dur + "s" }} />)}
+          </div>
+        );
+      })}
+      <div className="wr-grao" />
+    </div>
+  );
+}
 
 // ── as stories (só as que têm dado de verdade; as demais nem entram) ───────────────────────────────────────────────────
 function montarSlides(d, copiar, rotuloCopiar) {
-  const sd = semente(d.handle);
   const nCegs = d.cegs.length;
   const S = [];
 
-  S.push({ dot: "#d4ff5a", lab: "Abertura", h: (<>
-    <Topo seed={sd + 1} spots={[[250, 620, 360]]} pal={PAL.heat} />
+  S.push({ chave: "abertura", dot: "#d4ff5a", lab: "Abertura", h: (<>
     <p className="wr-k in">Oi, {d.nome} · @{d.handle}</p>
     <div className="wr-d wr-big in" style={{ animationDelay: ".1s" }}>{d.ano}<br />Wrapped</div>
     <p className="wr-sm in" style={{ animationDelay: ".2s" }}>Seu ano de CEGs e itens na ANTICEG. Bora?</p>
   </>) });
 
   const tickets = d.cegs.slice(0, 6);
-  S.push({ dot: "#2b49ff", lab: "CEGs do ano", h: (<>
-    <Topo seed={sd + 2} spots={[[380, 90, 300]]} pal={PAL.cool} />
+  S.push({ chave: "cegs", dot: "#2b49ff", lab: "CEGs do ano", h: (<>
     <p className="wr-k in">Este ano você entrou em</p>
-    <div className="wr-d wr-big in" style={{ animationDelay: ".1s", color: "#fff" }}>{plural(nCegs, "CEG", "CEGs")}</div>
+    <div className="wr-d wr-big in" style={{ animationDelay: ".1s" }}>{plural(nCegs, "CEG", "CEGs")}</div>
     <p className="wr-sm in" style={{ animationDelay: ".15s" }}>{nCegs === 1 ? "Uma só, mas entrou com tudo." : `Uma a cada ${(Math.round(12 / nCegs * 10) / 10).toLocaleString("pt-BR")} meses, mais ou menos.`}</p>
     <div className="wr-tks">
       {tickets.map((c, i) => <div key={c.nome} className="wr-tk in" style={{ animationDelay: `${.25 + i * .07}s` }}><span>{c.mes || "·"}</span><b>{c.nome}</b></div>)}
@@ -115,8 +110,7 @@ function montarSlides(d, copiar, rotuloCopiar) {
 
   const linhasRecibo = d.cegs.slice(0, 8);
   const restoRecibo = d.cegs.slice(8);
-  S.push({ dot: "#f8715f", lab: "Recibo", h: (<>
-    <Topo seed={sd + 3} spots={[[60, 140, 280], [380, 700, 240]]} pal={PAL.coral} />
+  S.push({ chave: "recibo", dot: "#f8715f", lab: "Recibo", h: (<>
     <p className="wr-k in">Seu recibo de {d.ano}</p>
     <div className="wr-rc in" style={{ animationDelay: ".12s" }}>
       <h3>ANTICEG</h3><p className="c">@{d.handle}</p>
@@ -130,8 +124,7 @@ function montarSlides(d, copiar, rotuloCopiar) {
   </>) });
 
   if (d.cartas.length) {
-    S.push({ dot: "#ff8fc8", lab: "Itens mais pedidos", h: (<>
-      <Topo seed={sd + 4} spots={[[200, 40, 330]]} pal={PAL.pink} />
+    S.push({ chave: "itens", dot: "#ff8fc8", lab: "Itens mais pedidos", h: (<>
       <p className="wr-k in">Os itens que você mais pediu</p>
       <div className="wr-d wr-mid in" style={{ animationDelay: ".1s" }}>{d.cartas.length === 1 ? "Seu item do ano" : `Seu top ${d.cartas.length}`}</div>
       <p className="wr-sm in" style={{ animationDelay: ".18s" }}>De {plural(d.itens, "item que você pediu", "itens que você pediu")} em {d.ano}.</p>
@@ -153,7 +146,7 @@ function montarSlides(d, copiar, rotuloCopiar) {
       ? [...d.relevo.slice(0, MAX - 1), { nome: `+ ${d.relevo.length - (MAX - 1)} outras CEGs`, pct: d.relevo.slice(MAX - 1).reduce((a, r) => a + r.pct, 0) }]
       : d.relevo;
     const top = d.relevo[0];
-    S.push({ dot: "#26b7c9", lab: "Relevo das CEGs", h: (<>
+    S.push({ chave: "relevo", dot: "#26b7c9", lab: "Relevo das CEGs", h: (<>
       <TopoRelevo pesos={fatias.map(r => r.pct)} />
       <p className="wr-k in">O relevo do seu ano</p>
       <div className="wr-d wr-mid in" style={{ animationDelay: ".1s" }}>{top.nome}</div>
@@ -166,20 +159,18 @@ function montarSlides(d, copiar, rotuloCopiar) {
   }
 
   if (d.badge) {
-    S.push({ dot: "#989cfb", lab: "SKZOO", h: (<>
-      <Topo seed={sd + 7} spots={[[200, 400, 380]]} pal={PAL.cool} />
+    S.push({ chave: "skzoo", dot: "#989cfb", lab: "SKZOO", h: (<>
       <p className="wr-k in" style={{ textAlign: "center" }}>Seu SKZOO mais alto</p>
       <div className="wr-grow" />
       <div className="wr-chm in" style={{ animationDelay: ".15s" }}><Berloque badge={d.badge} /></div>
       <div className="wr-grow" />
-      <div className="wr-d wr-mid in" style={{ animationDelay: ".3s", textAlign: "center", color: "var(--lime)" }}>{d.badge.label}</div>
+      <div className="wr-d wr-mid in" style={{ animationDelay: ".3s", textAlign: "center" }}>{d.badge.label}</div>
       {d.badge.tier && <span className="wr-pill in" style={{ animationDelay: ".34s" }}>{TIER[d.badge.tier] || d.badge.tier}</span>}
       <p className="wr-sm in" style={{ animationDelay: ".38s", textAlign: "center", marginInline: "auto" }}>{d.badge.titulo ? `${d.badge.titulo}. ` : ""}É o badge mais alto do seu perfil agora.</p>
     </>) });
   }
 
-  S.push({ dot: "#ff9a3c", lab: "Status final", h: (<>
-    <Topo seed={sd + 11} spots={[[200, 355, 420]]} pal={PAL.heat} />
+  S.push({ chave: "status", dot: "#ff9a3c", lab: "Status final", h: (<>
     <div className="wr-card in"><div>
       <div className="wr-ch"><span>@{d.handle}</span><span>ANTICEG {d.ano}</span></div>
       <p style={{ margin: "12px 0 0", fontSize: 13, color: "var(--mute)" }}>Status de colecionadora</p>
@@ -215,6 +206,8 @@ function Stories({ d }) {
   }, [d]);
   const slides = useMemo(() => montarSlides(d, copiar, rotuloCopiar), [d, copiar, rotuloCopiar]);
   const total = slides.length;
+  const usados = useMemo(() => [...new Set(slides.map(x => TEMA_DA_STORY[x.chave]))], [slides]);
+  const tema = TEMA_DA_STORY[slides[Math.min(idx, total - 1)].chave];
 
   const ir = useCallback(i => {
     const n = Math.max(0, Math.min(total - 1, i));
@@ -274,8 +267,9 @@ function Stories({ d }) {
 
   return (
     <main className="wr-wrap">
-      <div className="wr-phone" ref={fone} role="region" aria-roledescription="stories" aria-label="ANTICEG Wrapped" data-testid="wrapped-fone"
+      <div className={`wr-phone${pausado ? " pausa" : ""}`} ref={fone} role="region" aria-roledescription="stories" aria-label="ANTICEG Wrapped" data-testid="wrapped-fone"
         onPointerMove={mexer} onPointerDown={apertar} onPointerUp={soltar} onPointerLeave={sair}>
+        <Fundo ativo={tema} usados={usados} />
         <div className="wr-bars" aria-hidden="true">{slides.map((s, i) => <i key={s.lab}><b ref={el => { barras.current[i] = el; }} /></i>)}</div>
         <div className="wr-top">
           <span><i />ANTICEG</span>
