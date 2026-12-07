@@ -12,11 +12,11 @@ import { twinDe, participantesDeLinhas, textoDoCard } from "./wrappedTwins.js";
 const DUR = 7000;   // tempo de cada story
 const CATC = ["#d4ff5a", "#ff8fc8", "#26b7c9", "#989cfb", "#f8715f", "#cff6fc"];
 const TIER = { ouro: "Ouro", prata: "Prata", bronze: "Bronze" };
-// os blocos da story "Seus tops" (um por tipo, nesta ordem): rótulo do bloco e unidade da contagem. Roupa e chaveiro SAÍRAM dos tops a pedido dela
-// (wrappedDados.js ainda calcula esses tipos, mas nenhuma tela os mostra).
+// os blocos da story "Seus tops" (um por tipo, nesta ordem): só o rótulo, SEM a quantidade do tipo (a pedido dela, 07/12). Roupa e chaveiro SAÍRAM dos tops
+// a pedido dela (wrappedDados.js ainda calcula esses tipos e as quantidades, mas nenhuma tela os mostra).
 const CATEGORIAS = {
-  photocard: { rotulo: "Membro do SKZ", un: ["photocard", "photocards"] },
-  pelucia: { rotulo: "SKZOO", un: ["pelúcia", "pelúcias"] },
+  photocard: { rotulo: "Membro do SKZ" },
+  pelucia: { rotulo: "SKZOO" },
 };
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
@@ -198,7 +198,7 @@ function montarSlides(d, copiar, rotuloCopiar, twinUI = {}) {
             const t = CATEGORIAS[c.tipo];
             return (
               <section key={c.tipo} className="wr-tpp in" data-testid="wrapped-tops-bloco" style={{ animationDelay: `${.1 + b * .09}s` }}>
-                <header><h3>{t.rotulo}</h3><span>{plural(c.qtdTotal, t.un[0], t.un[1])}</span></header>
+                <header><h3>{t.rotulo}</h3></header>
                 {c.top.map((x, i) => (
                   <div key={x.nome} className="l" data-testid="wrapped-carta"><span className="r">{i + 1}</span><b title={x.nome}>{x.nome}</b></div>
                 ))}
