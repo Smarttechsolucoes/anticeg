@@ -14951,7 +14951,13 @@ function AdminDisponivel({ data, claimsInit, onClaimsChange, onRefresh }) {
   const [salvando, setSalvando] = useState(false);
   const [novoSet, setNovoSet] = useState({ nome:"", valor:"", prazo:"", membros:[], fotoFile:null, fotoPreview:null });
   const [salvandoSet, setSalvandoSet] = useState(false);
+  const [noResgate, setNoResgate] = useState(null); // ids que as joiners veem no ANTIRESGATE (null = função ausente no banco)
   const SK_MEMBROS = ["Bang Chan","Lee Know","Changbin","Hyunjin","Han","Felix","Seungmin","I.N"];
+
+  function carregarResgate() {
+    supabase.rpc("antiresgate_itens").then(({ data: d, error }) => setNoResgate(error ? null : new Set((d || []).map(i => Number(i.id)))));
+  }
+  useEffect(() => { carregarResgate(); }, [data]);
 
   async function salvarNovoItem() {
     if (!novoItem.ceg.trim() || !novoItem.nome_do_item.trim() || !novoItem.valor_item) {
@@ -15036,26 +15042,33 @@ function AdminDisponivel({ data, claimsInit, onClaimsChange, onRefresh }) {
     }
     updateClaims(prev => prev.filter(c => c.id !== claim.id));
     setItens(prev => prev.filter(i => i.id !== claim.masterlist_id));
+    carregarResgate();
   }
 
   async function rejeitarClaim(claim) {
     await supabase.from("claims").update({ status: "rejeitado" }).eq("id", claim.id);
-    await supabase.from("masterlist").update({ na_loja: true }).eq("id", claim.masterlist_id);
     updateClaims(prev => prev.filter(c => c.id !== claim.id));
+    // claim do ANTIRESGATE: o item NÃO vai para a vitrine da ANTICEG; ele volta sozinho para o ANTIRESGATE
+    if (claim.origem === ORIGEM_ANTIRESGATE) { carregarResgate(); return; }
+    await supabase.from("masterlist").update({ na_loja: true }).eq("id", claim.masterlist_id);
     setItens(prev => prev.map(i => i.id === claim.masterlist_id ? { ...i, na_loja: true } : i));
   }
 
   async function publicar(id) {
+    const pend = claims.find(c => c.masterlist_id === id && c.ceg !== "CLAIM");
+    if (pend && !window.confirm(`"${pend.nome_do_item}" tem uma claim em análise (@${pend.joiner_cog}${pend.origem === ORIGEM_ANTIRESGATE ? ", pelo ANTIRESGATE" : ""}). Publicar na loja mesmo assim?`)) return;
     const { data, error } = await supabase.from("masterlist").update({ na_loja: true }).eq("id", id).select("id");
     if (error || !data?.length) {
       alert("Erro ao publicar: " + (error?.message || "item não encontrado"));
       return;
     }
     setItens(prev => prev.map(i => i.id === id ? { ...i, na_loja: true } : i));
+    carregarResgate();
   }
   async function retirar(id) {
     await supabase.from("masterlist").update({ na_loja: false }).eq("id", id);
     setItens(prev => prev.map(i => i.id === id ? { ...i, na_loja: false } : i));
+    carregarResgate();
   }
 
   const cegs = [...new Set(itens.map(i => i.ceg))].sort();
@@ -15088,7 +15101,9 @@ function AdminDisponivel({ data, claimsInit, onClaimsChange, onRefresh }) {
           <span style={{ fontFamily:"'Bebas Neue',sans-serif", fontSize:13, color:"var(--lilas)" }}>{item.ceg}</span>
           {item.na_loja
             ? <span style={{ fontSize:9, fontFamily:"'DM Mono',monospace", color:"#ffb400", background:"rgba(255,180,0,.1)", border:"1px solid rgba(255,180,0,.3)", borderRadius:4, padding:"2px 7px", letterSpacing:"1px" }}>VISÁVEL</span>
-            : null}
+            : noResgate?.has(Number(item.id))
+              ? <span data-testid="admin-selo-antiresgate" title="Aparece para as joiners na subaba ANTIRESGATE da Lojinha" style={{ fontSize:9, fontFamily:"'DM Mono',monospace", color:"var(--laranja)", background:"rgba(255,92,26,.08)", border:"1px solid rgba(255,92,26,.35)", borderRadius:4, padding:"2px 7px", letterSpacing:"1px" }}>⟲ NO ANTIRESGATE</span>
+              : null}
           <StatusChip status={item.status} />
         </div>
         <div style={{ fontSize:13, fontWeight:600, color:"var(--offwhite)", marginTop:4 }}><InfoContent info={item.nome_do_item} /></div>
@@ -15131,10 +15146,15 @@ function AdminDisponivel({ data, claimsInit, onClaimsChange, onRefresh }) {
   };
 
   async function publicarTodos() {
-    const ids = naoPublicados.map(i => i.id);
-    if (!ids.length) return;
+    // item com claim em análise (ANTICEG ou ANTIRESGATE) não vai para a vitrine em lote: evita duas pessoas no mesmo item
+    const comClaim = new Set(claims.filter(c => c.ceg !== "CLAIM").map(c => c.masterlist_id));
+    const ids = naoPublicados.filter(i => !comClaim.has(i.id)).map(i => i.id);
+    const pulados = naoPublicados.length - ids.length;
+    if (!ids.length) { if (pulados) alert(`Nada publicado: os ${pulados} itens ocultos têm claim em análise.`); return; }
     await supabase.from("masterlist").update({ na_loja: true }).in("id", ids);
     setItens(prev => prev.map(i => ids.includes(i.id) ? { ...i, na_loja: true } : i));
+    carregarResgate();
+    if (pulados) alert(`${ids.length} publicados. ${pulados} ficaram ocultos porque têm claim em análise.`);
   }
 
   async function retirarTodos() {
@@ -15142,6 +15162,7 @@ function AdminDisponivel({ data, claimsInit, onClaimsChange, onRefresh }) {
     if (!ids.length) return;
     await supabase.from("masterlist").update({ na_loja: false }).in("id", ids);
     setItens(prev => prev.map(i => ids.includes(i.id) ? { ...i, na_loja: false } : i));
+    carregarResgate();
   }
 
   const inputStyle2 = { background:"rgba(245,240,232,.05)", border:"1px solid rgba(245,240,232,.12)", borderRadius:6, padding:"8px 12px", color:"var(--offwhite)", fontFamily:"'DM Mono',monospace", fontSize:12, width:"100%", boxSizing:"border-box" };
@@ -15348,6 +15369,7 @@ function AdminDisponivel({ data, claimsInit, onClaimsChange, onRefresh }) {
                 ``,
                 `Item: ${c.nome_do_item}`,
                 `CEG: ${c.ceg}`,
+                c.origem === ORIGEM_ANTIRESGATE ? `Origem: ANTIRESGATE` : null,
                 c.valor > 0 ? `Valor: R$ ${fmtBRL(c.valor)}` : null,
                 vencFmt ? `Vencimento: ${vencFmt}` : null,
               ].filter(l => l !== null).join("\n");
@@ -15357,7 +15379,10 @@ function AdminDisponivel({ data, claimsInit, onClaimsChange, onRefresh }) {
             <div key={c.id} style={{ background:"rgba(201,168,240,.06)", border:"1px solid rgba(201,168,240,.25)", borderRadius:10, padding:"14px 16px", marginBottom:8 }}>
               {/* linha 1: CEG + botão copiar */}
               <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:8 }}>
-                <span style={{ fontSize:11, fontFamily:"'Bebas Neue',sans-serif", color:"var(--lilas)", letterSpacing:1 }}>{c.ceg}</span>
+                <span style={{ display:"flex", alignItems:"center", gap:8 }}>
+                  <span style={{ fontSize:11, fontFamily:"'Bebas Neue',sans-serif", color:"var(--lilas)", letterSpacing:1 }}>{c.ceg}</span>
+                  {c.origem === ORIGEM_ANTIRESGATE && <span data-testid="admin-claim-antiresgate" style={{ fontSize:9, fontFamily:"'DM Mono',monospace", color:"var(--laranja)", border:"1px solid rgba(255,92,26,.35)", background:"rgba(255,92,26,.08)", borderRadius:4, padding:"1px 6px", letterSpacing:"1px" }}>⟲ ANTIRESGATE</span>}
+                </span>
                 <button onClick={copiarClaim} title="Copiar todas as infos" style={{ background:"rgba(201,168,240,.12)", border:"1px solid rgba(201,168,240,.3)", color:"var(--lilas)", borderRadius:6, padding:"3px 10px", fontSize:10, fontFamily:"'DM Mono',monospace", cursor:"pointer" }}>📋 copiar</button>
               </div>
               {/* linha 2: item + valor */}
@@ -15391,6 +15416,11 @@ function AdminDisponivel({ data, claimsInit, onClaimsChange, onRefresh }) {
       {naoPublicados.length > 0 && (
         <>
           <div style={{ fontSize:9, fontFamily:"'DM Mono',monospace", color:"rgba(245,240,232,.3)", letterSpacing:"1.5px", textTransform:"uppercase", margin:"16px 0 8px" }}>Ocultos</div>
+          {noResgate && (
+            <div data-testid="admin-resumo-antiresgate" style={{ fontSize:11, fontFamily:"'DM Mono',monospace", color:"rgba(245,240,232,.5)", lineHeight:1.6, marginBottom:10 }}>
+              ⟲ {naoPublicados.filter(i => noResgate.has(Number(i.id))).length} de {naoPublicados.length} ocultos aparecem para as joiners no ANTIRESGATE. Ficam de fora os que têm pagamento marcado, claim em análise ou aprovada, ou foram ocultados das joiners.
+            </div>
+          )}
           {naoPublicados.map(renderItem)}
         </>
       )}
@@ -16128,7 +16158,7 @@ function ClaimPaginaCorpo({ user, logada }) {
             </div>
           </div>
           <div style={{ marginBottom:20, background:"rgba(239,68,68,.06)", border:"1px solid rgba(239,68,68,.3)", borderRadius:10, padding:"14px 16px", fontFamily:"'DM Mono',monospace", fontSize:11, color:"#ef4444", lineHeight:1.7 }}>
-            <span style={{ fontWeight:700, marginRight:6 }}>⚠</span>Ao marcar sua claim você está ciente da compra do item, erros de marcação não serão aceitos. Caso aconteça, você pode pagar o item e realizar o repasse dentro da comunidade antigom.
+            <span style={{ fontWeight:700, marginRight:6 }}>⚠</span>{AVISO_CLAIM_COMPRA}
           </div>
           {visitante && !usuarioClaim ? (
             <form onSubmit={confirmarArroba} data-testid="claim-arroba-form" style={{ display:"grid", gap:12, background:"rgba(255,92,26,.06)", border:"1px solid rgba(255,92,26,.3)", borderRadius:10, padding:"16px" }}>
@@ -17798,7 +17828,7 @@ function LojinhaRepasses({ user, handle = null, onHandle = null }) {
   );
 }
 
-// /disponiveis/anticeg · /disponiveis/antijoiner · /disponiveis/antijoiner/<@ do joiner> · /disponiveis/historico
+// /disponiveis/anticeg · /disponiveis/antiresgate · /disponiveis/antijoiner · /disponiveis/antijoiner/<@ do joiner> · /disponiveis/historico
 function parseDisponiveisUrl() {
   const parts = window.location.pathname.split("/").filter(Boolean);
   if (parts[0] !== "disponiveis") return { subTab: "loja", handle: null };
@@ -17806,8 +17836,26 @@ function parseDisponiveisUrl() {
     const h = parts[2] ? decodeURIComponent(parts[2]).replace(/^@/, "").toLowerCase() : null;
     return { subTab: "repasses", handle: h || null };
   }
+  if (parts[1] === "antiresgate") return { subTab: "antiresgate", handle: null };
   if (parts[1] === "historico") return { subTab: "historico", handle: null };
   return { subTab: "loja", handle: null };
+}
+
+// ANTIRESGATE: os itens "Disponível" que estão FORA da vitrine da ANTICEG (sem pagamento, sem claim ativa, não ocultados) vêm de uma função do banco
+// (supabase/sql/antiresgate.sql), que também valida a claim e copia o valor da masterlist. Sem a função (SQL ainda não aplicado ou desfeito) a subaba não aparece.
+const ORIGEM_ANTIRESGATE = "antiresgate";
+const AVISO_CLAIM_COMPRA = "Ao marcar sua claim você está ciente da compra do item, erros de marcação não serão aceitos. Caso aconteça, você pode pagar o item e realizar o repasse dentro da comunidade antigom.";
+const REGRAS_ANTIRESGATE = [
+  "A claim fica em análise até a aprovação da admin.",
+  "O vencimento do pagamento é escolhido na hora da claim (até 20 dias).",
+  "Aceito cartão com juros.",
+  "Repasse dos itens apenas após pagamento.",
+];
+function erroDaClaimAntiresgate(error) {
+  const t = `${error?.code || ""} ${error?.message || ""}`;
+  if (/ANTIRESGATE_BLOQUEADA/.test(t)) return { sumiu: false, msg: "Sua conta está bloqueada por pagamentos em atraso. Regularize para fazer claims." };
+  if (/23505|ANTIRESGATE_INDISPONIVEL|claims_antiresgate_um_por_item/.test(t)) return { sumiu: true, msg: "Alguém chegou primeiro: este item acabou de ser resgatado (ou saiu do ANTIRESGATE). Atualize a página para ver os disponíveis." };
+  return { sumiu: false, msg: "Erro ao enviar claim. Tente novamente." };
 }
 
 function DisponiveisTab({ user }) {
@@ -17829,6 +17877,7 @@ function DisponiveisTab({ user }) {
   const [isBloqueada, setIsBloqueada] = useState(false);
   const [ordenacao, setOrdenacao] = useState("novidade");
   const [fotoAmpliada, setFotoAmpliada] = useState(null);
+  const [resgate, setResgate] = useState(null); // null = carregando · { ativo:false } = sem a função no banco · { ativo:true, itens }
 
   const SKZ_MEMBROS = ["Changbin","Bang Chan","Lee Know","Hyunjin","Seungmin","Jeongin","Jisung","Minho","Felix","Chan","Han","I.N"];
   function extrairMembro(nome) {
@@ -17867,6 +17916,26 @@ function DisponiveisTab({ user }) {
     };
   }, [confirmando]);
 
+  async function carregarFotos(lista) {
+    if (!lista.length) return;
+    const cegs = [...new Set(lista.map(i => i.ceg))];
+    const { data: fotoData } = await supabase.from("item_fotos")
+      .select("ceg, nome_do_item, foto_url, ordem")
+      .in("ceg", cegs).lte("ordem", 0);
+    const mapa = {};
+    (fotoData || []).forEach(f => {
+      const key = `${f.ceg}||${f.nome_do_item}`;
+      if (!mapa[key] || f.ordem < mapa[key].ordem) mapa[key] = f;
+    });
+    setFotos(prev => ({ ...prev, ...mapa }));
+  }
+
+  function carregarMeusClaims() {
+    supabase.from("claims").select("id, ceg, nome_do_item, valor, status, vencimento, created_at")
+      .eq("joiner_cog", user.cog).order("created_at", { ascending: false })
+      .then(({ data }) => setMeusClaims(data || []));
+  }
+
   function carregarItens() {
     supabase.from("joiners").select("bloqueado").eq("cog", user.cog).maybeSingle()
       .then(({ data }) => { if (data) setIsBloqueada(!!data.bloqueado); });
@@ -17874,33 +17943,28 @@ function DisponiveisTab({ user }) {
       .select("id, ceg, nome_do_item, valor_item, frete_inter, taxa_rf, info_adicionais, status")
       .or("nome.ilike.disponivel,nome.ilike.disponível").eq("na_loja", true).neq("ceg", "CLAIM")
       .order("ceg").order("nome_do_item")
-      .then(async ({ data }) => {
+      .then(({ data }) => {
         const lista = data || [];
         setItens(lista);
-        if (!lista.length) return;
-        const cegs = [...new Set(lista.map(i => i.ceg))];
-        const { data: fotoData } = await supabase.from("item_fotos")
-          .select("ceg, nome_do_item, foto_url, ordem")
-          .in("ceg", cegs).lte("ordem", 0);
-        const mapa = {};
-        (fotoData || []).forEach(f => {
-          const key = `${f.ceg}||${f.nome_do_item}`;
-          if (!mapa[key] || f.ordem < mapa[key].ordem) mapa[key] = f;
-        });
-        setFotos(mapa);
+        carregarFotos(lista);
       });
-    supabase.from("claims").select("id, ceg, nome_do_item, valor, status, vencimento, created_at")
-      .eq("joiner_cog", user.cog).order("created_at", { ascending: false })
-      .then(({ data }) => setMeusClaims(data || []));
+    supabase.rpc("antiresgate_itens").then(({ data, error }) => {
+      if (error) { setResgate({ ativo: false, itens: [] }); return; }
+      const lista = (data || []).map(i => ({ ...i, _origem: ORIGEM_ANTIRESGATE }));
+      setResgate({ ativo: true, itens: lista });
+      carregarFotos(lista);
+    });
+    carregarMeusClaims();
     claimsVendidos().then(data => setVendidos(data || []));
   }
 
   useEffect(() => { carregarItens(); }, [user.cog]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function irParaSub(novoSub, handle = null) {
-    const slug = novoSub === "repasses" ? "antijoiner" : novoSub === "historico" ? "historico" : "anticeg";
+    const slug = novoSub === "repasses" ? "antijoiner" : novoSub === "historico" ? "historico" : novoSub === "antiresgate" ? "antiresgate" : "anticeg";
     const h = novoSub === "repasses" && handle ? `/${encodeURIComponent(handle)}` : "";
     history.pushState(null, "", `/disponiveis/${slug}${h}`);
+    if (novoSub !== subTab) { setFiltroCeg(null); setFiltroMembro(null); setFiltroCategoria(null); setClaimErro(null); setClaimOk(null); }
     setSubTab(novoSub);
     setHandleJoiner(novoSub === "repasses" ? (handle || null) : null);
   }
@@ -17922,8 +17986,38 @@ function DisponiveisTab({ user }) {
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [user.cog]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // ANTIRESGATE: a trava é do banco (uma claim ativa por item + o gatilho confere se o item ainda está no ANTIRESGATE); a masterlist não é tocada pela tela
+  async function darClaimResgate(item) {
+    setClaiming(item.id); setClaimErro(null);
+    const { error } = await supabase.from("claims").insert([{
+      joiner_cog: user.cog,
+      joiner_nome: user.nome || user.cog,
+      joiner_email: user.email || null,
+      masterlist_id: item.id,
+      ceg: item.ceg,
+      nome_do_item: item.nome_do_item,
+      valor: total(item),
+      vencimento: claimVenc || null,
+      status: "pendente",
+      origem: ORIGEM_ANTIRESGATE,
+    }]).select("id");
+    if (!error) {
+      setResgate(prev => prev ? { ...prev, itens: prev.itens.filter(i => i.id !== item.id) } : prev);
+      setClaimOk(item);
+      setTimeout(() => setClaimOk(null), 4000);
+      carregarMeusClaims();
+    } else {
+      const e = erroDaClaimAntiresgate(error);
+      if (e.sumiu) setResgate(prev => prev ? { ...prev, itens: prev.itens.filter(i => i.id !== item.id) } : prev);
+      setClaimErro(e.msg);
+    }
+    setClaiming(null);
+    setConfirmando(null);
+  }
+
   async function darClaim(item) {
     if (isBloqueada) { setClaimErro("Sua conta está bloqueada por pagamentos em atraso. Regularize para fazer claims."); return; }
+    if (item._origem === ORIGEM_ANTIRESGATE) return darClaimResgate(item);
     setClaiming(item.id); setClaimErro(null);
     const { data: inserted, error } = await supabase.from("claims").insert([{
       joiner_cog: user.cog,
@@ -17971,10 +18065,14 @@ function DisponiveisTab({ user }) {
   }
 
   const total = (item) => Number(item.valor_item||0) + Number(item.frete_inter||0) + Number(item.taxa_rf||0);
-  const cegs = itens ? [...new Set(itens.map(i => i.ceg))].sort() : [];
-  const membros = itens ? [...new Set(itens.map(i => extrairMembro(i.nome_do_item)).filter(Boolean))].sort() : [];
-  const categorias = itens ? [...new Set(itens.map(i => extrairCategoria(i.nome_do_item)))].sort() : [];
-  const itensFiltrados = itens ? itens.filter(i => {
+  // sem a função do ANTIRESGATE no banco, o endereço /disponiveis/antiresgate cai na vitrine da ANTICEG
+  const sub = subTab === "antiresgate" && resgate && !resgate.ativo ? "loja" : subTab;
+  const vitrine = sub === "loja" || sub === "antiresgate";
+  const listaAtual = sub === "antiresgate" ? (resgate ? resgate.itens : null) : itens;
+  const cegs = listaAtual ? [...new Set(listaAtual.map(i => i.ceg))].sort() : [];
+  const membros = listaAtual ? [...new Set(listaAtual.map(i => extrairMembro(i.nome_do_item)).filter(Boolean))].sort() : [];
+  const categorias = listaAtual ? [...new Set(listaAtual.map(i => extrairCategoria(i.nome_do_item)))].sort() : [];
+  const itensFiltrados = listaAtual ? listaAtual.filter(i => {
     if (filtroCeg && i.ceg !== filtroCeg) return false;
     if (filtroMembro && extrairMembro(i.nome_do_item) !== filtroMembro) return false;
     if (filtroCategoria && extrairCategoria(i.nome_do_item) !== filtroCategoria) return false;
@@ -17997,30 +18095,52 @@ function DisponiveisTab({ user }) {
       </div>
 
       {/* sub-tabs */}
-      <div style={{ display:"flex", gap:4, marginBottom:20, borderBottom:"1px solid rgba(245,240,232,.07)", paddingBottom:12 }}>
+      <div style={{ display:"flex", flexWrap:"wrap", gap:4, marginBottom:20, borderBottom:"1px solid rgba(245,240,232,.07)", paddingBottom:12 }}>
         {[
           { id:"loja",      label:"◱ ANTICEG" },
+          ...(resgate?.ativo ? [{ id:"antiresgate", label:"⟲ ANTIRESGATE", count: resgate.itens.length }] : []),
           { id:"repasses",  label:"⇄ ANTIJOINERS" },
           { id:"historico", label:"◎ Histórico", count: claimsHistorico.length },
         ].map(({ id, label, count }) => (
-          <button key={id} onClick={() => irParaSub(id)} style={{
-            background: subTab === id ? "rgba(255,92,26,.1)" : "transparent",
-            border: subTab === id ? "1px solid rgba(255,92,26,.35)" : "1px solid transparent",
-            color: subTab === id ? "var(--laranja)" : "rgba(245,240,232,.4)",
-            fontFamily:"'DM Mono',monospace", fontSize:11, fontWeight: subTab === id ? 700 : 400,
+          <button key={id} data-testid={`lojinha-sub-${id}`} onClick={() => irParaSub(id)} style={{
+            background: sub === id ? "rgba(255,92,26,.1)" : "transparent",
+            border: sub === id ? "1px solid rgba(255,92,26,.35)" : "1px solid transparent",
+            color: sub === id ? "var(--laranja)" : "rgba(245,240,232,.4)",
+            fontFamily:"'DM Mono',monospace", fontSize:11, fontWeight: sub === id ? 700 : 400,
             borderRadius:7, padding:"6px 14px", cursor:"pointer", display:"flex", alignItems:"center", gap:6,
           }}>
             {label}
-            {count > 0 && <span style={{ fontSize:9, background: subTab === id ? "rgba(255,92,26,.25)" : "rgba(245,240,232,.08)", borderRadius:10, padding:"1px 6px" }}>{count}</span>}
+            {count > 0 && <span style={{ fontSize:9, background: sub === id ? "rgba(255,92,26,.25)" : "rgba(245,240,232,.08)", borderRadius:10, padding:"1px 6px" }}>{count}</span>}
           </button>
         ))}
       </div>
 
-      {subTab === "repasses" && (
+      {sub === "antiresgate" && resgate?.ativo && (
+        <div data-testid="antiresgate-regras" style={{ marginBottom:20 }}>
+          <div style={{ fontSize:12, color:"rgba(245,240,232,.6)", lineHeight:1.6, marginBottom:14 }}>
+            Itens disponíveis que ficaram <strong style={{ color:"var(--offwhite)" }}>fora da vitrine da ANTICEG</strong>. Viu algum que é a sua cara? Dá claim e resgata!
+          </div>
+          <div style={{ marginBottom:12, background:"rgba(245,240,232,.03)", border:"1px solid rgba(245,240,232,.08)", borderRadius:10, padding:"14px 16px" }}>
+            <div style={{ fontFamily:"'DM Mono',monospace", fontSize:9, letterSpacing:"2px", color:"rgba(245,240,232,.3)", marginBottom:10 }}>LEIA ANTES DE FAZER CLAIM</div>
+            <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+              {REGRAS_ANTIRESGATE.map((r, i) => (
+                <div key={i} style={{ fontFamily:"'DM Mono',monospace", fontSize:11, color:"rgba(245,240,232,.65)", lineHeight:1.6 }}>
+                  <span style={{ color:"var(--laranja)", marginRight:6 }}>☆</span>{r}
+                </div>
+              ))}
+            </div>
+          </div>
+          <div style={{ background:"rgba(239,68,68,.06)", border:"1px solid rgba(239,68,68,.3)", borderRadius:10, padding:"14px 16px", fontFamily:"'DM Mono',monospace", fontSize:11, color:"#ef4444", lineHeight:1.7 }}>
+            <span style={{ fontWeight:700, marginRight:6 }}>⚠</span>{AVISO_CLAIM_COMPRA}
+          </div>
+        </div>
+      )}
+
+      {sub === "repasses" && (
         <LojinhaRepasses user={user} handle={handleJoiner} onHandle={h => irParaSub("repasses", h)} />
       )}
 
-      {subTab === "historico" && (
+      {sub === "historico" && (
         <div>
           {claimsHistorico.length === 0 ? (
             <div style={{ textAlign:"center", padding:"48px 0" }}>
@@ -18058,7 +18178,7 @@ function DisponiveisTab({ user }) {
         </div>
       )}
 
-      {subTab === "loja" && cegs.length > 1 && (
+      {vitrine && cegs.length > 1 && (
         <div style={{ display:"flex", gap:6, flexWrap:"wrap", marginBottom:16 }}>
           <button onClick={() => setFiltroCeg(null)} style={{ fontSize:10, fontFamily:"'DM Mono',monospace", padding:"4px 12px", borderRadius:20, cursor:"pointer", border: !filtroCeg ? "1px solid var(--laranja)" : "1px solid rgba(245,240,232,.12)", background: !filtroCeg ? "rgba(255,92,26,.12)" : "transparent", color: !filtroCeg ? "var(--laranja)" : "rgba(245,240,232,.4)", fontWeight: !filtroCeg ? 700 : 400 }}>
             Todas
@@ -18071,7 +18191,7 @@ function DisponiveisTab({ user }) {
         </div>
       )}
 
-      {subTab === "loja" && membros.length > 1 && (
+      {vitrine && membros.length > 1 && (
         <div style={{ display:"flex", gap:6, flexWrap:"wrap", marginBottom:10 }}>
           <span style={{ fontSize:9, fontFamily:"'DM Mono',monospace", color:"rgba(245,240,232,.3)", letterSpacing:"1px", alignSelf:"center", marginRight:2 }}>membro</span>
           <button onClick={() => setFiltroMembro(null)} style={{ fontSize:10, fontFamily:"'DM Mono',monospace", padding:"4px 12px", borderRadius:20, cursor:"pointer", border: !filtroMembro ? "1px solid var(--verde)" : "1px solid rgba(245,240,232,.12)", background: !filtroMembro ? "rgba(186,255,57,.1)" : "transparent", color: !filtroMembro ? "var(--verde)" : "rgba(245,240,232,.4)", fontWeight: !filtroMembro ? 700 : 400 }}>
@@ -18085,7 +18205,7 @@ function DisponiveisTab({ user }) {
         </div>
       )}
 
-      {subTab === "loja" && categorias.length > 1 && (
+      {vitrine && categorias.length > 1 && (
         <div style={{ display:"flex", gap:6, flexWrap:"wrap", marginBottom:16 }}>
           <span style={{ fontSize:9, fontFamily:"'DM Mono',monospace", color:"rgba(245,240,232,.3)", letterSpacing:"1px", alignSelf:"center", marginRight:2 }}>tipo</span>
           <button onClick={() => setFiltroCategoria(null)} style={{ fontSize:10, fontFamily:"'DM Mono',monospace", padding:"4px 12px", borderRadius:20, cursor:"pointer", border: !filtroCategoria ? "1px solid rgba(255,180,0,.7)" : "1px solid rgba(245,240,232,.12)", background: !filtroCategoria ? "rgba(255,180,0,.1)" : "transparent", color: !filtroCategoria ? "#ffb400" : "rgba(245,240,232,.4)", fontWeight: !filtroCategoria ? 700 : 400 }}>
@@ -18099,7 +18219,7 @@ function DisponiveisTab({ user }) {
         </div>
       )}
 
-      {subTab === "loja" && itensFiltrados && itensFiltrados.length > 1 && (
+      {vitrine && itensFiltrados && itensFiltrados.length > 1 && (
         <div style={{ display:"flex", gap:6, alignItems:"center", marginBottom:16 }}>
           <span style={{ fontSize:9, fontFamily:"'DM Mono',monospace", color:"rgba(245,240,232,.3)", letterSpacing:"1px" }}>ordenar</span>
           {[["novidade","↓ novidade"],["menor-preco","↑ preço"]].map(([val, label]) => (
@@ -18110,13 +18230,13 @@ function DisponiveisTab({ user }) {
         </div>
       )}
 
-      {subTab === "loja" && claimOk && (
+      {vitrine && claimOk && (
         <div style={{ background:"rgba(186,255,57,.08)", border:"1px solid rgba(186,255,57,.3)", borderRadius:10, padding:"12px 16px", marginBottom:16, fontFamily:"'DM Mono',monospace", fontSize:12, color:"var(--verde)" }}>
           ✓ Pedido enviado! <strong>{claimOk.nome_do_item}</strong> aguarda aprovação da admin.
         </div>
       )}
 
-      {subTab === "loja" && claimsAtivos.length > 0 && (
+      {vitrine && claimsAtivos.length > 0 && (
         <div style={{ marginBottom:20 }}>
           <div style={{ fontSize:9, fontFamily:"'DM Mono',monospace", color:"rgba(245,240,232,.3)", letterSpacing:"1.5px", textTransform:"uppercase", marginBottom:10 }}>Meus claims</div>
           {claimsAtivos.map(c => {
@@ -18141,13 +18261,13 @@ function DisponiveisTab({ user }) {
           })}
         </div>
       )}
-      {subTab === "loja" && claimErro && (
+      {vitrine && claimErro && (
         <div style={{ background:"rgba(255,90,31,.08)", border:"1px solid rgba(255,90,31,.3)", borderRadius:10, padding:"12px 16px", marginBottom:16, fontFamily:"'DM Mono',monospace", fontSize:12, color:"var(--laranja)" }}>
           {claimErro}
         </div>
       )}
 
-      {subTab === "loja" && isBloqueada && (
+      {vitrine && isBloqueada && (
         <div style={{ background:"rgba(255,90,31,.08)", border:"1px solid rgba(255,90,31,.3)", borderRadius:10, padding:"14px 18px", marginBottom:16, display:"flex", gap:12, alignItems:"flex-start" }}>
           <span style={{ fontSize:18, lineHeight:1 }}>⚠</span>
           <div>
@@ -18157,22 +18277,22 @@ function DisponiveisTab({ user }) {
         </div>
       )}
 
-      {subTab === "loja" && itens === null && (
+      {vitrine && listaAtual === null && (
         <div style={{ color:"rgba(245,240,232,.3)", fontFamily:"'DM Mono',monospace", fontSize:11, padding:"32px 0", textAlign:"center" }}>carregando...</div>
       )}
-      {subTab === "loja" && itensFiltrados !== null && itensFiltrados.length === 0 && (
+      {vitrine && itensFiltrados !== null && itensFiltrados.length === 0 && (
         <div style={{ textAlign:"center", padding:"48px 0" }}>
-          <div style={{ fontSize:32, marginBottom:12 }}>◱</div>
-          <div style={{ fontSize:13, color:"rgba(245,240,232,.35)", fontFamily:"'DM Mono',monospace" }}>Nenhum item disponível no momento.</div>
+          <div style={{ fontSize:32, marginBottom:12 }}>{sub === "antiresgate" ? "⟲" : "◱"}</div>
+          <div style={{ fontSize:13, color:"rgba(245,240,232,.35)", fontFamily:"'DM Mono',monospace" }}>{sub === "antiresgate" ? "Nada para resgatar no momento." : "Nenhum item disponível no momento."}</div>
         </div>
       )}
-      {subTab === "loja" && itensFiltrados !== null && itensFiltrados.length > 0 && (
+      {vitrine && itensFiltrados !== null && itensFiltrados.length > 0 && (
         <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(155px, 1fr))", gap:12, marginBottom:32 }}>
           {itensFiltrados.map(item => {
             const val = total(item);
             const foto = fotos[`${item.ceg}||${item.nome_do_item}`];
             return (
-              <div key={item.id} style={{ background:"var(--card-bg)", border:"1px solid rgba(245,240,232,.08)", borderRadius:14, overflow:"hidden", display:"flex", flexDirection:"column", transition:"border-color .15s" }}
+              <div key={item.id} data-testid="lojinha-item" style={{ background:"var(--card-bg)", border:"1px solid rgba(245,240,232,.08)", borderRadius:14, overflow:"hidden", display:"flex", flexDirection:"column", transition:"border-color .15s" }}
                 onMouseEnter={e => e.currentTarget.style.borderColor = "rgba(255,180,0,.3)"}
                 onMouseLeave={e => e.currentTarget.style.borderColor = "rgba(245,240,232,.08)"}>
                 {/* foto */}
@@ -18206,7 +18326,7 @@ function DisponiveisTab({ user }) {
       )}
 
       {/* Histórico de vendidos */}
-      {subTab === "loja" && vendidos.length > 0 && (
+      {sub === "loja" && vendidos.length > 0 && (
         <div style={{ marginTop:8, marginBottom:32 }}>
           <div style={{ fontSize:9, fontFamily:"'DM Mono',monospace", letterSpacing:"2px", color:"rgba(245,240,232,.2)", textTransform:"uppercase", marginBottom:12 }}>— vendidos —</div>
           <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(155px, 1fr))", gap:10 }}>
@@ -18276,6 +18396,9 @@ function DisponiveisTab({ user }) {
                     style={{ width:72, height:72, borderRadius:10, objectFit:"cover", flexShrink:0, border:"1px solid rgba(245,240,232,.08)" }} />
                 )}
                 <div style={{ flex:1, minWidth:0 }}>
+                  {item._origem === ORIGEM_ANTIRESGATE && (
+                    <div data-testid="antiresgate-selo" style={{ display:"inline-block", fontFamily:"'DM Mono',monospace", fontSize:9, letterSpacing:"1.5px", color:"var(--laranja)", border:"1px solid rgba(255,92,26,.35)", background:"rgba(255,92,26,.08)", borderRadius:4, padding:"2px 7px", marginBottom:8 }}>⟲ ANTIRESGATE</div>
+                  )}
                   <div style={{ fontFamily:"'DM Mono',monospace", fontSize:9, color:"var(--lilas)", letterSpacing:"2px", textTransform:"uppercase", marginBottom:6 }}>{item.ceg}</div>
                   <div style={{ fontFamily:"'Bebas Neue',sans-serif", fontSize:22, color:"var(--offwhite)", letterSpacing:.5, lineHeight:1.2, marginBottom:8 }}>{item.nome_do_item}</div>
                   {val > 0
@@ -18308,6 +18431,11 @@ function DisponiveisTab({ user }) {
 
               {/* Avisos */}
               <div style={{ padding:"0 24px", marginTop:16, display:"flex", flexDirection:"column", gap:8 }}>
+                {item._origem === ORIGEM_ANTIRESGATE && (
+                  <div data-testid="antiresgate-aviso-compra" style={{ borderLeft:"3px solid #ef4444", paddingLeft:12, fontFamily:"'DM Mono',monospace", fontSize:11, color:"#ef4444", lineHeight:1.6 }}>
+                    ⚠ {AVISO_CLAIM_COMPRA}
+                  </div>
+                )}
                 {(semFrete || semTaxa) && (
                   <div style={{ borderLeft:"3px solid #ffb400", paddingLeft:12, fontFamily:"'DM Mono',monospace", fontSize:11, color:"#ffb400", lineHeight:1.6 }}>
                     {[semFrete && "frete", semTaxa && "taxa RF"].filter(Boolean).join(" e ")} ainda {semFrete && semTaxa ? "não foram definidos" : "não foi definido"} — {semFrete && semTaxa ? "serão cobrados" : "será cobrado"} à parte depois.
