@@ -3,6 +3,7 @@
 import { chromium } from "playwright";
 import { createServer } from "vite";
 import { INK } from "../src/wrappedTemas.js";
+import { readFileSync } from "node:fs";
 
 process.env.VITE_JOINERS_AUTH = "true";
 const FOTOS = process.argv[2] || "";
@@ -41,7 +42,7 @@ await servidor.listen();
 const browser = await chromium.launch();
 
 async function nova(cen = {}) {
-  const ctx = await browser.newContext({ viewport: cen.tela || { width: 390, height: 844 }, colorScheme: "dark", reducedMotion: cen.reduzir ? "reduce" : "no-preference", permissions: ["clipboard-read", "clipboard-write"] });
+  const ctx = await browser.newContext({ viewport: cen.tela || { width: 390, height: 844 }, colorScheme: "dark", reducedMotion: cen.reduzir ? "reduce" : "no-preference", permissions: ["clipboard-read", "clipboard-write"], acceptDownloads: true, ...(cen.celular ? { isMobile: true, hasTouch: true } : {}) });
   await ctx.addInitScript(([u, ref, s]) => {
     localStorage.setItem("anticeg_user_v2", JSON.stringify(u));
     localStorage.setItem("anticeg_session_at_v2", String(Date.now()));
@@ -51,6 +52,7 @@ async function nova(cen = {}) {
   const leituras = [];   // tudo o que a página leu do banco: serve para provar que só pede dados da própria joiner
   await ctx.route("**/*", async route => {
     const req = route.request(), u = req.url();
+    if (cen.semFoto && u.includes("modern-screenshot")) return route.abort();   // a biblioteca da imagem não carrega (rede ruim, bloqueador)
     if (u.startsWith(`http://localhost:${PORTA}`)) return route.continue();
     const json = (status, body, extra = {}) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body), headers: { "access-control-allow-origin": "*", ...extra } });
     if (FOTOS && /fonts\.(googleapis|gstatic)\.com/.test(u)) return route.continue();
@@ -76,6 +78,7 @@ async function nova(cen = {}) {
     if (tabela === "joiners") return json(200, objeto ? ANA : [ANA]);
     return json(200, objeto ? {} : [], { "content-range": "*/0" });
   });
+  if (cen.antes) await cen.antes(ctx);
   const page = await ctx.newPage(); const erros = []; page.on("pageerror", e => erros.push(String(e)));
   await page.goto(`http://localhost:${PORTA}/wrapped`, { waitUntil: "networkidle" });
   return { ctx, page, erros, leituras };
@@ -84,6 +87,18 @@ const semRolagemLateral = page => page.evaluate(() => document.documentElement.s
 const atual = page => page.locator("[data-testid=wrapped-story]").evaluateAll(l => l.findIndex(x => x.classList.contains("on")));
 const textoAtual = async page => (await page.locator("[data-testid=wrapped-story].on").innerText()).replace(/\s+/g, " ");
 const proximo = page => page.getByRole("button", { name: "Próximo →" }).click();
+// imagens baixadas: medidas do PNG (cabeçalho) e uma análise dos pixels da prévia (quantas cores e quanto de texto na cor da tinta)
+const tamanhoPng = buf => ({ png: buf.subarray(1, 4).toString() === "PNG", largura: buf.readUInt32BE(16), altura: buf.readUInt32BE(20) });
+const analisar = (page, sel) => page.locator(sel).evaluate(async (img, tinta) => {
+  await img.decode();
+  const cv = document.createElement("canvas"); cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+  const g = cv.getContext("2d"); g.drawImage(img, 0, 0);
+  const d = g.getImageData(0, 0, cv.width, cv.height).data;
+  const n = parseInt(tinta.slice(1), 16), tr = (n >> 16) & 255, tg = (n >> 8) & 255, tb = n & 255;
+  const cores = new Set(); let naTinta = 0, total = 0;
+  for (let k = 0; k < d.length; k += 4 * 37) { total++; cores.add((d[k] >> 3) << 10 | (d[k + 1] >> 3) << 5 | (d[k + 2] >> 3)); if (Math.abs(d[k] - tr) + Math.abs(d[k + 1] - tg) + Math.abs(d[k + 2] - tb) < 60) naTinta++; }
+  return { largura: img.naturalWidth, altura: img.naturalHeight, cores: cores.size, tinta: naTinta / total };
+}, INK);
 
 // ── 1) joiner completa: 8 stories, todas com dado dela ───────────────────────────────────────────────────────────────────
 {
@@ -576,12 +591,12 @@ for (const [rotulo, tela, itens] of [
     await page.waitForTimeout(1200);
     ok(await barra(page, iT) > 0, "depois de revelar a barra volta a andar");
     // card compartilhável: @ oculto por padrão
-    ok(/No card, o @ fica oculto\./.test(await page.getByTestId("wrapped-twins-aviso").innerText()) && await page.getByTestId("wrapped-twins-alternar").getAttribute("aria-pressed") === "false", "card: o @ começa oculto");
+    ok(/No card e na imagem, o @ fica oculto\./.test(await page.getByTestId("wrapped-twins-aviso").innerText()) && await page.getByTestId("wrapped-twins-alternar").getAttribute("aria-pressed") === "false", "card: o @ começa oculto");
     await page.getByTestId("wrapped-twins-copiar").click(); await page.waitForTimeout(200);
     let c = await copiado(page);
     ok(c.includes("CLAIM TWINS · antiCEG Wrapped 2026") && c.includes("Minha claim twin é @••••••") && !c.includes("bia_stay") && c.includes("Twins de verdade") && c.includes("4 photocards iguais"), "card copiado: @ oculto (@••••••), sem o @ da twin (" + JSON.stringify(c.split("\n")[1]) + ")");
     await page.getByTestId("wrapped-twins-alternar").click();
-    ok(/O @ vai aparecer no card\./.test(await page.getByTestId("wrapped-twins-aviso").innerText()) && await page.getByTestId("wrapped-twins-alternar").getAttribute("aria-pressed") === "true" && /^Esconder @$/.test(await page.getByTestId("wrapped-twins-alternar").innerText()), "'Mostrar @ no card' liga o @ e avisa");
+    ok(/O @ vai aparecer no card e na imagem\./.test(await page.getByTestId("wrapped-twins-aviso").innerText()) && await page.getByTestId("wrapped-twins-alternar").getAttribute("aria-pressed") === "true" && /^Esconder @$/.test(await page.getByTestId("wrapped-twins-alternar").innerText()), "'Mostrar @ no card' liga o @ e avisa");
     await page.getByTestId("wrapped-twins-copiar").click(); await page.waitForTimeout(200);
     c = await copiado(page);
     ok(c.includes("Minha claim twin é @bia_stay"), "com o @ ligado, o card copiado leva o @ da twin");
@@ -659,6 +674,160 @@ for (const [rotulo, tela, itens] of [
     const depois = [...await vazando(page), ...await cortado(page)];
     const cx = await page.getByTestId("wrapped-twins-arroba").evaluate(e => { const g = document.createRange(); g.selectNodeContents(e); const r = g.getBoundingClientRect(), f = document.querySelector("[data-testid=wrapped-fone]").getBoundingClientRect(); return { esq: Math.round(r.left - f.left), dir: Math.round(f.right - r.right) }; });
     ok(antes.length === 0 && depois.length === 0 && cx.esq >= 8 && cx.dir >= 8 && !erros.length, `320x640, ${rotulo}: nada passa da borda nem fica cortado (@ com folga ${cx.esq}px / ${cx.dir}px)` + (antes.concat(depois).length ? " — " + antes.concat(depois).join(", ") : ""));
+    await ctx.close();
+  }
+  // 8f) imagem da story Claim Twins: com o @ oculto (o padrão), a cópia troca o @ por @••••••; com "Mostrar @", sai o @ de verdade
+  {
+    const { ctx, page, erros } = await nova({ itens: itensAna, comunidade });
+    await page.getByTestId("wrapped-fone").waitFor({ timeout: 10000 });
+    await irPara(page, "Claim Twins");
+    await page.getByTestId("wrapped-twins-revelar").click(); await page.waitForTimeout(1500);
+    const marca = () => page.getByTestId("wrapped-twins-arroba").getAttribute("data-foto-texto");
+    ok(await marca() === "@••••••" && await page.getByTestId("wrapped-twins-aviso").getAttribute("data-foto") === "oculto", "@ oculto (padrão): na imagem o @ vira @•••••• e o aviso de tela não entra");
+    await page.getByTestId("wrapped-twins-alternar").click();
+    ok(await marca() === null, "com 'Mostrar @', a imagem leva o @ de verdade (escolha dela)");
+    await page.getByTestId("wrapped-twins-alternar").click();
+    await page.getByTestId("wrapped-baixar").click();
+    await page.getByTestId("wrapped-fotos-previa").waitFor({ timeout: 20000 });
+    const a = await analisar(page, "[data-testid=wrapped-fotos-previa]");
+    ok(a.largura === 1080 && a.cores > 60 && a.tinta > 0.005 && (await page.getByTestId("wrapped-fotos-baixar").getAttribute("download")).endsWith("-claim-twins.png"), `imagem da Claim Twins: 1080 px, com conteúdo, arquivo ...-claim-twins.png (${a.largura}x${a.altura})`);
+    if (FOTOS) await page.getByTestId("wrapped-fotos-previa").screenshot({ path: `${FOTOS}/wrapped-imagem-twins.png` });
+    await page.keyboard.press("Escape");
+    ok((await page.getByTestId("wrapped-twins-arroba").innerText()).trim() === "@bia_stay" && !erros.length, "na tela o @ continua revelado depois da imagem, sem erro");
+    await ctx.close();
+  }
+}
+
+// ── 9) baixar as stories como imagem (PNG de 1080 px feito no próprio navegador) ───────────────────────────────────────────
+{
+  // 9a) celular 390x844: o botão do alto da story, a prévia, o arquivo baixado e a volta ao normal
+  {
+    const { ctx, page, erros, leituras } = await nova();
+    await page.getByTestId("wrapped-fone").waitFor({ timeout: 10000 });
+    ok(!(await page.evaluate(() => performance.getEntriesByType("resource").some(r => r.name.includes("modern-screenshot")))), "a biblioteca da imagem só é baixada quando alguém pede a imagem");
+    await proximo(page); await page.waitForTimeout(300);
+    const antes = await atual(page), lidas = leituras.length;
+    const rotulo = (await page.locator(".wr-list button").nth(antes).innerText()).split("\n")[1];
+    const fora = []; page.on("request", r => { const u = r.url(); if (!/^(http:\/\/localhost|blob:|data:)/.test(u)) fora.push(u); });
+    const avisosReact = []; page.on("console", m => { if ((m.type() === "error" || m.type() === "warning") && !/Failed to load resource/.test(m.text())) avisosReact.push(m.text()); });
+    await page.getByTestId("wrapped-baixar").click();
+    ok(await page.getByTestId("wrapped-fotos").isVisible() && await page.getByTestId("wrapped-pausar").getAttribute("aria-label") === "Continuar", "o botão de baixar no alto da story abre a janela e pausa as stories");
+    await page.getByTestId("wrapped-fotos-previa").waitFor({ timeout: 20000 });
+    const a = await analisar(page, "[data-testid=wrapped-fotos-previa]");
+    ok(a.largura === 1080 && Math.abs(a.altura - Math.round(1080 * 844 / 390)) <= 2, `imagem com 1080 px de largura e a altura da tela do celular (${a.largura}x${a.altura})`);
+    ok(a.cores > 60 && a.tinta > 0.005, `a imagem tem a story de verdade: fundo colorido e texto (${a.cores} cores, ${(a.tinta * 100).toFixed(1)}% de texto)`);
+    ok(await atual(page) === antes && !(await page.getByTestId("wrapped-fone").getAttribute("class")).includes("foto"), "depois da imagem, a tela continua na mesma story e com as animações de volta");
+    ok(leituras.length === lidas && fora.every(u => /fonts\.(googleapis|gstatic)\.com/.test(u)), "a imagem é feita no aparelho: nenhuma leitura nova do banco e nada enviado para fora (só as fontes do site)" + (fora.length ? ` (${fora.length} pedidos de fonte)` : ""));
+    ok(await page.getByTestId("wrapped-fotos-compartilhar").count() === 0 && /1080 px/.test(await page.getByTestId("wrapped-fotos").innerText()), "sem tela de toque: só o botão de baixar, com a dica do tamanho");
+    const [dl] = await Promise.all([page.waitForEvent("download"), page.getByTestId("wrapped-fotos-baixar").click()]);
+    const png = tamanhoPng(readFileSync(await dl.path()));
+    ok(new RegExp(`^anticeg-wrapped-2026-0${antes + 1}-[a-z0-9-]+\\.png$`).test(dl.suggestedFilename()) && dl.suggestedFilename().includes(rotulo.toLowerCase().split(" ")[0]), `arquivo baixado: ${dl.suggestedFilename()}`);
+    ok(png.png && png.largura === 1080 && png.altura === a.altura, `o arquivo é um PNG de ${png.largura}x${png.altura}`);
+    if (FOTOS) await dl.saveAs(`${FOTOS}/${dl.suggestedFilename()}`);
+    if (FOTOS) { await page.screenshot({ path: `${FOTOS}/wrapped-janela-imagem-390.png` }); await page.getByTestId("wrapped-fotos-previa").screenshot({ path: `${FOTOS}/wrapped-imagem-ceg.png` }); }
+    ok(await semRolagemLateral(page), "a janela não cria rolagem lateral no celular");
+    await page.keyboard.press("ArrowRight"); await page.waitForTimeout(200);
+    ok(await atual(page) === antes, "com a janela aberta, as setas não trocam a story");
+    await page.keyboard.press("Escape");
+    ok(await page.getByTestId("wrapped-fotos").count() === 0 && await page.getByTestId("wrapped-pausar").getAttribute("aria-label") === "Pausar" && await page.evaluate(() => document.activeElement && document.activeElement.dataset.testid) === "wrapped-baixar", "Esc fecha, as stories voltam a andar e o foco volta para o botão de baixar");
+    ok(!erros.length, "sem erro de página (imagem no celular)" + (erros.length ? ": " + erros[0] : ""));
+    ok(!avisosReact.length, "nenhum aviso/erro no console durante a imagem" + (avisosReact.length ? ": " + avisosReact[0].slice(0, 160) : ""));
+    await ctx.close();
+  }
+
+  // 9b) computador: "Baixar todas" gera uma imagem por story (9:16), mostra a grade e baixa todas na ordem
+  {
+    const { ctx, page, erros } = await nova({ tela: { width: 1280, height: 800 } });
+    await page.getByTestId("wrapped-fone").waitFor({ timeout: 10000 });
+    await page.locator(".wr-list button").nth(2).click(); await page.waitForTimeout(300);
+    const total = await page.locator("[data-testid=wrapped-story]").count();
+    const fone = await page.getByTestId("wrapped-fone").boundingBox();
+    await page.getByTestId("wrapped-baixar-todas").click();
+    await page.getByTestId("wrapped-fotos-progresso").waitFor({ timeout: 5000 });
+    ok(new RegExp(`Preparando \\d+ de ${total}…`).test(await page.getByTestId("wrapped-fotos-progresso").innerText()), `baixar todas: mostra o progresso (${await page.getByTestId("wrapped-fotos-progresso").innerText()})`);
+    await page.getByTestId("wrapped-fotos-grade").waitFor({ timeout: 90000 });
+    const medidas = await page.locator("[data-testid=wrapped-fotos-grade] img").evaluateAll(l => Promise.all(l.map(async i => { await i.decode(); return [i.naturalWidth, i.naturalHeight]; })));
+    const nomes = await page.locator("[data-testid=wrapped-fotos-grade] a").evaluateAll(l => l.map(x => x.getAttribute("download")));
+    const alturaEsperada = Math.round(1080 * fone.height / fone.width);
+    ok(medidas.length === total && medidas.every(([w, h]) => w === 1080 && Math.abs(h - alturaEsperada) <= 2), `${total} imagens de 1080x${alturaEsperada} (9:16, o tamanho de uma story): ${[...new Set(medidas.map(m => m.join("x")))].join(", ")}`);
+    ok(nomes.every((n, i) => n.startsWith(`anticeg-wrapped-2026-${String(i + 1).padStart(2, "0")}-`) && n.endsWith(".png")) && new Set(nomes).size === total, "um arquivo por story, numerados em ordem e sem nome repetido");
+    const tamanhos = await page.locator("[data-testid=wrapped-fotos-grade] a").evaluateAll(l => Promise.all(l.map(x => fetch(x.href).then(r => r.blob()).then(b => b.size))));
+    ok(new Set(tamanhos).size === total, "cada imagem é de uma story diferente (nenhuma repetida)");
+    ok(await atual(page) === 2, "depois de todas, a tela volta para a story em que ela estava");
+    const baixados = []; page.on("download", d => baixados.push(d.suggestedFilename()));
+    await page.getByTestId("wrapped-fotos-baixar").click();
+    for (let t = 0; t < 50 && baixados.length < total; t++) await page.waitForTimeout(200);
+    ok(baixados.length === total && JSON.stringify(baixados) === JSON.stringify(nomes), `'Baixar as ${total} imagens' baixa as ${total}, na ordem (${baixados.length})`);
+    if (FOTOS) await page.screenshot({ path: `${FOTOS}/wrapped-janela-todas-computador.png` });
+    await page.getByTestId("wrapped-fotos-fechar").click();
+    ok(await page.getByTestId("wrapped-fotos").count() === 0 && !erros.length, "Fechar fecha a janela, sem erro de página" + (erros.length ? ": " + erros[0] : ""));
+    await ctx.close();
+  }
+
+  // 9c) celular de toque com "compartilhar": abre as opções do celular com o PNG (salvar na galeria, mandar para os stories)
+  {
+    const { ctx, page, erros } = await nova({ celular: true, antes: c => c.addInitScript(() => {
+      window.__compartilhados = []; window.__falha = null;
+      navigator.share = async d => { if (window.__falha) { const e = new Error("falhou"); e.name = window.__falha; throw e; } window.__compartilhados.push((d.files || []).map(f => ({ nome: f.name, tipo: f.type, tam: f.size }))); };
+      navigator.canShare = d => !!(d && d.files && d.files.length);
+    }) });
+    await page.getByTestId("wrapped-fone").waitFor({ timeout: 10000 });
+    await page.getByTestId("wrapped-baixar").click();
+    await page.getByTestId("wrapped-fotos-previa").waitFor({ timeout: 20000 });
+    ok(await page.getByTestId("wrapped-fotos-compartilhar").isVisible() && /galeria/.test(await page.getByTestId("wrapped-fotos").innerText()), "celular de toque: aparece 'Salvar ou compartilhar', com a dica da galeria");
+    await page.getByTestId("wrapped-fotos-compartilhar").click(); await page.waitForTimeout(200);
+    const comp = await page.evaluate(() => window.__compartilhados);
+    ok(comp.length === 1 && comp[0].length === 1 && comp[0][0].tipo === "image/png" && /^anticeg-wrapped-2026-01-.+\.png$/.test(comp[0][0].nome) && comp[0][0].tam > 1000, "compartilhar leva o PNG da story (" + JSON.stringify(comp[0]) + ")");
+    await page.evaluate(() => { window.__falha = "AbortError"; });
+    await page.getByTestId("wrapped-fotos-compartilhar").click(); await page.waitForTimeout(200);
+    ok(await page.locator("[data-testid=wrapped-fotos] [role=alert]").count() === 0, "se ela desiste de compartilhar, nenhum aviso de erro");
+    await page.evaluate(() => { window.__falha = "NotAllowedError"; });
+    await page.getByTestId("wrapped-fotos-compartilhar").click(); await page.waitForTimeout(200);
+    ok(/Use o botão de baixar/.test(await page.locator("[data-testid=wrapped-fotos] [role=alert]").innerText()), "se o compartilhar falha, avisa para usar o baixar");
+    await page.getByTestId("wrapped-fotos-fechar").click();
+    // "Baixar todas" no celular: o botão fica embaixo do celular (lista ao lado vira coluna)
+    await page.getByTestId("wrapped-baixar-todas").click();
+    await page.getByTestId("wrapped-fotos-grade").waitFor({ timeout: 90000 });
+    await page.getByTestId("wrapped-fotos-compartilhar").click(); await page.waitForTimeout(200);
+    ok(await page.locator("[data-testid=wrapped-fotos] [role=alert]").count() === 1, "todas: o compartilhar falhou e avisou");
+    await page.evaluate(() => { window.__falha = null; });
+    await page.getByTestId("wrapped-fotos-compartilhar").click(); await page.waitForTimeout(200);
+    const todas = await page.evaluate(() => window.__compartilhados.at(-1));
+    ok(todas.length === await page.locator("[data-testid=wrapped-story]").count() && todas.every(f => f.tipo === "image/png"), `compartilhar todas leva as ${todas.length} imagens de uma vez`);
+    ok(await page.locator("[data-testid=wrapped-fotos] [role=alert]").count() === 0, "tentou de novo e deu certo: o aviso de erro some");
+    const caixa = await page.locator(".wr-fxc").evaluate(e => ({ cabe: e.scrollHeight <= e.clientHeight + 1, fechar: e.querySelector("[data-testid=wrapped-fotos-fechar]").getBoundingClientRect().bottom <= innerHeight }));
+    ok(caixa.cabe && caixa.fechar, "celular 390x844: a grade das 8 imagens, os botões e o Fechar cabem na tela sem rolar");
+    if (FOTOS) await page.screenshot({ path: `${FOTOS}/wrapped-janela-todas-celular.png` });
+    ok(await semRolagemLateral(page) && !erros.length, "sem rolagem lateral e sem erro de página (celular de toque)" + (erros.length ? ": " + erros[0] : ""));
+    await ctx.close();
+  }
+
+  // 9d) cancelar no meio de "Baixar todas": a janela fecha, a geração para e a tela volta ao normal
+  {
+    const { ctx, page, erros } = await nova();
+    await page.getByTestId("wrapped-fone").waitFor({ timeout: 10000 });
+    await proximo(page); await page.waitForTimeout(300);
+    await page.getByTestId("wrapped-baixar-todas").click();
+    await page.getByTestId("wrapped-fotos-progresso").waitFor({ timeout: 5000 });
+    ok(/^Cancelar$/.test(await page.getByTestId("wrapped-fotos-fechar").innerText()), "enquanto prepara, o botão é 'Cancelar'");
+    await page.getByTestId("wrapped-fotos-fechar").click();
+    await page.waitForTimeout(4000);
+    ok(await page.getByTestId("wrapped-fotos").count() === 0 && await atual(page) === 1 && !(await page.getByTestId("wrapped-fone").getAttribute("class")).includes("foto") && await page.getByTestId("wrapped-pausar").getAttribute("aria-label") === "Pausar", "cancelado: janela fechada, de volta à story 2, sem ficar parada");
+    await page.getByTestId("wrapped-baixar").click();
+    await page.getByTestId("wrapped-fotos-previa").waitFor({ timeout: 20000 });
+    ok(!erros.length, "depois de cancelar, dá para pedir outra imagem normalmente" + (erros.length ? ": " + erros[0] : ""));
+    await ctx.close();
+  }
+
+  // 9e) a biblioteca da imagem não carrega (rede ruim, bloqueador): aviso claro e a tela volta ao normal
+  {
+    const { ctx, page, erros } = await nova({ semFoto: true });
+    await page.getByTestId("wrapped-fone").waitFor({ timeout: 10000 });
+    await page.getByTestId("wrapped-baixar").click();
+    await page.getByTestId("wrapped-fotos-erro").waitFor({ timeout: 15000 });
+    ok(/tire um print da tela/.test(await page.getByTestId("wrapped-fotos-erro").innerText()) && await page.getByTestId("wrapped-fotos-baixar").count() === 0, "sem a biblioteca: 'Não deu para fazer a imagem… tire um print da tela', sem botão de baixar");
+    await page.getByTestId("wrapped-fotos-fechar").click();
+    ok(await page.getByTestId("wrapped-fotos").count() === 0 && await atual(page) === 0 && !(await page.getByTestId("wrapped-fone").getAttribute("class")).includes("foto") && !erros.length, "fechar o aviso devolve as stories ao normal" + (erros.length ? ": " + erros[0] : ""));
     await ctx.close();
   }
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import "./Wrapped.css";
 import { carregarDadosPrivados, claimsDaComunidade } from "./joinerAuth.js";
 import { montarWrapped, resumoParaCopiar, ritmoDeCegs, ANO_WRAPPED } from "./wrappedDados.js";
@@ -6,6 +7,7 @@ import { TEMAS, TEMA_DA_STORY } from "./wrappedTemas.js";
 import { SKZOO_IMG } from "./wrappedShipImgs.js";
 import { SKZOO_DO_MEMBRO } from "./wrappedShips.js";
 import { twinDe, participantesDeLinhas, textoDoCard } from "./wrappedTwins.js";
+import { abrirCamera, baixarArquivo, nomeDoArquivo, podeCompartilhar } from "./wrappedFoto.js";
 
 // ANTICEG Wrapped (/wrapped): a retrospectiva da própria joiner, em stories. Os dados são dela; a ÚNICA leitura da comunidade é a story Claim Twins
 // (wrappedTwins.js), que mostra só o @ da twin, os dois membros e até 3 coincidências.
@@ -105,7 +107,8 @@ function TwinsStory({ twin, ano, revelada, onRevelar }) {
   return (<>
     <p className="wr-k in" style={{ textAlign: "center", marginBottom: 2 }}>Claim Twins</p>
     <p className="wr-sm in" style={{ animationDelay: ".05s", textAlign: "center", margin: "0 auto" }}>Sua claim twin é…</p>
-    <div className={`wr-d wr-twina ${tamanhoDoArroba(twin.twin.arroba.length + 1)} in`} style={{ animationDelay: ".12s" }} data-testid="wrapped-twins-arroba">@{twin.twin.arroba}</div>
+    <div className={`wr-d wr-twina ${tamanhoDoArroba(twin.twin.arroba.length + 1)} in`} style={{ animationDelay: ".12s" }} data-testid="wrapped-twins-arroba"
+      data-foto-texto={mostrarArroba ? undefined : "@••••••"}>@{twin.twin.arroba}</div>
     {twin.selo === "verdadeira" && <span className="wr-pill in" style={{ animationDelay: ".18s", marginTop: 6 }} data-testid="wrapped-twins-selo">Twins de verdade</span>}
     <div className="wr-twinfoto in" style={{ animationDelay: ".24s" }} data-testid="wrapped-twins-skzoos">
       {[["Você", voce], ["Sua twin", dela]].map(([quem, membro], i) => {
@@ -127,7 +130,7 @@ function TwinsStory({ twin, ano, revelada, onRevelar }) {
       <button type="button" className="wr-cp alt" aria-pressed={mostrarArroba} data-testid="wrapped-twins-alternar" onClick={alternarArroba}>{mostrarArroba ? "Esconder @" : "Mostrar @"}</button>
       <button type="button" className="wr-cp" data-testid="wrapped-twins-copiar" onClick={copiarCard}>{rotulo}</button>
     </div>
-    <p className="wr-fine in" style={{ animationDelay: ".55s" }} data-testid="wrapped-twins-aviso">{mostrarArroba ? "O @ vai aparecer no card." : "No card, o @ fica oculto."}</p>
+    <p className="wr-fine in" style={{ animationDelay: ".55s" }} data-testid="wrapped-twins-aviso" data-foto="oculto">{mostrarArroba ? "O @ vai aparecer no card e na imagem." : "No card e na imagem, o @ fica oculto."}</p>
   </>);
 }
 
@@ -288,6 +291,12 @@ function Stories({ d }) {
   const barras = useRef([]);
   const fone = useRef(null);
   const toque = useRef({ timer: 0, segurou: false });
+  // imagens para baixar: `congelado` deixa a story parada no estado final enquanto a imagem é tirada; `fotos` é a janela (null = fechada)
+  const [congelado, setCongelado] = useState(false);
+  const [fotos, setFotos] = useState(null);   // { fase: "gerando" | "pronto" | "erro", todas, feitas, total, lista: [{ blob, url, nome, lab }], aviso }
+  const rodada = useRef(null);                // a janela aberta: { cancelada, urls, pausadoAntes, foco }
+  const ocupado = useRef(false);              // uma geração por vez, mesmo depois de fechar a janela no meio
+  const fecharFotosBtn = useRef(null);
 
   const copiar = useCallback(async e => {
     e.stopPropagation();
@@ -308,6 +317,73 @@ function Stories({ d }) {
   }, [total]);
   const pausar = useCallback(v => { est.current.pausado = v; setPausado(v); }, []);
 
+  // ── baixar como imagem: passa pelas stories pedidas (o player fica pausado), tira um PNG de cada e abre a janela com a prévia ──
+  const gerarFotos = useCallback(async indices => {
+    if (ocupado.current || rodada.current || !fone.current) return;
+    ocupado.current = true;
+    const r = { cancelada: false, urls: [], pausadoAntes: est.current.pausado, foco: document.activeElement };
+    const idxAntes = est.current.idx, todas = indices.length > 1, lista = [];
+    rodada.current = r;
+    pausar(true);
+    setFotos({ fase: "gerando", todas, feitas: 0, total: indices.length, lista: [] });
+    let camera = null;
+    try {
+      camera = await abrirCamera(fone.current);
+      for (const i of indices) {
+        if (r.cancelada) break;
+        flushSync(() => { ir(i); setCongelado(true); });
+        await new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(ok)));   // o navegador aplica a story parada antes da cópia
+        const blob = await camera.foto();
+        const url = URL.createObjectURL(blob);
+        r.urls.push(url);
+        lista.push({ blob, url, nome: nomeDoArquivo(d.ano, i + 1, slides[i].lab), lab: slides[i].lab });
+        if (!r.cancelada) setFotos({ fase: "gerando", todas, feitas: lista.length, total: indices.length, lista: [] });
+      }
+      if (!r.cancelada) setFotos({ fase: "pronto", todas, lista });
+    } catch {
+      if (!r.cancelada) setFotos({ fase: "erro", todas, lista: [] });
+    } finally {
+      if (camera) camera.fechar();
+      flushSync(() => setCongelado(false));
+      ir(idxAntes);
+      if (r.cancelada) r.urls.forEach(u => URL.revokeObjectURL(u));
+      ocupado.current = false;
+    }
+  }, [d.ano, slides, ir, pausar]);
+
+  const fecharFotos = useCallback(() => {
+    const r = rodada.current;
+    if (!r) return;
+    rodada.current = null;
+    r.cancelada = true;
+    r.urls.forEach(u => URL.revokeObjectURL(u));
+    setFotos(null);
+    pausar(r.pausadoAntes);
+    if (r.foco && r.foco.isConnected && typeof r.foco.focus === "function") r.foco.focus();
+  }, [pausar]);
+
+  const baixarTodas = useCallback(async lista => {
+    for (let k = 0; k < lista.length; k++) {
+      if (k) await new Promise(ok => setTimeout(ok, 400));   // um de cada vez: alguns navegadores descartam downloads disparados juntos
+      baixarArquivo(lista[k].url, lista[k].nome);
+    }
+  }, []);
+
+  const arquivos = useMemo(() => (fotos && fotos.fase === "pronto" ? fotos.lista.map(f => new File([f.blob], f.nome, { type: "image/png" })) : []), [fotos]);
+  const compartilhavel = arquivos.length > 0 && podeCompartilhar(arquivos);
+  const compartilhar = async () => {
+    setFotos(f => f && { ...f, aviso: null });
+    try { await navigator.share({ files: arquivos }); }
+    catch (e) { if (!e || e.name !== "AbortError") setFotos(f => f && { ...f, aviso: "Não deu para abrir o compartilhar. Use o botão de baixar." }); }
+  };
+
+  const janelaAberta = !!fotos;
+  useEffect(() => { if (janelaAberta && fecharFotosBtn.current) fecharFotosBtn.current.focus(); }, [janelaAberta]);
+  useEffect(() => () => {   // saiu da página com a janela aberta: libera as imagens
+    const r = rodada.current;
+    if (r) { r.cancelada = true; r.urls.forEach(u => URL.revokeObjectURL(u)); }
+  }, []);
+
   useEffect(() => {
     let raf = 0;
     est.current.t0 = performance.now();
@@ -326,13 +402,14 @@ function Stories({ d }) {
 
   useEffect(() => {
     const tecla = e => {
+      if (rodada.current) { if (e.key === "Escape") fecharFotos(); return; }   // com a janela das imagens aberta, as setas não mexem nas stories
       if (e.key === "ArrowRight") ir(est.current.idx + 1);
       else if (e.key === "ArrowLeft") ir(est.current.idx - 1);
       else if (e.key === " " && e.target === document.body) { e.preventDefault(); pausar(!est.current.pausado); }
     };
     document.addEventListener("keydown", tecla);
     return () => document.removeEventListener("keydown", tecla);
-  }, [ir, pausar]);
+  }, [ir, pausar, fecharFotos]);
 
   const mexer = e => {
     const r = fone.current.getBoundingClientRect();
@@ -359,13 +436,16 @@ function Stories({ d }) {
 
   return (
     <main className="wr-wrap">
-      <div className={`wr-phone${pausado ? " pausa" : ""}`} ref={fone} role="region" aria-roledescription="stories" aria-label="ANTICEG Wrapped" data-testid="wrapped-fone"
+      <div className={`wr-phone${pausado ? " pausa" : ""}${congelado ? " foto" : ""}`} ref={fone} role="region" aria-roledescription="stories" aria-label="ANTICEG Wrapped" data-testid="wrapped-fone"
         onPointerMove={mexer} onPointerDown={apertar} onPointerUp={soltar} onPointerLeave={sair}>
         <Fundo ativo={tema} usados={usados} />
-        <div className="wr-bars" aria-hidden="true">{slides.map((s, i) => <i key={s.lab}><b ref={el => { barras.current[i] = el; }} /></i>)}</div>
+        <div className="wr-bars" aria-hidden="true" data-foto="fora">{slides.map((s, i) => <i key={s.lab}><b ref={el => { barras.current[i] = el; }} /></i>)}</div>
         <div className="wr-top">
           <span><i />ANTICEG</span>
-          <button type="button" onClick={e => { e.stopPropagation(); pausar(!pausado); }} aria-label={pausado ? "Continuar" : "Pausar"} data-testid="wrapped-pausar">{pausado ? "▶" : "❚❚"}</button>
+          <div data-foto="fora">
+            <button type="button" onClick={e => { e.stopPropagation(); gerarFotos([est.current.idx]); }} aria-label="Baixar esta story como imagem" title="Baixar esta story como imagem" data-testid="wrapped-baixar"><IconeBaixar /></button>
+            <button type="button" onClick={e => { e.stopPropagation(); pausar(!pausado); }} aria-label={pausado ? "Continuar" : "Pausar"} data-testid="wrapped-pausar">{pausado ? "▶" : "❚❚"}</button>
+          </div>
         </div>
         <div>
           {slides.map((s, i) => <div key={s.lab} className={`wr-slide${i === idx ? " on" : ""}`} data-testid="wrapped-story" style={{ visibility: i === idx ? "visible" : "hidden" }} aria-hidden={i !== idx}>{s.h}</div>)}
@@ -381,13 +461,48 @@ function Stories({ d }) {
           <button type="button" onClick={() => ir(idx + 1)}>Próximo →</button>
           <a href="/">Voltar ao site</a>
         </div>
+        <div className="wr-ctl">
+          <button type="button" onClick={() => gerarFotos([idx])} data-testid="wrapped-baixar-esta"><IconeBaixar />Baixar esta story</button>
+          <button type="button" onClick={() => gerarFotos(slides.map((_, i) => i))} data-testid="wrapped-baixar-todas"><IconeBaixar />Baixar todas ({total})</button>
+        </div>
         <div className="wr-list">
           {slides.map((s, i) => <button key={s.lab} type="button" aria-current={i === idx} onClick={() => ir(i)}><span>{i + 1}</span><span>{s.lab}</span><i className="wr-sw" style={{ background: s.dot }} /></button>)}
         </div>
         <p className="wr-note">Só você vê esta página, e nenhum valor em reais aparece nas stories.{d.twin ? " A story Claim Twins compara os claims de todas as joiners da ANTICEG e mostra o @ da sua twin." : ""}{d.semData > 0 ? ` ${plural(d.semData, "item seu ficou", "itens seus ficaram")} de fora por não ter${d.semData === 1 ? "" : "m"} data de vencimento.` : ""}</p>
       </section>
+
+      {fotos && (
+        <div className="wr-fx" role="dialog" aria-modal="true" aria-labelledby="wr-fx-t" data-testid="wrapped-fotos">
+          <div className="wr-fxc">
+            <h2 id="wr-fx-t">{fotos.todas ? "Suas stories em imagem" : "Esta story em imagem"}</h2>
+            {fotos.fase === "gerando" && <p role="status" data-testid="wrapped-fotos-progresso">{fotos.todas ? `Preparando ${Math.min(fotos.feitas + 1, fotos.total)} de ${fotos.total}…` : "Preparando a imagem…"}</p>}
+            {fotos.fase === "erro" && <p className="wr-fxe" role="alert" data-testid="wrapped-fotos-erro">Não deu para fazer a imagem neste navegador. Tente de novo ou tire um print da tela.</p>}
+            {fotos.fase === "pronto" && (<>
+              {fotos.todas
+                ? <div className="wr-fxg" data-testid="wrapped-fotos-grade">{fotos.lista.map(f => <a key={f.nome} href={f.url} download={f.nome} title={`Baixar só esta: ${f.lab}`}><img src={f.url} alt={f.lab} /></a>)}</div>
+                : <div className="wr-fxp"><img src={fotos.lista[0].url} alt={`Story: ${fotos.lista[0].lab}`} data-testid="wrapped-fotos-previa" /></div>}
+              <p>{compartilhavel ? "“Salvar ou compartilhar” abre as opções do celular: salvar na galeria ou mandar direto para os stories." : "A imagem sai em 1080 px de largura, no tamanho de uma story."}
+                {fotos.todas ? " Toque numa imagem para baixar só ela." : ""}{fotos.todas && !compartilhavel ? " Se o navegador perguntar se pode baixar vários arquivos, é só permitir." : ""}</p>
+              {fotos.aviso && <p className="wr-fxe" role="alert">{fotos.aviso}</p>}
+              <div className="wr-ctl">
+                {compartilhavel && <button type="button" className="pri" onClick={compartilhar} data-testid="wrapped-fotos-compartilhar">Salvar ou compartilhar</button>}
+                {fotos.todas
+                  ? <button type="button" className={compartilhavel ? "" : "pri"} onClick={() => baixarTodas(fotos.lista)} data-testid="wrapped-fotos-baixar">Baixar as {fotos.lista.length} imagens</button>
+                  : <a className={compartilhavel ? "" : "pri"} href={fotos.lista[0].url} download={fotos.lista[0].nome} data-testid="wrapped-fotos-baixar">Baixar imagem</a>}
+              </div>
+            </>)}
+            <div className="wr-ctl">
+              <button type="button" ref={fecharFotosBtn} onClick={fecharFotos} data-testid="wrapped-fotos-fechar">{fotos.fase === "gerando" ? "Cancelar" : "Fechar"}</button>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
   );
+}
+
+function IconeBaixar() {
+  return <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" /></svg>;
 }
 
 // ── carregamento ─────────────────────────────────────────────────────────────────────────────────────────────────────────
