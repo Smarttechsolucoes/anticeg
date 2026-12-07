@@ -107,11 +107,11 @@ const proximo = page => page.getByRole("button", { name: "Próximo →" }).click
   await proximo(page);
   t = await textoAtual(page); todos += t;
   // tops: os top 3 JUNTOS numa story só (membro do SKZ e SKZOO), só nome, sem a quantidade de cada item; roupa e chaveiro ficaram de fora
-  const blocosDe = page => page.evaluate(() => [...document.querySelectorAll("[data-testid=wrapped-story].on [data-testid=wrapped-tops-bloco]")].map(b => ({ rotulo: b.querySelector("h3").textContent, cont: b.querySelector("header span").textContent, itens: [...b.querySelectorAll(".l")].map(l => l.querySelector(".r").textContent + " " + l.querySelector("b").textContent), cortados: [...b.querySelectorAll(".l b")].filter(x => x.scrollWidth > x.clientWidth + 1).length })));
+  const blocosDe = page => page.evaluate(() => [...document.querySelectorAll("[data-testid=wrapped-story].on [data-testid=wrapped-tops-bloco]")].map(b => ({ rotulo: b.querySelector("h3").textContent, cab: b.querySelector("header").textContent, itens: [...b.querySelectorAll(".l")].map(l => l.querySelector(".r").textContent + " " + l.querySelector("b").textContent), cortados: [...b.querySelectorAll(".l b")].filter(x => x.scrollWidth > x.clientWidth + 1).length })));
   const tops = await blocosDe(page);
   ok(await atual(page) === 3 && /Seus tops de 2026/.test(t) && /Top 3/.test(t) && tops.map(b => b.rotulo).join("|") === "Membro do SKZ|SKZOO", "tops: uma story só, com os blocos Membro do SKZ e SKZOO, nessa ordem");
   ok(JSON.stringify(tops.map(b => b.itens)) === JSON.stringify([["1 Felix", "2 Hyunjin"], ["1 SKZOO PLUSH MINI Ver."]]), "tops: Felix e Hyunjin (membros) e a pelúcia (" + tops.map(b => b.itens.join(" / ")).join(" | ") + ")");
-  ok(tops.map(b => b.cont).join("|") === "3 photocards|2 pelúcias" && tops.every(b => b.itens.every(x => /^[123] \D+$/.test(x))), "tops: a contagem do tipo fica no alto do bloco e os itens mostram só posição e nome, nenhuma quantidade por item (" + tops.map(b => b.cont).join(" | ") + ")");
+  ok(tops.map(b => b.cab).join("|") === "Membro do SKZ|SKZOO" && tops.every(b => b.itens.every(x => /^[123] \D+$/.test(x))) && !/photocards?|pelúcias?/i.test(t), "tops: o alto do bloco tem só o nome do tipo, sem a quantidade (nada de '3 photocards' ou '2 pelúcias'), e os itens mostram só posição e nome (" + tops.map(b => b.cab).join(" | ") + ")");
   ok(!/CITY MUG|ACRYLIC GEL PEN/.test(t), "item que não é photocard nem pelúcia (caneca, caneta) fica fora dos tops");
   ok(!/Roupa|Chaveiro|FLEECE|Keyring|peça/i.test(t), "tops: sem os blocos de Roupa e de Chaveiro (o moletom e o Keyring dela não aparecem)");
   ok(await page.locator("[data-testid=wrapped-story].on .wr-pd").count() === 0, "tops: não sobrou nenhuma das telas separadas por tipo");
@@ -323,9 +323,9 @@ const proximo = page => page.getByRole("button", { name: "Próximo →" }).click
   const nomes = (await page.locator(".wr-list button").allInnerTexts()).map(x => x.split("\n").join(" ").trim());
   await page.locator(".wr-list button").nth(nomes.findIndex(x => x.includes("Seus tops"))).click();
   await page.waitForTimeout(300);
-  const blocos3c = await page.evaluate(() => [...document.querySelectorAll("[data-testid=wrapped-story].on [data-testid=wrapped-tops-bloco]")].map(b => ({ rotulo: b.querySelector("h3").textContent, cont: b.querySelector("header span").textContent, itens: [...b.querySelectorAll(".l")].map(l => l.querySelector(".r").textContent + " " + l.querySelector("b").textContent) })));
+  const blocos3c = await page.evaluate(() => [...document.querySelectorAll("[data-testid=wrapped-story].on [data-testid=wrapped-tops-bloco]")].map(b => ({ rotulo: b.querySelector("h3").textContent, cab: b.querySelector("header").textContent, itens: [...b.querySelectorAll(".l")].map(l => l.querySelector(".r").textContent + " " + l.querySelector("b").textContent) })));
   const top = blocos3c.length ? blocos3c[0].itens : [];
-  ok(blocos3c.length === 1 && blocos3c[0].rotulo === "Membro do SKZ" && top.join(" | ") === "1 Hyunjin | 2 Bang Chan | 3 Felix" && blocos3c[0].cont === "7 photocards", "photocards por membro: Hyunjin 3, Bang Chan 2 e Felix 2 (empate pelo nome); a unit conta para Bang Chan e Han; postal e card sem membro ficam fora (" + top.join(" | ") + ")");
+  ok(blocos3c.length === 1 && blocos3c[0].rotulo === "Membro do SKZ" && top.join(" | ") === "1 Hyunjin | 2 Bang Chan | 3 Felix" && blocos3c[0].cab === "Membro do SKZ", "photocards por membro: Hyunjin 3, Bang Chan 2 e Felix 2 (empate pelo nome); a unit conta para Bang Chan e Han; postal e card sem membro ficam fora; sem quantidade no alto do bloco (" + top.join(" | ") + ")");
   ok(blocos3c.length === 1, "só aparecem os blocos dos tipos que ela tem (aqui só o Membro do SKZ)");
   // ship: Hyunjin 3, Bang Chan e Felix e Han com 2 (empate pelo nome) => Bang Chan + Hyunjin = HyunChan, logo depois do ranking de membros
   const iShip = nomes.findIndex(x => x.includes("Ship do ano"));
