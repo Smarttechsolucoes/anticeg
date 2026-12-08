@@ -3,6 +3,7 @@
 // Para abrir mais uma coisa: acrescente uma entrada aqui (e, se ela tiver tela no admin, uma aba em AdminTab).
 import { PERSONAL_SHOP_CFG, janelaDeEnvio } from "./personalShopDados.js";
 import { COOLHUNTING_CFG } from "./coolhuntingDados.js";
+import { POCAMARKET_CFG } from "./pocamarketDados.js";
 
 export const SITE_BASE = "https://anticeg.vercel.app";
 export const CAMINHO_NA_COREIA = "/na-coreia";
@@ -13,6 +14,8 @@ export const NA_COREIA_ITENS = [
   // sem `cfg` = sem janela de datas: fica sempre aberto
   { id: "coolhunting", titulo: "Seoul Coolhunting", sub: "Mural de post-its com lugares para ir em Seoul",
     caminho: COOLHUNTING_CFG.caminho, cfg: null },
+  { id: "pocamarket", titulo: "Pocamarket", sub: "Solicite photocards dos vendedores participantes dos eventos do Pocamarket",
+    caminho: "/na-coreia/pocamarket", abaAdmin: "coreia-pocamarket", cfg: POCAMARKET_CFG },
 ];
 
 export const linkCompleto = caminho => SITE_BASE + caminho;
@@ -54,8 +57,14 @@ export const EXPLORAR = [
     tags: ["Shows e eventos", "Pop-ups", "RUN IT TOUR — SEOUL"] },
   { id: "claims", cor: "verde", glifo: "◉", titulo: "Claims ao vivo", quando: "Durante a viagem",
     resumo: "Achadinhos diretamente das lojas, conforme oportunidades divulgadas no grupo." },
-  { id: "pocamarket", cor: "offwhite", glifo: "◧", titulo: "Pocamarket", quando: "Formulário em breve",
+  { id: "pocamarket", item: "pocamarket", cor: "offwhite", glifo: "◧", titulo: "Pocamarket",
     resumo: "Formulário exclusivo para pedir photocards dos vendedores participantes dos eventos presenciais do Pocamarket. As compras e retiradas seguem a programação dos eventos.",
+    passos: cfg => [
+      "Adicione cada photocard com o print do anúncio ou uma foto e, se tiver, o vendedor, o preço e o link.",
+      `Envie de ${diaMes(cfg.abre)} a ${diaMes(cfg.fecha)}, com até ${cfg.maxItens} photocards por pessoa. Vale de qualquer artista.`,
+      "As orientações e os prazos de pagamento são informados depois da validação das solicitações.",
+    ],
+    nota: "A solicitação não garante a compra: ela depende da disponibilidade e da participação dos vendedores nos eventos.",
     tags: ["Formulário exclusivo", "Photocards"] },
   { id: "coolhunting", item: "coolhunting", cor: "amarelo", glifo: "◎", titulo: "Seoul Coolhunting",
     resumo: "Indicações de lugares para ir, lojas para visitar e lugares para gastar em Seoul. Uma área colaborativa para participar das descobertas da anticomu na Coreia!",

@@ -10,6 +10,7 @@ import { DiconOriginFormPage } from "./DiconOrigin.jsx";
 import { DICON_GRUPOS, DICON_OPCOES, DICON_CFG, diconLinhas } from "./diconOriginDados.js";
 import { PromoMakestarFormPage } from "./PromoMakestar.jsx";
 import { PersonalShopFormPage } from "./PersonalShop.jsx";
+import { PocamarketFormPage } from "./Pocamarket.jsx";
 import { AdminCoreia } from "./AdminCoreia.jsx";
 import { NaCoreiaPage } from "./NaCoreia.jsx";
 import { CoolhuntingPage } from "./Coolhunting.jsx";
@@ -8737,6 +8738,7 @@ function AdminTab({ owner = false, userCog = "", resetSignal = 0, calEventos, se
   const [promoMurceCount,   setPromoMurceCount]   = useState(0);
   const [makestarCount,     setMakestarCount]     = useState(0);
   const [personalShopCount, setPersonalShopCount] = useState(0);   // wishlists novas do Personal Shopper (área Coreia)
+  const [pocamarketCount, setPocamarketCount] = useState(0);       // solicitações novas do Pocamarket (área Coreia)
   const [promo50Count,       setPromo50Count]       = useState(0);
   const [wbfCount,          setWbfCount]          = useState(0);
   const [fansCount,         setFansCount]         = useState(0);
@@ -9125,6 +9127,8 @@ function AdminTab({ owner = false, userCog = "", resetSignal = 0, calEventos, se
       .then(({ count }) => { if (count != null) setMakestarCount(count); });
     supabase.from("pedidos_personal_shop").select("id", { count: "exact", head: true }).eq("status", "recebido")
       .then(({ count }) => { if (count != null) setPersonalShopCount(count); });
+    supabase.from("pedidos_pocamarket").select("id", { count: "exact", head: true }).eq("status", "recebido")
+      .then(({ count }) => { if (count != null) setPocamarketCount(count); });
     supabase.from("pedidos_promo_50_murcekaly").select("id", { count: "exact", head: true }).neq("status", "confirmado").neq("status", "cancelado")
       .then(({ count }) => { if (count != null) setPromo50Count(count); });
     supabase.from("pedidos_weverse_black_friday").select("id", { count: "exact", head: true }).neq("status", "confirmado").neq("status", "cancelado")
@@ -9495,6 +9499,7 @@ function AdminTab({ owner = false, userCog = "", resetSignal = 0, calEventos, se
               <div className="admin-sidebar-group">
                 <div className="admin-sidebar-group-label">Na Coreia</div>
                 {nav("coreia-personal-shop", "Personal Shopper", "☆", personalShopCount)}
+                {nav("coreia-pocamarket", "Pocamarket", "◧", pocamarketCount)}
                 <a className="admin-sidebar-item" href={CAMINHO_NA_COREIA} target="_blank" rel="noopener noreferrer" style={{ textDecoration:"none", boxSizing:"border-box" }}><span>↗</span>Página dos joiners</a>
               </div>
               {(temAcesso("envios") || owner) && (
@@ -10319,6 +10324,7 @@ Isso é um pagamento feito por terceiros? Confirme só se o comprovante cobrir e
       {adminMainTab === "promo-murce-50"    && <AdminSmolMerch cfg={PROMO_MURCE_50_CFG} produtos={PROMO_MURCE_50_PRODUTOS} fotoDe={fotoPm} onCountChange={setPromoMurceCount} />}
       {adminMainTab === "promo-makestar"    && <AdminSmolMerch cfg={MAKESTAR_CFG} produtos={MAKESTAR_GRUPOS} onCountChange={setMakestarCount} />}
       {adminMainTab === "coreia-personal-shop" && <AdminCoreia onCountChange={setPersonalShopCount} />}
+      {adminMainTab === "coreia-pocamarket" && <AdminCoreia tipo="pocamarket" onCountChange={setPocamarketCount} />}
       {adminMainTab === "promo-50-murcekaly" && <AdminSmolMerch cfg={PROMO_50_MURCEKALY_CFG} produtos={PROMO_50_MURCEKALY_PRODUTOS} fotoDe={fotoP50} onCountChange={setPromo50Count} />}
       {adminMainTab === "weverse-black-friday" && <AdminSmolMerch cfg={WBF_CFG} produtos={WBF_PRODUTOS} onCountChange={setWbfCount} />}
       {adminMainTab === "fans-promo" && <AdminSmolMerch cfg={FANS_PROMO_CFG} produtos={FANS_PRODUTOS} fotoDe={fotoFans} onCountChange={setFansCount} />}
@@ -28889,6 +28895,7 @@ function AppPrincipal() {
   if (window.location.pathname === "/promo-50-murcekaly") return <ExigeContaAtiva><SmolMerchFormPage pixKey={PIX_KEY} cfg={PROMO_50_MURCEKALY_CFG} produtos={PROMO_50_MURCEKALY_PRODUTOS} fotoDe={fotoP50} /></ExigeContaAtiva>;
   if (window.location.pathname === "/promo-makestar") return <ExigeContaAtiva><PromoMakestarFormPage pixKey={PIX_KEY} /></ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, "/na-coreia/personal-shop")) return <ExigeContaAtiva><PersonalShopFormPage /></ExigeContaAtiva>;
+  if (ehCaminho(window.location.pathname, "/na-coreia/pocamarket")) return <ExigeContaAtiva><PocamarketFormPage /></ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, COOLHUNTING_CFG.caminho)) return <ExigeContaAtiva><CoolhuntingPage meuCog={user?.cog} ehAdmin={isAdminUser(user)} cabecalho={<CabecalhoSite usuario={user} ehAdmin={isAdminUser(user)} onlineUsers={onlineUsers} onSair={handleLogout} />} /></ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, "/wrapped")) return <ExigeContaAtiva><Suspense fallback={null}><WrappedPage carregarBadges={badgesParaWrapped} /></Suspense></ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, CAMINHO_NA_COREIA)) return <ExigeContaAtiva><NaCoreiaPage cabecalho={<CabecalhoSite usuario={user} ehAdmin={isAdminUser(user)} onlineUsers={onlineUsers} onSair={handleLogout} />} /></ExigeContaAtiva>;

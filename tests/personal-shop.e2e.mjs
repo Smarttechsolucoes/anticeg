@@ -270,7 +270,7 @@ const colunas = (page, sel) => page.evaluate(s => getComputedStyle(document.quer
   ok(/Pocamarket/i.test(txtPM) && /vendedores participantes dos eventos presenciais do Pocamarket/i.test(txtPM) && /formulário exclusivo/i.test(txtPM), "Pocamarket: formulário exclusivo para os vendedores participantes dos eventos");
   await abas.nth(4).click();
   const txtCH = (await painel.innerText()).replace(/\s+/g, " ");
-  ok(/Seoul Coolhunting/i.test(txtCH) && /lugares para ir, lojas para visitar e lugares para gastar em Seoul/i.test(txtCH) && /você indica, a gente explora!/i.test(txtCH), "Seoul Coolhunting: indicações de lugares, lojas e onde gastar em Seoul; você indica, a gente explora");
+  ok(/Seoul Coolhunting/i.test(txtCH) && /lugares para ir, lojas para visitar e lugares para gastar em Seoul/i.test(txtCH) && /descobertas da anticomu na Coreia!/i.test(txtCH), "Seoul Coolhunting: indicações de lugares, lojas e onde gastar em Seoul; descobertas da anticomu na Coreia");
   await abas.nth(0).click(); await abas.nth(0).focus(); await page.keyboard.press("ArrowRight");
   ok(await abas.nth(1).getAttribute("aria-selected") === "true" && await page.evaluate(() => document.activeElement && document.activeElement.id) === "nc-aba-merch-events", "seta para a direita passa para a próxima aba e leva o foco");
   await page.keyboard.press("End");

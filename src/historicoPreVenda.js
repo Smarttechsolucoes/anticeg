@@ -4,6 +4,8 @@
 //   joiner_cog / cog / claim -> formulários feitos já logada
 // No lançamento (J4c-3) o banco só devolve à joiner os pedidos dela (pelo e-mail verificado da conta ou pelo COG da conta): a consulta é a mesma, o banco é que filtra.
 
+import { nomeDoPhotocard } from "./pocamarketDados.js";
+
 const num = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 const cap = (rotulo, v) => (num(v) > 0 ? `${rotulo} ×${num(v)}` : null);
 const lista = itens => (Array.isArray(itens) ? itens : []);
@@ -58,6 +60,8 @@ export const FORMS_PREVENDA = [
     linhas: p => [cap("Versão A", p.capa_a), cap("Versão B", p.capa_b), cap("Versão C", p.capa_c), cap("Versão D", p.capa_d), cap("Versão E", p.capa_e), cap("Versão F", p.capa_f)].filter(Boolean) },
   { chave: "personal-shop", rotulo: "PERSONAL SHOPPER · COREIA", tabela: "pedidos_personal_shop", dono: ["email", "social"],
     linhas: p => lista(p.itens).map(i => itemQtd(i.produto || "Produto de referência", i.qtd, i.marca)) },
+  { chave: "pocamarket", rotulo: "POCAMARKET · COREIA", tabela: "pedidos_pocamarket", dono: ["email", "social"],
+    linhas: p => lista(p.itens).map(i => itemQtd(nomeDoPhotocard(i), i.qtd)) },
   { chave: "formularios", rotulo: "FORMULÁRIOS (Promo 13, Odd & Fresh, Paper Tale, Run It, Wave Maker)", tabela: "formulario_pedidos", dono: ["joiner_cog"],
     rotuloDoPedido: p => p.evento || "FORMULÁRIO", linhas: p => [p.modalidade, p.observacoes].filter(Boolean) },
 ];

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import supabase from "./supabase.js";
 import { criarPedidoLoja } from "./joinerAuth.js";
 import { enviarComprovante as enviarArquivoSeguro } from "./comprovantes.js";
+import { reduzirImagem } from "./reduzirImagem.js";
 import {
   PERSONAL_SHOP_CFG, CATEGORIAS, PESQUISA, LIMITES, QTD_MAX,
   janelaDeEnvio, produtoVazio, validarProduto, itemParaPedido, montarPedido, tamanhoEmBytes, tituloDoProduto,
@@ -9,34 +10,7 @@ import {
 
 const mono = "'DM Mono',monospace";
 
-// ── Foto: reduz antes de enviar (celular gera 5–10 MB; a referência só precisa ser nítida) ──
-const FOTO_MAX_ENTRADA = 25 * 1024 * 1024;
-function abrirImagem(arquivo) {
-  return new Promise((ok, falha) => {
-    const url = URL.createObjectURL(arquivo);
-    const img = new Image();
-    img.onload = () => { URL.revokeObjectURL(url); ok(img); };
-    img.onerror = () => { URL.revokeObjectURL(url); falha(new Error("Não consegui abrir essa imagem. Tente outra foto (JPG ou PNG).")); };
-    img.src = url;
-  });
-}
-async function reduzirImagem(arquivo, lado = 1280, qualidade = 0.82) {
-  if (!arquivo.type.startsWith("image/")) throw new Error("Escolha um arquivo de imagem.");
-  if (arquivo.size > FOTO_MAX_ENTRADA) throw new Error("A imagem é muito grande (máximo 25 MB).");
-  const img = await abrirImagem(arquivo);
-  const escala = Math.min(1, lado / Math.max(img.naturalWidth, img.naturalHeight));
-  const c = document.createElement("canvas");
-  c.width = Math.max(1, Math.round(img.naturalWidth * escala));
-  c.height = Math.max(1, Math.round(img.naturalHeight * escala));
-  const ctx = c.getContext("2d");
-  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);   // PNG com fundo transparente não vira preto no JPEG
-  ctx.drawImage(img, 0, 0, c.width, c.height);
-  const blob = await new Promise(r => c.toBlob(r, "image/jpeg", qualidade));
-  if (!blob) throw new Error("Não consegui preparar essa imagem. Tente outra foto.");
-  return blob;
-}
-
-function Mini({ children, onClick, cor, desabilitado }) {
+export function Mini({ children, onClick, cor, desabilitado }) {
   return (
     <button type="button" onClick={onClick} disabled={desabilitado}
       style={{ padding: "6px 12px", borderRadius: 6, border: "1px solid rgba(245,240,232,.2)", background: "transparent", color: cor || "rgba(245,240,232,.75)", fontFamily: mono, fontSize: 10, cursor: desabilitado ? "not-allowed" : "pointer" }}>
