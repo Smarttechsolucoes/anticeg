@@ -42,7 +42,7 @@ function Explorar({ agora }) {
         <div className="nc-painel-topo">
           <span className="nc-glifo grande" aria-hidden="true">{atual.glifo}</span>
           {situacao
-            ? <><span className={`nc-chip ${situacao.chave}`}>{situacao.rotulo}</span><span className="nc-quando">{periodoCurto(item.cfg)}</span></>
+            ? <><span className={`nc-chip ${situacao.chave}`}>{situacao.rotulo}</span>{item.cfg && <span className="nc-quando">{periodoCurto(item.cfg)}</span>}</>
             : <span className="nc-chip neutro">{atual.quando}</span>}
         </div>
         <h3>{atual.titulo}</h3>

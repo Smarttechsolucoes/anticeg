@@ -78,9 +78,13 @@ const txtQuadro = await quadro.innerText();
 ok(txtQuadro.includes("https://anticeg.vercel.app/na-coreia") && txtQuadro.includes("https://anticeg.vercel.app/na-coreia/personal-shop"), "o quadro mostra os links completos da página Na Coreia e do Personal Shopper");
 await quadro.getByRole("button", { name: "Copiar link" }).first().click();
 ok((await page.evaluate(() => navigator.clipboard.readText())) === "https://anticeg.vercel.app/na-coreia" && /copiado/.test(await quadro.innerText()), "'Copiar link' copia o endereço completo e avisa");
-await quadro.getByRole("button", { name: /Copiar link/ }).last().click();
+const copiarDaLinha = n => quadro.locator("button").nth(n);   // o rótulo vira "✓ copiado" depois do clique, então a linha é achada pela posição
+await copiarDaLinha(1).click();
 ok((await page.evaluate(() => navigator.clipboard.readText())) === "https://anticeg.vercel.app/na-coreia/personal-shop", "o link do formulário também copia");
-ok((await quadro.getByRole("link", { name: "Abrir ↗" }).last().getAttribute("href")) === "/na-coreia/personal-shop", "'Abrir ↗' leva ao formulário dos joiners");
+ok((await quadro.getByRole("link", { name: "Abrir ↗" }).nth(1).getAttribute("href")) === "/na-coreia/personal-shop", "'Abrir ↗' leva ao formulário dos joiners");
+await copiarDaLinha(2).click();
+ok((await page.evaluate(() => navigator.clipboard.readText())) === "https://anticeg.vercel.app/na-coreia/coolhunting", "o link do mural Seoul Coolhunting também está no quadro");
+ok((await quadro.getByRole("link", { name: "Abrir ↗" }).last().getAttribute("href")) === "/na-coreia/coolhunting", "'Abrir ↗' do mural leva ao mural");
 ok((await item.locator(".admin-sidebar-badge").innerText()) === "1", "o selo do menu conta só as wishlists novas (1)");
 ok(/2 wishlists · 3 produtos · 6 unidades/.test(await corpo()), "resumo sem canceladas: 2 wishlists · 3 produtos · 6 unidades");
 ok(/Colecionáveis 3 un · Skincare 2 un · K-pop 1 un/.test(await corpo()), "resumo por categoria (maior primeiro, sem canceladas)");

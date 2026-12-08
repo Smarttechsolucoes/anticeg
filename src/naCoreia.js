@@ -2,6 +2,7 @@
 // Esta lista alimenta a página dos joiners (/na-coreia), o menu "Na Coreia" do painel admin e os links para copiar.
 // Para abrir mais uma coisa: acrescente uma entrada aqui (e, se ela tiver tela no admin, uma aba em AdminTab).
 import { PERSONAL_SHOP_CFG, janelaDeEnvio } from "./personalShopDados.js";
+import { COOLHUNTING_CFG } from "./coolhuntingDados.js";
 
 export const SITE_BASE = "https://anticeg.vercel.app";
 export const CAMINHO_NA_COREIA = "/na-coreia";
@@ -9,6 +10,9 @@ export const CAMINHO_NA_COREIA = "/na-coreia";
 export const NA_COREIA_ITENS = [
   { id: "personal-shop", titulo: "Personal Shopper", sub: "Monte sua wishlist de compras na Coreia do Sul",
     caminho: "/na-coreia/personal-shop", abaAdmin: "coreia-personal-shop", cfg: PERSONAL_SHOP_CFG },
+  // sem `cfg` = sem janela de datas: fica sempre aberto
+  { id: "coolhunting", titulo: "Seoul Coolhunting", sub: "Mural de post-its com lugares para ir em Seoul",
+    caminho: COOLHUNTING_CFG.caminho, cfg: null },
 ];
 
 export const linkCompleto = caminho => SITE_BASE + caminho;
@@ -20,6 +24,7 @@ const dm = d => d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit"
 
 /** Situação do item para o cartão: { chave: embreve | aberto | encerrado, rotulo } */
 export function situacaoDoItem(item, agora = new Date()) {
+  if (!item.cfg) return { chave: "aberto", rotulo: "ABERTO" };
   const j = janelaDeEnvio(agora, item.cfg);
   if (j === "embreve") return { chave: j, rotulo: `EM BREVE · abre ${dm(item.cfg.abre)}` };
   if (j === "aberto") return { chave: j, rotulo: `ABERTO · até ${dm(item.cfg.fecha)}` };
@@ -52,8 +57,12 @@ export const EXPLORAR = [
   { id: "pocamarket", cor: "offwhite", glifo: "◧", titulo: "Pocamarket", quando: "Formulário em breve",
     resumo: "Formulário exclusivo para pedir photocards dos vendedores participantes dos eventos presenciais do Pocamarket. As compras e retiradas seguem a programação dos eventos.",
     tags: ["Formulário exclusivo", "Photocards"] },
-  { id: "coolhunting", cor: "amarelo", glifo: "◎", titulo: "Seoul Coolhunting", quando: "Em breve",
+  { id: "coolhunting", item: "coolhunting", cor: "amarelo", glifo: "◎", titulo: "Seoul Coolhunting",
     resumo: "Indicações de lugares para ir, lojas para visitar e lugares para gastar em Seoul. Uma área colaborativa para participar das descobertas da ANTIGOM na Coreia: você indica, a gente explora!",
+    passos: () => [
+      "Escreva no post-it o lugar para ir em Seoul (e, se quiser, por que ir).",
+      "Escolha a cor do post-it e cole no mural: ele aparece na hora para todo mundo.",
+    ],
     tags: ["Lojas e pop-ups", "Tendências", "Achadinhos"] },
 ];
 
@@ -87,6 +96,7 @@ export function linhaDoTempo(agora = new Date()) {
 
 /** Texto curto da situação para a aba: "Abre 15/12" / "Aberto" / "Encerrado". */
 export function rotuloCurtoDoItem(item, agora = new Date()) {
+  if (!item.cfg) return "Aberto";
   const j = janelaDeEnvio(agora, item.cfg);
   return j === "embreve" ? `Abre ${dm(item.cfg.abre)}` : j === "aberto" ? "Aberto" : "Encerrado";
 }
