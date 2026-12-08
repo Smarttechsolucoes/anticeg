@@ -24,6 +24,16 @@ const PEDIDOS = [
   { id: ID_C, created_at: "2026-12-22T09:00:00Z", nome: "Cris Alves", email: "cris@exemplo.com", social: "@cris", status: "cancelado", qtd_total: 5, aceite: true, itens: [
     { n: 1, foto_url: foto(3), produto: "Item cancelado", marca: null, categoria: "Skincare", qtd: 5, loja: null, link: null, orcamento_max: null, info: null }] },
 ];
+// Pocamarket: mesma tela, com photocards
+const fotoPM = n => `https://${REF}.supabase.co/storage/v1/object/public/comprovantes/pocamarket/10000000-0000-4000-8000-00000000000${n}.jpg`;
+const ID_PM1 = "dddddddd-0000-4000-8000-000000000004", ID_PM2 = "eeeeeeee-0000-4000-8000-000000000005";
+const SOLICITACOES = [
+  { id: ID_PM1, created_at: "2026-12-20T15:00:00Z", nome: "Duda Reis", email: "duda@exemplo.com", social: "@duda", status: "recebido", qtd_total: 3, aceite: true, itens: [
+    { n: 1, foto_url: fotoPM(1), artista: "Stray Kids", membro: "Felix", album: "5-STAR", vendedor: "pocashop", link: "https://pocamarket.com/item/1", preco_krw: 15000, qtd: 2, info: "aceito outra versão" },
+    { n: 2, foto_url: fotoPM(2), artista: "TWICE", membro: null, album: null, vendedor: null, link: null, preco_krw: null, qtd: 1, info: null }] },
+  { id: ID_PM2, created_at: "2026-12-21T10:00:00Z", nome: "Eva Melo", email: "eva@exemplo.com", social: "@eva", status: "recebido", qtd_total: 1, aceite: true, itens: [
+    { n: 1, foto_url: fotoPM(3), artista: "Stray Kids", membro: "Felix", album: "ATE", vendedor: null, link: null, preco_krw: 9000, qtd: 1, info: null }] },
+];
 
 const servidor = await createServer({ server: { port: PORTA, strictPort: true }, logLevel: "error" });
 await servidor.listen();
@@ -36,7 +46,7 @@ await ctx.addInitScript(([u, sess, ref]) => {
   localStorage.setItem(`sb-${ref}-auth-token`, JSON.stringify(sess));
 }, [{ cog: "nandaverseo_c", nome: "Dona", nome_site: "Dona", foto_perfil: null, confirmado: true, acesso_simples: false, conta_ativa: true, ativacao_liberada: true, twitter: "@nandaverseo_c", email: "dona@exemplo.com" }, sessao(), REF]);
 
-const reg = { urlsAssinadas: [], patches: [], externos: [] };
+const reg = { urlsAssinadas: [], patches: [], patchesPM: [], externos: [] };
 await ctx.route("**/*", async route => {
   const req = route.request(), u = req.url(), m = req.method();
   if (u.startsWith(`http://localhost:${PORTA}`)) return route.continue();
@@ -53,6 +63,12 @@ await ctx.route("**/*", async route => {
     const cont = decodeURIComponent(new URL(u).search);
     if (m === "HEAD" || /select=id/.test(cont)) { const n = PEDIDOS.filter(p => p.status === "recebido").length; return route.fulfill({ status: 200, body: "", headers: { "content-range": `*/${n}`, "access-control-allow-origin": "*", "access-control-expose-headers": "content-range" } }); }
     return json(200, PEDIDOS, { "content-range": `0-${PEDIDOS.length - 1}/${PEDIDOS.length}` });
+  }
+  if (u.includes("/rest/v1/pedidos_pocamarket")) {
+    if (m === "PATCH") { reg.patchesPM.push({ url: decodeURIComponent(new URL(u).search), corpo: JSON.parse(req.postData() || "{}") }); return route.fulfill({ status: 204, body: "", headers: { "access-control-allow-origin": "*" } }); }
+    const cont = decodeURIComponent(new URL(u).search);
+    if (m === "HEAD" || /select=id/.test(cont)) { const n = SOLICITACOES.filter(p => p.status === "recebido").length; return route.fulfill({ status: 200, body: "", headers: { "content-range": `*/${n}`, "access-control-allow-origin": "*", "access-control-expose-headers": "content-range" } }); }
+    return json(200, SOLICITACOES, { "content-range": `0-${SOLICITACOES.length - 1}/${SOLICITACOES.length}` });
   }
   if (u.includes("supabase.co/rest/v1/")) { const objeto = (req.headers()["accept"] || "").includes("pgrst.object"); return json(200, objeto ? {} : [], { "content-range": "*/0" }); }
   return route.fulfill({ status: 204, body: "" });
@@ -84,7 +100,9 @@ ok((await page.evaluate(() => navigator.clipboard.readText())) === "https://anti
 ok((await quadro.getByRole("link", { name: "Abrir ↗" }).nth(1).getAttribute("href")) === "/na-coreia/personal-shop", "'Abrir ↗' leva ao formulário dos joiners");
 await copiarDaLinha(2).click();
 ok((await page.evaluate(() => navigator.clipboard.readText())) === "https://anticeg.vercel.app/na-coreia/coolhunting", "o link do mural Seoul Coolhunting também está no quadro");
-ok((await quadro.getByRole("link", { name: "Abrir ↗" }).last().getAttribute("href")) === "/na-coreia/coolhunting", "'Abrir ↗' do mural leva ao mural");
+ok((await quadro.getByRole("link", { name: "Abrir ↗" }).nth(2).getAttribute("href")) === "/na-coreia/coolhunting", "'Abrir ↗' do mural leva ao mural");
+await copiarDaLinha(3).click();
+ok((await page.evaluate(() => navigator.clipboard.readText())) === "https://anticeg.vercel.app/na-coreia/pocamarket" && (await quadro.getByRole("link", { name: "Abrir ↗" }).nth(3).getAttribute("href")) === "/na-coreia/pocamarket", "o link do formulário do Pocamarket também está no quadro");
 ok((await item.locator(".admin-sidebar-badge").innerText()) === "1", "o selo do menu conta só as wishlists novas (1)");
 ok(/2 wishlists · 3 produtos · 6 unidades/.test(await corpo()), "resumo sem canceladas: 2 wishlists · 3 produtos · 6 unidades");
 ok(/Colecionáveis 3 un · Skincare 2 un · K-pop 1 un/.test(await corpo()), "resumo por categoria (maior primeiro, sem canceladas)");
@@ -137,6 +155,32 @@ await page.getByLabel("Categoria").selectOption("");
 await page.getByPlaceholder(/Buscar por produto/).fill("olive");
 ok(await page.getByTestId("coreia-produto").count() === 1, "busca por loja ('olive'): 1 produto");
 if (FOTOS) await page.screenshot({ path: `${FOTOS}/admin-coreia-produtos.png`, fullPage: true });
+
+// ── Pocamarket ──
+const itemPM = page.locator(".admin-sidebar-item", { hasText: "Pocamarket" });
+ok(await itemPM.count() === 1 && (await itemPM.locator(".admin-sidebar-badge").innerText()) === "2", "o menu 'Na Coreia' tem 'Pocamarket', com o selo das solicitações novas (2)");
+await itemPM.click(); await page.waitForTimeout(600);
+const txtPM = await corpo();
+ok(txtPM.includes("COREIA — POCAMARKET") && !txtPM.includes("COREIA — PERSONAL SHOPPER"), "clicar em Pocamarket abre a área do Pocamarket");
+ok(/2 solicitações · 3 photocards · 4 unidades/.test(txtPM), "resumo: 2 solicitações · 3 photocards · 4 unidades");
+ok(/Stray Kids · Felix 3 un · TWICE 1 un/.test(txtPM), "resumo por artista e membro");
+const cartaoPM = nome => page.getByTestId("coreia-wishlist").filter({ hasText: nome });
+ok(await page.getByTestId("coreia-wishlist").count() === 2 && /Felix · 5-STAR · Photocard TWICE/.test(await cartaoPM("Duda Reis").innerText()), "cada solicitação mostra os photocards pelo nome (membro · álbum)");
+const antesPM = assinadas().length;
+await cartaoPM("Duda Reis").getByRole("button", { name: /Ver photocards e fotos/ }).click();
+await page.waitForFunction(() => document.querySelectorAll("img[alt='Foto de referência']").length === 2, null, { timeout: 8000 });
+ok(assinadas().length === antesPM + 2 && assinadas().slice(antesPM).every(p => /^pocamarket\/10000000-0000-4000-8000-00000000000[12]\.jpg$/.test(p)), "as fotos do Pocamarket abrem pelo link assinado, da pasta pocamarket/");
+const txtD = await cartaoPM("Duda Reis").innerText();
+ok(/Felix · 5-STAR/.test(txtD) && /Artista: Stray Kids/.test(txtD) && /Vendedor: pocashop/.test(txtD) && /₩ 15\.000 por un/.test(txtD) && /aceito outra versão/.test(txtD) && /Photocard TWICE/.test(txtD), "mostra membro, álbum, artista, vendedor, preço em won e observação");
+await cartaoPM("Duda Reis").getByRole("button", { name: "Confirmar" }).click(); await page.waitForTimeout(400);
+ok(reg.patchesPM.length === 1 && reg.patchesPM[0].corpo.status === "confirmado" && new RegExp(`id=eq\\.${ID_PM1}`).test(reg.patchesPM[0].url) && reg.patches.length === 2, "'Confirmar' grava na tabela do Pocamarket (e não na do Personal Shopper)");
+await page.getByRole("button", { name: /Todos os photocards/ }).click(); await page.waitForTimeout(400);
+await page.getByLabel("Artista e membro").selectOption("Stray Kids · Felix");
+ok(await page.getByTestId("coreia-produto").count() === 2, "filtro por artista e membro (Stray Kids · Felix): 2 photocards");
+await page.getByLabel("Artista e membro").selectOption("");
+await page.getByPlaceholder(/Buscar por artista/).fill("pocashop");
+ok(await page.getByTestId("coreia-produto").count() === 1, "busca pelo vendedor: 1 photocard");
+if (FOTOS) await page.screenshot({ path: `${FOTOS}/admin-pocamarket.png`, fullPage: true });
 ok(!erros.length, "sem erro de página" + (erros.length ? ": " + erros[0] : ""));
 
 await browser.close(); await servidor.close();

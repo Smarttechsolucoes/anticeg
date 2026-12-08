@@ -2,11 +2,12 @@ import { useEffect, useState } from "react";
 import supabase from "./supabase.js";
 import { useUrlComprovante, referenciaDeComprovante } from "./comprovantes.js";
 import { PERSONAL_SHOP_CFG, linkSeguro } from "./personalShopDados.js";
+import { POCAMARKET_CFG, nomeDoPhotocard, won } from "./pocamarketDados.js";
 import { CAMINHO_NA_COREIA, NA_COREIA_ITENS, linkCompleto } from "./naCoreia.js";
 
 const mono = "'DM Mono',monospace";
 
-// situação da wishlist (a coluna status da tabela pedidos_personal_shop)
+// situação da wishlist / solicitação (a coluna status das tabelas pedidos_personal_shop e pedidos_pocamarket)
 const STATUS_PS = {
   recebido:   { rotulo: "nova",       cor: "rgba(255,92,26,.9)" },
   em_analise: { rotulo: "em análise", cor: "rgba(180,140,255,.9)" },
@@ -20,13 +21,44 @@ const norm = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ
 const dataHora = iso => { try { return new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }); } catch { return ""; } };
 const reais = n => "R$ " + Number(n).toFixed(2).replace(".", ",");
 const itensDe = p => (Array.isArray(p.itens) ? p.itens : []);
-const nomeDoItem = i => (i.produto && String(i.produto).trim()) || "Produto de referência";
+const plural = (n, [um, varios]) => `${n} ${n === 1 ? um : varios}`;
+
+// O mesmo painel serve aos formulários da Coreia que guardam uma lista de itens com foto (pedido.itens[]).
+// Cada tipo diz a tabela/pasta (cfg), as palavras da tela e como agrupar, buscar e detalhar um item.
+const TIPOS = {
+  "personal-shop": {
+    cfg: PERSONAL_SHOP_CFG, titulo: "COREIA — PERSONAL SHOPPER",
+    descricao: cfg => `Wishlists de ${cfg.periodo}. Manifestação de interesse: sem pagamento neste formulário.`,
+    pedido: ["wishlist", "wishlists"], item: ["produto", "produtos"],
+    nomeDoItem: i => (i.produto && String(i.produto).trim()) || "Produto de referência",
+    grupo: i => i.categoria || "Sem categoria", todosOsGrupos: "Todas as categorias", rotuloGrupo: "Categoria",
+    textoDaBusca: i => `${i.produto} ${i.marca} ${i.loja}`, buscaItens: "Buscar por produto, marca, loja ou pessoa…",
+    linhas: (i, reais) => [
+      (i.marca || i.categoria) && [i.marca, i.categoria].filter(Boolean).join(" · "),
+      i.loja && `Loja: ${i.loja}`,
+      i.orcamento_max != null && `Orçamento máx.: ${reais(i.orcamento_max)} por un.`,
+    ],
+  },
+  pocamarket: {
+    cfg: POCAMARKET_CFG, titulo: "COREIA — POCAMARKET",
+    descricao: cfg => `Solicitações de photocards de ${cfg.periodo}. Sem pagamento neste formulário.`,
+    pedido: ["solicitação", "solicitações"], item: ["photocard", "photocards"],
+    nomeDoItem: nomeDoPhotocard,
+    grupo: i => [i.artista, i.membro].filter(Boolean).join(" · ") || "Sem artista", todosOsGrupos: "Todos os artistas e membros", rotuloGrupo: "Artista e membro",
+    textoDaBusca: i => `${i.artista} ${i.membro} ${i.album} ${i.vendedor}`, buscaItens: "Buscar por artista, membro, álbum, vendedor ou pessoa…",
+    linhas: i => [
+      i.artista && `Artista: ${i.artista}`,
+      i.vendedor && `Vendedor: ${i.vendedor}`,
+      Number.isInteger(i.preco_krw) && `Preço no anúncio: ${won(i.preco_krw)} por un.`,
+    ],
+  },
+};
 
 /** Foto de referência: o bucket é privado, então a imagem só abre pelo link assinado (pedido só quando a foto aparece na tela). */
-function FotoReferencia({ valor, tamanho = 84, onZoom }) {
+function FotoReferencia({ valor, pasta, tamanho = 84, onZoom }) {
   const ref = referenciaDeComprovante(valor);
   // só mostra fotos que estão na pasta deste formulário: um endereço de fora não é carregado no navegador de quem administra
-  const valida = !!ref && ref.bucket === "comprovantes" && ref.path.startsWith(PERSONAL_SHOP_CFG.pasta + "/");
+  const valida = !!ref && ref.bucket === "comprovantes" && ref.path.startsWith(pasta + "/");
   const url = useUrlComprovante(valida ? valor : null);
   const caixa = { width: tamanho, height: tamanho, borderRadius: 8, flexShrink: 0, background: "rgba(245,240,232,.06)", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: mono, fontSize: 9, color: "rgba(245,240,232,.35)", textAlign: "center" };
   if (!valida) return <div style={caixa}>sem foto</div>;
@@ -61,24 +93,24 @@ function Chip({ ativo, onClick, children }) {
   );
 }
 
-function Detalhes({ item, onZoom }) {
+function Detalhes({ item, tipo, onZoom }) {
   const link = linkSeguro(item.link);   // o banco aceita qualquer texto: só abre endereço http(s)
   return (
     <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
-      <FotoReferencia valor={item.foto_url} onZoom={onZoom} />
+      <FotoReferencia valor={item.foto_url} pasta={tipo.cfg.pasta} onZoom={onZoom} />
       <div style={{ flex: 1, minWidth: 0, fontFamily: mono, fontSize: 11, lineHeight: 1.6, color: "rgba(245,240,232,.7)" }}>
-        <div style={{ fontSize: 13, fontWeight: 700, color: "var(--offwhite)", wordBreak: "break-word" }}>{nomeDoItem(item)} <span style={{ color: "var(--laranja)" }}>× {Number(item.qtd) || 1}</span></div>
-        {(item.marca || item.categoria) && <div>{[item.marca, item.categoria].filter(Boolean).join(" · ")}</div>}
-        {item.loja && <div>Loja: {item.loja}</div>}
+        <div style={{ fontSize: 13, fontWeight: 700, color: "var(--offwhite)", wordBreak: "break-word" }}>{tipo.nomeDoItem(item)} <span style={{ color: "var(--laranja)" }}>× {Number(item.qtd) || 1}</span></div>
+        {tipo.linhas(item, reais).filter(Boolean).map(t => <div key={t} style={{ wordBreak: "break-word" }}>{t}</div>)}
         {link && <div style={{ wordBreak: "break-all" }}><a href={link} target="_blank" rel="noopener noreferrer" style={{ color: "var(--lilas)" }}>{link.length > 70 ? link.slice(0, 70) + "…" : link}</a></div>}
-        {item.orcamento_max != null && <div>Orçamento máx.: {reais(item.orcamento_max)} por un.</div>}
         {item.info && <div style={{ color: "#FFD166", whiteSpace: "pre-wrap", wordBreak: "break-word" }}>{item.info}</div>}
       </div>
     </div>
   );
 }
 
-export function AdminCoreia({ onCountChange }) {
+export function AdminCoreia({ onCountChange, tipo: chaveTipo = "personal-shop" }) {
+  const tipo = TIPOS[chaveTipo] || TIPOS["personal-shop"];
+  const { cfg } = tipo;
   const [pedidos, setPedidos] = useState(null);   // null = carregando
   const [erro,    setErro]    = useState("");
   const [visao,   setVisao]   = useState("pessoas");   // pessoas | produtos
@@ -90,13 +122,13 @@ export function AdminCoreia({ onCountChange }) {
   const [zoom,    setZoom]    = useState(null);
 
   useEffect(() => {
-    supabase.from(PERSONAL_SHOP_CFG.tabela).select("*").order("created_at", { ascending: false })
+    supabase.from(cfg.tabela).select("*").order("created_at", { ascending: false })
       .then(({ data, error }) => { if (error) { setErro(error.message); setPedidos([]); } else setPedidos(data || []); });
-  }, []);
+  }, [cfg.tabela]);
 
   async function mudarStatus(id, status) {
     setErro("");
-    const { error } = await supabase.from(PERSONAL_SHOP_CFG.tabela).update({ status }).eq("id", id);
+    const { error } = await supabase.from(cfg.tabela).update({ status }).eq("id", id);
     if (error) { setErro("Não foi possível atualizar: " + error.message); return; }
     setPedidos(prev => prev.map(p => (p.id === id ? { ...p, status } : p)));
   }
@@ -111,7 +143,7 @@ export function AdminCoreia({ onCountChange }) {
   const totalProdutos = validas.reduce((a, p) => a + itensDe(p).length, 0);
   const totalUnidades = validas.reduce((a, p) => a + itensDe(p).reduce((b, i) => b + (Number(i.qtd) || 0), 0), 0);
   const catMap = new Map();
-  validas.forEach(p => itensDe(p).forEach(i => { const c = i.categoria || "Sem categoria"; catMap.set(c, (catMap.get(c) || 0) + (Number(i.qtd) || 0)); }));
+  validas.forEach(p => itensDe(p).forEach(i => { const c = tipo.grupo(i); catMap.set(c, (catMap.get(c) || 0) + (Number(i.qtd) || 0)); }));
   const porCategoria = [...catMap.entries()].sort((a, b) => b[1] - a[1]);
 
   const termo = norm(busca.trim());
@@ -120,8 +152,8 @@ export function AdminCoreia({ onCountChange }) {
 
   // visão "produtos": uma linha por produto das wishlists não canceladas (filtra por categoria e pela busca, que aqui também olha o produto)
   const produtos = validas.flatMap(p => itensDe(p).map(i => ({ ...i, _pessoa: p }))).filter(i =>
-    (!cat || (i.categoria || "Sem categoria") === cat) &&
-    (!termo || norm(`${i.produto} ${i.marca} ${i.loja} ${i._pessoa.nome} ${i._pessoa.social}`).includes(termo)));
+    (!cat || tipo.grupo(i) === cat) &&
+    (!termo || norm(`${tipo.textoDaBusca(i)} ${i._pessoa.nome} ${i._pessoa.social}`).includes(termo)));
 
   const cx = { background: "rgba(245,240,232,.04)", border: "1px solid rgba(245,240,232,.1)", borderRadius: 10, padding: "12px 14px" };
   const botao = (cor, texto, onClick) => (
@@ -130,8 +162,8 @@ export function AdminCoreia({ onCountChange }) {
 
   return (
     <div style={{ padding: "24px 0" }}>
-      <div style={{ fontFamily: mono, fontSize: 10, letterSpacing: "2px", color: "rgba(245,240,232,.35)", marginBottom: 6 }}>COREIA — PERSONAL SHOPPER</div>
-      <div style={{ fontFamily: mono, fontSize: 11, color: "rgba(245,240,232,.45)", marginBottom: 16 }}>Wishlists de {PERSONAL_SHOP_CFG.periodo}. Manifestação de interesse: sem pagamento neste formulário.</div>
+      <div style={{ fontFamily: mono, fontSize: 10, letterSpacing: "2px", color: "rgba(245,240,232,.35)", marginBottom: 6 }}>{tipo.titulo}</div>
+      <div style={{ fontFamily: mono, fontSize: 11, color: "rgba(245,240,232,.45)", marginBottom: 16 }}>{tipo.descricao(cfg)}</div>
       {erro && <div role="alert" style={{ fontFamily: mono, fontSize: 11, color: "#ff6b6b", marginBottom: 12 }}>{erro}</div>}
 
       <div data-testid="links-joiners" style={{ background: "rgba(255,92,26,.06)", border: "1px solid rgba(255,92,26,.2)", borderRadius: 10, padding: "10px 14px", marginBottom: 16 }}>
@@ -149,18 +181,20 @@ export function AdminCoreia({ onCountChange }) {
       <div style={{ ...cx, marginBottom: 16 }}>
         <div style={{ fontFamily: mono, fontSize: 9, letterSpacing: "1.5px", color: "rgba(245,240,232,.4)", marginBottom: 8 }}>RESUMO (sem canceladas)</div>
         <div style={{ fontFamily: mono, fontSize: 12, color: "var(--offwhite)" }}>
-          <strong>{validas.length}</strong> wishlist{validas.length !== 1 ? "s" : ""} · <strong>{totalProdutos}</strong> produto{totalProdutos !== 1 ? "s" : ""} · <strong>{totalUnidades}</strong> unidade{totalUnidades !== 1 ? "s" : ""}
+          {[[validas.length, tipo.pedido], [totalProdutos, tipo.item], [totalUnidades, ["unidade", "unidades"]]].map(([n, [um, varios]], k) => (
+            <span key={k}>{k > 0 && " · "}<strong>{n}</strong> {n === 1 ? um : varios}</span>
+          ))}
         </div>
         {porCategoria.length > 0 && <div style={{ fontFamily: mono, fontSize: 11, color: "rgba(245,240,232,.6)", marginTop: 6, lineHeight: 1.7 }}>{porCategoria.map(([c, n]) => `${c} ${n} un`).join(" · ")}</div>}
       </div>
 
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12 }}>
         <Chip ativo={visao === "pessoas"} onClick={() => setVisao("pessoas")}>Por pessoa</Chip>
-        <Chip ativo={visao === "produtos"} onClick={() => { setVisao("produtos"); setMostrar(POR_PAGINA); }}>Todos os produtos (com foto)</Chip>
+        <Chip ativo={visao === "produtos"} onClick={() => { setVisao("produtos"); setMostrar(POR_PAGINA); }}>Todos os {tipo.item[1]} (com foto)</Chip>
       </div>
 
       <input type="search" value={busca} onChange={e => { setBusca(e.target.value); setMostrar(POR_PAGINA); }} aria-label="Buscar"
-        placeholder={visao === "pessoas" ? "Buscar por nome, @ ou e-mail…" : "Buscar por produto, marca, loja ou pessoa…"}
+        placeholder={visao === "pessoas" ? "Buscar por nome, @ ou e-mail…" : tipo.buscaItens}
         style={{ width: "100%", boxSizing: "border-box", marginBottom: 12, background: "rgba(245,240,232,.06)", border: "1px solid rgba(245,240,232,.12)", borderRadius: 8, padding: "10px 14px", color: "var(--offwhite)", fontFamily: mono, fontSize: 12, outline: "none" }} />
 
       {pedidos === null && <div style={{ fontFamily: mono, fontSize: 12, opacity: .5, padding: "20px 0" }}>carregando…</div>}
@@ -170,7 +204,7 @@ export function AdminCoreia({ onCountChange }) {
           {FILTROS.map(([id, texto]) => <Chip key={id} ativo={filtro === id} onClick={() => setFiltro(id)}>{texto}{id !== "todas" ? ` (${lista.filter(p => p.status === id).length})` : ` (${lista.length})`}</Chip>)}
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          {pessoas.length === 0 && <div style={{ fontFamily: mono, fontSize: 12, opacity: .4, padding: "20px 0" }}>Nenhuma wishlist aqui.</div>}
+          {pessoas.length === 0 && <div style={{ fontFamily: mono, fontSize: 12, opacity: .4, padding: "20px 0" }}>Nenhuma {tipo.pedido[0]} aqui.</div>}
           {pessoas.map(p => {
             const itens = itensDe(p), st = STATUS_PS[p.status] || { rotulo: p.status, cor: "rgba(245,240,232,.5)" }, aberta = !!aberto[p.id];
             return (
@@ -183,20 +217,20 @@ export function AdminCoreia({ onCountChange }) {
                       <span style={{ fontFamily: mono, fontSize: 9, color: "rgba(245,240,232,.2)" }}>#{String(p.id).slice(0, 8)}</span>
                     </div>
                     <div style={{ fontFamily: mono, fontSize: 11, color: "rgba(245,240,232,.45)" }}>{p.email} · {dataHora(p.created_at)}</div>
-                    <div style={{ fontFamily: mono, fontSize: 11, fontWeight: 700, color: "var(--laranja)", marginTop: 4 }}>{itens.length} produto{itens.length !== 1 ? "s" : ""} · {Number(p.qtd_total) || 0} un</div>
-                    {!aberta && <div style={{ fontFamily: mono, fontSize: 10, color: "rgba(245,240,232,.5)", marginTop: 2, wordBreak: "break-word" }}>{itens.slice(0, 4).map(nomeDoItem).join(" · ")}{itens.length > 4 ? ` · +${itens.length - 4}` : ""}</div>}
+                    <div style={{ fontFamily: mono, fontSize: 11, fontWeight: 700, color: "var(--laranja)", marginTop: 4 }}>{plural(itens.length, tipo.item)} · {Number(p.qtd_total) || 0} un</div>
+                    {!aberta && <div style={{ fontFamily: mono, fontSize: 10, color: "rgba(245,240,232,.5)", marginTop: 2, wordBreak: "break-word" }}>{itens.slice(0, 4).map(tipo.nomeDoItem).join(" · ")}{itens.length > 4 ? ` · +${itens.length - 4}` : ""}</div>}
                   </div>
                   <span style={{ fontFamily: mono, fontSize: 10, color: st.cor, flexShrink: 0 }}>{st.rotulo}</span>
                 </div>
 
                 {aberta && (
                   <div style={{ display: "flex", flexDirection: "column", gap: 14, marginTop: 14, paddingTop: 14, borderTop: "1px solid rgba(245,240,232,.08)" }}>
-                    {itens.map((i, k) => <Detalhes key={k} item={i} onZoom={setZoom} />)}
+                    {itens.map((i, k) => <Detalhes key={k} item={i} tipo={tipo} onZoom={setZoom} />)}
                   </div>
                 )}
 
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 12 }}>
-                  {botao("rgba(245,240,232,.5)", aberta ? "Ocultar produtos" : `Ver produtos e fotos (${itens.length})`, () => setAberto(a => ({ ...a, [p.id]: !a[p.id] })))}
+                  {botao("rgba(245,240,232,.5)", aberta ? `Ocultar ${tipo.item[1]}` : `Ver ${tipo.item[1]} e fotos (${itens.length})`, () => setAberto(a => ({ ...a, [p.id]: !a[p.id] })))}
                   {p.status !== "em_analise" && p.status !== "cancelado" && botao("rgba(180,140,255,.9)", "Em análise", () => mudarStatus(p.id, "em_analise"))}
                   {p.status !== "confirmado" && p.status !== "cancelado" && botao("#4ade80", "Confirmar", () => mudarStatus(p.id, "confirmado"))}
                   {p.status !== "cancelado" && botao("#ff6b6b", "Cancelar", () => mudarStatus(p.id, "cancelado"))}
@@ -209,17 +243,17 @@ export function AdminCoreia({ onCountChange }) {
       </>}
 
       {pedidos !== null && visao === "produtos" && <>
-        <select value={cat} onChange={e => { setCat(e.target.value); setMostrar(POR_PAGINA); }} aria-label="Categoria"
+        <select value={cat} onChange={e => { setCat(e.target.value); setMostrar(POR_PAGINA); }} aria-label={tipo.rotuloGrupo}
           style={{ width: "100%", boxSizing: "border-box", marginBottom: 12, background: "rgba(245,240,232,.06)", border: "1px solid rgba(245,240,232,.12)", borderRadius: 8, padding: "10px 14px", color: "var(--offwhite)", fontFamily: mono, fontSize: 12 }}>
-          <option value="">Todas as categorias</option>
+          <option value="">{tipo.todosOsGrupos}</option>
           {porCategoria.map(([c, n]) => <option key={c} value={c}>{c} ({n} un)</option>)}
         </select>
-        <div style={{ fontFamily: mono, fontSize: 10, color: "rgba(245,240,232,.4)", marginBottom: 10 }}>{produtos.length} produto{produtos.length !== 1 ? "s" : ""}</div>
+        <div style={{ fontFamily: mono, fontSize: 10, color: "rgba(245,240,232,.4)", marginBottom: 10 }}>{plural(produtos.length, tipo.item)}</div>
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          {produtos.length === 0 && <div style={{ fontFamily: mono, fontSize: 12, opacity: .4, padding: "20px 0" }}>Nenhum produto aqui.</div>}
+          {produtos.length === 0 && <div style={{ fontFamily: mono, fontSize: 12, opacity: .4, padding: "20px 0" }}>Nenhum {tipo.item[0]} aqui.</div>}
           {produtos.slice(0, mostrar).map((i, k) => (
             <div key={`${i._pessoa.id}-${i.n ?? k}`} data-testid="coreia-produto" style={cx}>
-              <Detalhes item={i} onZoom={setZoom} />
+              <Detalhes item={i} tipo={tipo} onZoom={setZoom} />
               <div style={{ fontFamily: mono, fontSize: 10, color: "rgba(245,240,232,.4)", marginTop: 8 }}>pedido por {i._pessoa.nome}{i._pessoa.social ? ` (${i._pessoa.social})` : ""} · {(STATUS_PS[i._pessoa.status] || {}).rotulo || i._pessoa.status}</div>
             </div>
           ))}
