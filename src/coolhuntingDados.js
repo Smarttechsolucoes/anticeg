@@ -7,6 +7,7 @@ export const COOLHUNTING_CFG = {
   caminho: "/na-coreia/coolhunting",
   textoMin: 2,
   textoMax: 120,
+  linkMax: 300,
   porDia: 10,            // post-its por pessoa em 24 horas (o banco recusa o 11º)
   limiteMural: 300,      // o mural mostra os mais recentes
 };
@@ -23,16 +24,55 @@ export const CORES_POSTIT = [
 export const COR_PADRAO = CORES_POSTIT[0].id;
 export const corDoPostit = id => CORES_POSTIT.find(c => c.id === id) || CORES_POSTIT[0];
 
+// Fontes do post-it: `id` vai para o banco (a lista do banco é esta mesma). `escala` acerta o tamanho (cada letra tem um corpo diferente).
+// Gaegu e Nanum Pen Script têm hangul: nome de lugar escrito em coreano sai na mesma letra.
+export const FONTES_POSTIT = [
+  { id: "marcador", nome: "Marcador", familia: "'Permanent Marker', 'Comic Sans MS', cursive", escala: 1, peso: 400 },
+  { id: "caneta", nome: "Caneta", familia: "'Caveat', 'Comic Sans MS', cursive", escala: 1.3, peso: 700 },
+  { id: "fofa", nome: "Fofinha", familia: "'Gaegu', 'Comic Sans MS', cursive", escala: 1.22, peso: 700 },
+  { id: "pincel", nome: "Pincel", familia: "'Nanum Pen Script', 'Comic Sans MS', cursive", escala: 1.5, peso: 400 },
+  { id: "maquina", nome: "Máquina", familia: "'Special Elite', 'Courier New', monospace", escala: 0.92, peso: 400 },
+];
+export const FONTE_PADRAO = FONTES_POSTIT[0].id;
+export const fonteDoPostit = id => FONTES_POSTIT.find(f => f.id === id) || FONTES_POSTIT[0];
+
+/** Link do post-it: "" = sem link; null = inválido; senão o endereço http(s) completo (quem cola "instagram.com/x" ganha o https://). */
+export function normalizarLink(v, max = COOLHUNTING_CFG.linkMax) {
+  const s = String(v ?? "").trim();
+  if (!s) return "";
+  if (/\s/.test(s)) return null;
+  const comEsquema = /^[a-z][a-z0-9+.-]*:/i.test(s) ? s : `https://${s.replace(/^\/+/, "")}`;
+  try {
+    const u = new URL(comEsquema);
+    if ((u.protocol !== "http:" && u.protocol !== "https:") || !u.hostname.includes(".") || u.username || u.password) return null;
+    return u.href.length <= max ? u.href : null;
+  } catch { return null; }
+}
+
+/** "instagram.com", "map.naver.com"… (o que aparece no post-it no lugar do endereço inteiro). */
+export function dominioDoLink(link) {
+  try { return new URL(link).hostname.replace(/^www\./, ""); } catch { return ""; }
+}
+
+/** Ordem do mural: "recentes" (padrão) ou "queridos" (mais ♥ primeiro; empate = mais recente). Não muda a lista original. */
+export function ordenarMural(lista, ordem = "recentes") {
+  const recente = (a, b) => String(b.created_at).localeCompare(String(a.created_at));
+  const copia = [...lista];
+  return ordem === "queridos" ? copia.sort((a, b) => (Number(b.curtidas) || 0) - (Number(a.curtidas) || 0) || recente(a, b)) : copia.sort(recente);
+}
+
 /** Texto como o banco grava: espaços e quebras de linha repetidos viram um espaço só, sem espaço nas pontas. */
 export const limparTexto = t => String(t ?? "").replace(/\s+/g, " ").trim();
 export const tamanhoDoTexto = t => [...limparTexto(t)].length;   // conta emoji e hangul como 1, igual ao char_length do banco
 
 /** null = pode colar; senão, a mensagem para a joiner. */
-export function validarPostit({ texto, cor }, cfg = COOLHUNTING_CFG) {
+export function validarPostit({ texto, cor, fonte = FONTE_PADRAO, link = "" }, cfg = COOLHUNTING_CFG) {
   const n = tamanhoDoTexto(texto);
   if (n < cfg.textoMin) return "Escreva o lugar no post-it.";
   if (n > cfg.textoMax) return `O post-it cabe até ${cfg.textoMax} caracteres.`;
   if (!CORES_POSTIT.some(c => c.id === cor)) return "Escolha uma cor para o post-it.";
+  if (!FONTES_POSTIT.some(f => f.id === fonte)) return "Escolha uma letra para o post-it.";
+  if (normalizarLink(link, cfg.linkMax) === null) return "Esse link não parece um endereço de site. Confira (ex.: instagram.com/loja ou https://naver.me/…).";
   return null;
 }
 
@@ -64,8 +104,9 @@ export function quandoFoiColado(iso, agora = new Date()) {
 /** Erro do banco → mensagem para a joiner. */
 export function mensagemDoErro(erro, cfg = COOLHUNTING_CFG) {
   const txt = `${erro?.message || ""} ${erro?.details || ""} ${erro?.hint || ""}`;
+  if (/curtida_propria/.test(txt)) return "Esse post-it é seu: o ♥ fica para as outras joiners.";
   if (/limite_diario/.test(txt)) return `Você já colou ${cfg.porDia} post-its nas últimas 24 horas. Volte amanhã para colar mais!`;
   if (/conta_inativa/.test(txt) || erro?.code === "42501") return "Só contas de joiner com o cadastro concluído podem colar post-its.";
-  if (erro?.code === "23514") return `Confira o texto (de ${cfg.textoMin} a ${cfg.textoMax} caracteres) e a cor do post-it.`;
+  if (erro?.code === "23514") return `Confira o texto (de ${cfg.textoMin} a ${cfg.textoMax} caracteres), a cor, a letra e o link do post-it.`;
   return "Não consegui colar o post-it agora. Tente de novo em instantes.";
 }
