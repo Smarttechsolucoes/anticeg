@@ -111,12 +111,18 @@ test("Na Coreia: abas de 'O que vem por aí' (iguais às modalidades da FAQ, tex
   assert.match(por("coolhunting").resumo, /descobertas da anticomu na Coreia!$/);
   assert.equal(por("coolhunting").tags, undefined, "a aba do Seoul Coolhunting não tem etiquetas");
   assert.ok(!EXPLORAR.some(e => /Cool Hunting|Poca Market Shop|Photocards especiais/.test(e.titulo)), "nomes antigos das abas saíram");
-  // passos do Personal Shopper: período e limite vêm da configuração; pagamento "ainda em dezembro", como na FAQ e no formulário
+  // card do Personal Shopper (texto dela, 08/12): período e limite vêm da configuração; compra em janeiro, pagamento em 24h após a cotação
+  assert.equal(por("personal-shop").resumo, "Monte sua wishlist de K-\u2060beauty, K-\u2060pop e coisinhas variadas. Sem pagamento nesta etapa.");
   const passos = por("personal-shop").passos(ps.cfg);
-  assert.equal(passos.length, 3);
-  assert.ok(!passos.join(" ").includes("janeiro, ") && !/início de janeiro/.test(passos.join(" ")), "o painel não diz mais 'início de janeiro'");
-  assert.match(passos[2], /ainda em dezembro/);
-  assert.ok(passos[1].includes("15 dez a 3 jan") && passos[1].includes(`${ps.cfg.maxItens} produtos`));
+  assert.deepEqual(passos, [
+    "Monte a wishlist: cada produto com foto, quantidade e, se tiver, o link.",
+    `Envie de 15 dez a 3 jan, com até ${ps.cfg.maxItens} produtos por pessoa.`,
+    "A compra será realizada apenas em JANEIRO de 2027.",
+    "O pagamento dos itens solicitados deve ser feito APÓS o envio da cotação, em até 24h. Caso contrário, será cancelado.",
+    "Seu pedido pode ter taxa da Receita Federal e frete internacional.",
+    "Não serão aceitos itens com bateria.",
+  ]);
+  assert.ok(!/início de janeiro/.test(passos.join(" ")), "o painel não diz 'início de janeiro'");
   assert.ok(ACOMPANHE.length);
 });
 

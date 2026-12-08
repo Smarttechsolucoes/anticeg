@@ -45,11 +45,15 @@ export const periodoCurto = cfg => `${diaMes(cfg.abre)} a ${diaMes(cfg.fecha)}`;
 // sem `item` = ainda não tem página (aba informativa, "em breve"). `passos` (opcional) recebe a configuração do item.
 export const EXPLORAR = [
   { id: "personal-shop", item: "personal-shop", cor: "laranja", glifo: "☆", titulo: "Personal Shopper",
-    resumo: "Monte sua wishlist de beleza, K-pop e muito mais. Sem pagamento nesta etapa.",
+    // "\u2060" (junção invisível) depois do hífen: no celular o "K-" não fica sozinho no fim da linha
+    resumo: "Monte sua wishlist de K-\u2060beauty, K-\u2060pop e coisinhas variadas. Sem pagamento nesta etapa.",
     passos: cfg => [
       "Monte a wishlist: cada produto com foto, quantidade e, se tiver, o link.",
       `Envie de ${diaMes(cfg.abre)} a ${diaMes(cfg.fecha)}, com até ${cfg.maxItens} produtos por pessoa.`,
-      "A programação de compras e os prazos de pagamento são divulgados ainda em dezembro, no grupo de avisos e aqui no site.",
+      "A compra será realizada apenas em JANEIRO de 2027.",
+      "O pagamento dos itens solicitados deve ser feito APÓS o envio da cotação, em até 24h. Caso contrário, será cancelado.",
+      "Seu pedido pode ter taxa da Receita Federal e frete internacional.",
+      "Não serão aceitos itens com bateria.",
     ],
     nota: "A wishlist não garante a compra: ela depende da disponibilidade e da logística." },
   { id: "merch-events", cor: "lilas", glifo: "✳", titulo: "Merch & Events", quando: "Em breve",
