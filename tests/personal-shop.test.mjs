@@ -131,6 +131,7 @@ test("Na Coreia: linha do tempo (passado / agora / próximo / futuro) e rótulos
   assert.equal(LINHA_DO_TEMPO.length, 4);
   assert.deepEqual(LINHA_DO_TEMPO.map(m => m.quando), ["15 DEZ", "31 DEZ", "01–02 JAN", "3 JAN"]);
   assert.deepEqual(LINHA_DO_TEMPO.map(m => m.titulo), ["Personal Shopper abre", "Winter Village Pop-up", "RUN IT TOUR — SEOUL 🇰🇷", "Personal Shopper fecha"]);
+  assert.equal(LINHA_DO_TEMPO[1].texto, "Compra presencial.");
   assert.ok(LINHA_DO_TEMPO.every((m, i) => i === 0 || LINHA_DO_TEMPO[i - 1].de < m.de), "marcos em ordem de data");
   assert.equal(est("2026-12-10T12:00:00-03:00"), "proximo,futuro,futuro,futuro");
   assert.equal(est("2026-12-20T12:00:00-03:00"), "passado,proximo,futuro,futuro");

@@ -296,7 +296,7 @@ const colunas = (page, sel) => page.evaluate(s => getComputedStyle(document.quer
   ok(estados.join() === "proximo,futuro,futuro,futuro" && /EM 5 DIAS/.test(await marcos.nth(0).innerText()), "em 10/12: 'Personal Shopper abre' é o próximo (EM 5 DIAS) e os outros são futuros (" + estados.join() + ")");
   ok(/RUN IT TOUR/i.test(corpo) && /01–02 JAN/i.test(corpo) && /sem calendário fixo/i.test(corpo), "a linha do tempo mostra o RUN IT TOUR · SEOUL e o aviso de que as próximas etapas saem no grupo");
   { const wv = (await marcos.nth(1).innerText()).replace(/\s+/g, " ").trim();
-    ok(/^31 DEZ Winter Village Pop-up$/i.test(wv) && await marcos.nth(1).locator("p").count() === 0, "Winter Village Pop-up em 31/12, entre a abertura e o RUN IT TOUR, sem linha de descrição vazia (" + wv + ")"); }
+    ok(/^31 DEZ Winter Village Pop-up Compra presencial\.$/i.test(wv) && await marcos.nth(1).locator("p").innerText() === "Compra presencial.", "Winter Village Pop-up em 31/12, entre a abertura e o RUN IT TOUR, com 'Compra presencial.' na letra menor (" + wv + ")"); }
   if (FOTOS) await page.getByTestId("na-coreia-tempo").screenshot({ path: `${FOTOS}/na-coreia-linha-do-tempo-celular.png` });
   ok(await semRolagemLateral(page), "celular de 360px: sem rolagem para os lados");
   const fundo = await page.evaluate(() => getComputedStyle(document.querySelector(".nc")).backgroundColor);
