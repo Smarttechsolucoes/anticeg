@@ -1,7 +1,7 @@
 // "Na Coreia": tudo o que a antiCEG abre para compras na Coreia do Sul.
 // Esta lista alimenta a página dos joiners (/na-coreia), o menu "Na Coreia" do painel admin e os links para copiar.
 // Para abrir mais uma coisa: acrescente uma entrada aqui (e, se ela tiver tela no admin, uma aba em AdminTab).
-import { PERSONAL_SHOP_CFG, janelaDeEnvio } from "./personalShopDados.js";
+import { PERSONAL_SHOP_CFG, LISTA_REGRAS_PS, janelaDeEnvio } from "./personalShopDados.js";
 import { COOLHUNTING_CFG } from "./coolhuntingDados.js";
 import { POCAMARKET_CFG } from "./pocamarketDados.js";
 
@@ -50,10 +50,7 @@ export const EXPLORAR = [
     passos: cfg => [
       "Monte a wishlist: cada produto com foto, quantidade e, se tiver, o link.",
       `Envie de ${diaMes(cfg.abre)} a ${diaMes(cfg.fecha)}, com até ${cfg.maxItens} produtos por pessoa.`,
-      "A compra será realizada apenas em JANEIRO de 2027.",
-      "O pagamento dos itens solicitados deve ser feito APÓS o envio da cotação, em até 24h. Caso contrário, será cancelado.",
-      "Seu pedido pode ter taxa da Receita Federal e frete internacional.",
-      "Não serão aceitos itens com bateria.",
+      ...LISTA_REGRAS_PS,
     ],
     nota: "A wishlist não garante a compra: ela depende da disponibilidade e da logística." },
   { id: "merch-events", cor: "lilas", glifo: "✳", titulo: "Merch & Events", quando: "Em breve",

@@ -1,15 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { FAQ_GRUPOS, buscarNaFaq, normalizaBusca } from "../src/naCoreiaFaq.js";
+import { REGRAS_PS } from "../src/personalShopDados.js";
 
 const todas = FAQ_GRUPOS.flatMap(g => g.perguntas.map(q => ({ ...q, grupo: g.id })));
 const resposta = q => q.r.map(b => (Array.isArray(b) ? b.join(" ") : b)).join(" ");
 const achar = trecho => todas.filter(q => q.p.includes(trecho));
 
-test("FAQ: 7 categorias, na ordem do documento, com todas as perguntas (7+19+7+7+9+9+8 = 66)", () => {
+test("FAQ: 7 categorias, na ordem do documento, com todas as perguntas (7+22+7+7+9+9+8 = 69)", () => {
   assert.deepEqual(FAQ_GRUPOS.map(g => g.titulo), ["Sobre o projeto", "Personal Shopper", "Merch & Events", "Claims ao vivo", "Pocamarket", "Seoul Coolhunting", "Valores, pagamentos e logística"]);
-  assert.deepEqual(FAQ_GRUPOS.map(g => g.perguntas.length), [7, 19, 7, 7, 9, 9, 8]);
-  assert.equal(todas.length, 66);
+  assert.deepEqual(FAQ_GRUPOS.map(g => g.perguntas.length), [7, 22, 7, 7, 9, 9, 8]);
+  assert.equal(todas.length, 69);
 });
 
 test("FAQ: estrutura (ids únicos, toda pergunta com resposta, sem texto vazio nem espaço sobrando)", () => {
@@ -31,7 +32,12 @@ test("FAQ: datas, regras e nomes que não podem se perder na transcrição", () 
   assert.match(resposta(achar("Quando acontecerão as compras da RUN IT TOUR")[0]), /1 e 2 de janeiro de 2027, em Seul/);
   const pagamentoPS = todas.find(q => q.grupo === "personal-shopper" && q.p.startsWith("Quando precisarei realizar o pagamento"));
   assert.match(resposta(pagamentoPS), /antes da visita à loja correspondente/);
-  assert.match(resposta(pagamentoPS), /ainda em dezembro/);
+  assert.ok(resposta(pagamentoPS).startsWith(REGRAS_PS.pagamento) && !/ainda em dezembro/.test(resposta(pagamentoPS)), "pagamento: em até 24h após a cotação (regra de 08/12)");
+  // regras do Personal Shopper de 08/12: as mesmas frases do card da /na-coreia e do formulário
+  assert.equal(resposta(achar("Quando a compra será realizada?")[0]), "A compra será realizada apenas em JANEIRO de 2027.");
+  assert.equal(resposta(achar("itens com bateria")[0]), "Não serão aceitos itens com bateria.");
+  assert.equal(resposta(achar("Meu pedido pode ter outras taxas?")[0]), "Sim. Seu pedido pode ter taxa da Receita Federal e frete internacional.");
+  assert.ok(!todas.some(q => /ainda em dezembro/.test(resposta(q))), "nenhuma resposta fala mais em 'ainda em dezembro'");
   assert.match(resposta(achar("já tiver realizado o pagamento")[0]), /ressalvados os direitos legais do consumidor/);
   assert.match(resposta(achar("Haverá taxa de serviço")[0]), /As taxas serão informadas antes da confirmação dos pedidos/);
   assert.match(resposta(achar("O que é o Seoul Coolhunting")[0]), /Você indica, a gente explora!/);

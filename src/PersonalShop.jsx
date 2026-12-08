@@ -4,7 +4,7 @@ import { criarPedidoLoja } from "./joinerAuth.js";
 import { enviarComprovante as enviarArquivoSeguro } from "./comprovantes.js";
 import { reduzirImagem } from "./reduzirImagem.js";
 import {
-  PERSONAL_SHOP_CFG, CATEGORIAS, PESQUISA, LIMITES, QTD_MAX,
+  PERSONAL_SHOP_CFG, CATEGORIAS, PESQUISA, LIMITES, QTD_MAX, REGRAS_PS, LISTA_REGRAS_PS,
   janelaDeEnvio, produtoVazio, validarProduto, itemParaPedido, montarPedido, tamanhoEmBytes, tituloDoProduto,
 } from "./personalShopDados.js";
 
@@ -170,7 +170,7 @@ export function PersonalShopFormPage({ cfg = PERSONAL_SHOP_CFG, agora }) {
           <div style={secao}>COMO FUNCIONA?</div>
           <div><strong>1.</strong> Envie os itens que você realmente tem interesse em adquirir.</div>
           <div><strong>2.</strong> Avaliaremos disponibilidade, preço e viabilidade logística.</div>
-          <div><strong>3.</strong> A programação de compras e os prazos de pagamento serão divulgados ainda em dezembro, no grupo de avisos da comunidade antiCEG e no nosso site.</div>
+          {LISTA_REGRAS_PS.map((r, i) => <div key={r}><strong>{i + 3}.</strong> {r}</div>)}
         </div>
 
         <div style={{ background: "rgba(255,92,26,.07)", border: "1px solid rgba(255,92,26,.2)", borderRadius: 10, padding: "14px 16px", marginBottom: 14, fontSize: 12, lineHeight: 1.7, color: "rgba(245,240,232,.7)" }}>
@@ -204,7 +204,7 @@ export function PersonalShopFormPage({ cfg = PERSONAL_SHOP_CFG, agora }) {
             <div style={{ fontSize: 40, marginBottom: 16 }}>🎉</div>
             <div style={{ fontSize: 18, fontWeight: 700, marginBottom: 8 }}>Wishlist enviada!</div>
             <div style={{ fontFamily: mono, fontSize: 11, color: "rgba(245,240,232,.5)", lineHeight: 1.7, marginBottom: 24 }}>
-              Recebemos seus produtos. Vamos avaliar disponibilidade, preço e viabilidade; a programação de compras e os prazos de pagamento serão divulgados ainda em dezembro, no grupo de avisos e no nosso site. Nenhum pagamento foi solicitado.
+              Recebemos seus produtos. Vamos avaliar disponibilidade, preço e viabilidade e depois enviar a cotação. {REGRAS_PS.pagamento} {REGRAS_PS.compra} Nenhum pagamento foi solicitado agora.
               {pedidoId && <div style={{ marginTop: 8, fontSize: 10, opacity: .5 }}>#{pedidoId}</div>}
             </div>
             {cfg.grupoWhatsapp && (
@@ -352,11 +352,11 @@ export function PersonalShopFormPage({ cfg = PERSONAL_SHOP_CFG, agora }) {
               <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                 <label style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 12, lineHeight: 1.6, color: "rgba(245,240,232,.75)", cursor: "pointer" }}>
                   <input type="checkbox" checked={ciente1} onChange={e => setCiente1(e.target.checked)} style={{ marginTop: 3, accentColor: "var(--laranja)", flexShrink: 0 }} />
-                  <span>Entendo que o envio não garante a compra, o preço, a forma de envio ou o prazo de entrega.</span>
+                  <span>Entendo que o envio não garante a compra, o preço, a forma de envio ou o prazo de entrega, e que meu pedido pode ter taxa da Receita Federal e frete internacional.</span>
                 </label>
                 <label style={{ display: "flex", gap: 10, alignItems: "flex-start", fontSize: 12, lineHeight: 1.6, color: "rgba(245,240,232,.75)", cursor: "pointer" }}>
                   <input type="checkbox" checked={ciente2} onChange={e => setCiente2(e.target.checked)} style={{ marginTop: 3, accentColor: "var(--laranja)", flexShrink: 0 }} />
-                  <span>Tenho interesse real nos itens solicitados e acompanharei a programação de compras e os prazos de pagamento, divulgados ainda em dezembro no grupo de avisos e no nosso site.</span>
+                  <span>Tenho interesse real nos itens solicitados e sei que o pagamento deve ser feito APÓS o envio da cotação, em até 24h. Caso contrário, será cancelado.</span>
                 </label>
               </div>
             </div>

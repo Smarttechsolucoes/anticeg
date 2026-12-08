@@ -2,6 +2,8 @@
 // Para mexer nos textos é só editar aqui; o layout fica em NaCoreia.jsx / NaCoreia.css.
 // Cada pergunta: { p: pergunta, r: [blocos da resposta] }. Um bloco em texto vira um parágrafo; um bloco em lista ([ "a", "b" ]) vira uma lista com marcadores.
 
+import { REGRAS_PS } from "./personalShopDados.js";
+
 const grupo = (id, titulo, perguntas) => ({ id, titulo, perguntas: perguntas.map((q, i) => ({ ...q, id: `${id}-${i + 1}` })) });
 
 export const FAQ_GRUPOS = [
@@ -19,14 +21,17 @@ export const FAQ_GRUPOS = [
     { p: "O que é o Personal Shopper?", r: ["Um serviço de compras personalizadas na Coreia, através do qual você poderá solicitar produtos específicos de acordo com suas preferências."] },
     { p: "Como faço para solicitar um produto?", r: ["Preencha o formulário de wishlist disponível na página do Personal Shopper, adicionando os produtos que deseja adquirir."] },
     { p: "Qual é o período de envio da wishlist?", r: ["De 15 de dezembro de 2026 a 3 de janeiro de 2027."] },
+    { p: "Quando a compra será realizada?", r: [REGRAS_PS.compra] },
     { p: "Enviar minha wishlist garante a compra?", r: ["Não. O envio da wishlist funciona como uma pré-reserva, sujeita à disponibilidade dos produtos e à viabilidade logística. Preencha com responsabilidade, pois suas solicitações serão consideradas no planejamento das compras."] },
     { p: "Preciso pagar para enviar minha wishlist?", r: ["Não. Nenhum pagamento será solicitado durante o preenchimento do formulário."] },
     { p: "Posso solicitar mais de um produto?", r: ["Sim! Você poderá adicionar diferentes produtos, categorias e lojas à sua wishlist."] },
+    { p: "Posso solicitar itens com bateria?", r: [REGRAS_PS.bateria] },
     { p: "Quais informações preciso fornecer sobre o produto?", r: ["A imagem de referência é obrigatória. Informações como nome, marca, loja, link, quantidade, versão e detalhes adicionais ajudam na identificação do produto."] },
     { p: "Preciso saber exatamente em qual loja o produto é vendido?", r: ["Não. Entretanto, sempre que possível, informe a loja ou o link de referência. Essas informações facilitam a busca e a organização das compras."] },
     { p: "Onde posso pesquisar os produtos?", r: ["Na página do Personal Shopper, disponibilizamos sugestões de lojas coreanas e links para seus respectivos catálogos. Você também poderá utilizar outras lojas e redes sociais como referência."] },
     { p: "Os preços encontrados nos sites serão os valores finais?", r: ["Não. Os preços encontrados online são referências e podem sofrer alterações. Os valores finais considerarão o preço do produto, a conversão cambial e as taxas aplicáveis."] },
-    { p: "Quando precisarei realizar o pagamento?", r: ["O pagamento deverá ser realizado antecipadamente, antes da visita à loja correspondente. A programação de compras e os respectivos prazos de pagamento serão divulgados ainda em dezembro, no grupo de avisos da comunidade antiCEG e dentro do nosso site."] },
+    { p: "Meu pedido pode ter outras taxas?", r: [`Sim. ${REGRAS_PS.taxas}`] },
+    { p: "Quando precisarei realizar o pagamento?", r: [REGRAS_PS.pagamento, "O pagamento deverá ser realizado antecipadamente, antes da visita à loja correspondente."] },
     { p: "O pagamento garante a disponibilidade do produto?", r: ["Não. Mesmo após o pagamento, a compra está sujeita à disponibilidade do produto no momento da visita à loja."] },
     { p: "Posso desistir de uma solicitação da wishlist?", r: ["Sim! As desistências poderão ser solicitadas até 2 de janeiro de 2027, desde que o produto ainda não tenha sido adquirido.", "Essa condição é exclusiva do Personal Shopper e não se aplica automaticamente às demais modalidades."] },
     { p: "E se eu já tiver realizado o pagamento e desistir dentro do prazo?", r: ["Caso o produto ainda não tenha sido adquirido, o reembolso será realizado após o retorno da ANTIGOM ao Brasil, em data estipulada e informada pela GOM.", "Caso o produto já tenha sido adquirido, não serão aceitas desistências voluntárias, ressalvados os direitos legais do consumidor."] },

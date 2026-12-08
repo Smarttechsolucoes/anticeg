@@ -101,7 +101,9 @@ const campoEm = (page, n, rotulo) => produto(page, n).getByLabel(rotulo, { exact
   const corpo0 = await page.locator("body").innerText();
   ok(!/EM BREVE/.test(corpo0) && await page.getByRole("button", { name: /ENVIAR WISHLIST/ }).isEnabled(), "aberta: sem faixa 'em breve' e botão habilitado");
   { const c = corpo0.replace(/\s+/g, " ");
-    ok(/pré-reserva/i.test(c) && /serão divulgados ainda em dezembro, no grupo de avisos da comunidade antiCEG e no nosso site/.test(c) && /acompanharei a programação de compras e os prazos de pagamento, divulgados ainda em dezembro/.test(c) && !/início de janeiro|manifestação de interesse/i.test(c), "formulário: aviso 'pré-reserva', passo 3 e caixa de ciência com o mesmo texto da FAQ (pagamento 'ainda em dezembro')"); }
+    ok(/pré-reserva/i.test(c) && /3\. A compra será realizada apenas em JANEIRO de 2027\. 4\. O pagamento dos itens solicitados deve ser feito APÓS o envio da cotação, em até 24h\. Caso contrário, será cancelado\. 5\. Seu pedido pode ter taxa da Receita Federal e frete internacional\. 6\. Não serão aceitos itens com bateria\./.test(c)
+      && /prazo de entrega, e que meu pedido pode ter taxa da Receita Federal e frete internacional/.test(c) && /sei que o pagamento deve ser feito APÓS o envio da cotação, em até 24h/.test(c)
+      && !/ainda em dezembro|início de janeiro|manifestação de interesse/i.test(c), "formulário: aviso 'pré-reserva', passos 3 a 6 com as regras (janeiro, 24h, Receita, bateria) e caixas de ciência com o mesmo texto; nada de 'ainda em dezembro'"); }
   ok(await page.getByLabel("Nome completo").inputValue() === "Ana Souza Lima" && await page.getByLabel("E-mail").inputValue() === "ana@exemplo.com" && await page.getByLabel("@ cadastrado na antiCEG").inputValue() === "@ana", "nome, e-mail e @ vêm do cadastro");
   ok(await page.getByLabel("Nome completo").evaluate(e => e.readOnly) && await page.getByLabel("E-mail").evaluate(e => e.readOnly), "ficam travados (com 'Editar')");
   ok((await page.locator("a", { hasText: "Daiso Mall" }).getAttribute("href")) === "https://www.daisomall.co.kr/" && (await page.locator("a", { hasText: "Daiso Mall" }).getAttribute("rel")).includes("noopener"), "links de pesquisa abrem em nova aba com segurança");
@@ -150,7 +152,7 @@ const campoEm = (page, n, rotulo) => produto(page, n).getByLabel(rotulo, { exact
   await page.getByLabel(/Tenho interesse real/).check();
   await enviar();
   await page.getByText("Wishlist enviada!").waitFor({ timeout: 10000 });
-  { const t = (await page.locator("body").innerText()).replace(/\s+/g, " "); ok(/ainda em dezembro/.test(t) && !/início de janeiro/.test(t), "tela de sucesso: pagamento 'ainda em dezembro' (igual à FAQ)"); }
+  { const t = (await page.locator("body").innerText()).replace(/\s+/g, " "); ok(/depois enviar a cotação\. O pagamento dos itens solicitados deve ser feito APÓS o envio da cotação, em até 24h\. Caso contrário, será cancelado\. A compra será realizada apenas em JANEIRO de 2027\. Nenhum pagamento foi solicitado agora\./.test(t) && !/ainda em dezembro|início de janeiro/.test(t), "tela de sucesso: cotação, 24h e compra em janeiro (igual à FAQ)"); }
   if (FOTOS) await page.screenshot({ path: `${FOTOS}/personal-shop-sucesso-celular.png` });
 
   ok(reg.uploads.length === 2 && reg.uploads.every(c => c.bucket === "comprovantes" && /^personal-shop\/[0-9a-f-]{36}\.jpg$/.test(c.path) && c.tipo === "image/jpeg"), "2 fotos autorizadas pela função de envio, como JPEG em personal-shop/<uuid>.jpg");
@@ -297,10 +299,10 @@ const colunas = (page, sel) => page.evaluate(s => getComputedStyle(document.quer
   ok(await perguntasFaq.nth(1).locator("li").count() === 5, "FAQ: 'Quais serão as modalidades do projeto?' vira uma lista de 5 itens");
   ok(await page.evaluate(() => { const c = document.querySelector(".nc-cats"); return c.scrollWidth > c.clientWidth; }) && await semRolagemLateral(page), "FAQ: no celular as categorias rolam para o lado dentro da fileira, sem esticar a página");
   await cats.nth(1).click();
-  ok(await perguntasFaq.count() === 19 && /19 perguntas em Personal Shopper/.test(await contFaq.innerText()) && await page.locator(".nc-faq details[open]").count() === 0, "FAQ: Personal Shopper tem 19 perguntas");
+  ok(await perguntasFaq.count() === 22 && /22 perguntas em Personal Shopper/.test(await contFaq.innerText()) && await page.locator(".nc-faq details[open]").count() === 0, "FAQ: Personal Shopper tem 22 perguntas");
   const pagamento = perguntasFaq.filter({ hasText: "Quando precisarei realizar o pagamento?" });
   await pagamento.locator("summary").click();
-  ok(/ainda em dezembro/.test(await pagamento.innerText()) && !/início de janeiro/.test(await pagamento.innerText()), "FAQ: o pagamento do Personal Shopper diz 'ainda em dezembro'");
+  ok(/APÓS o envio da cotação, em até 24h/.test(await pagamento.innerText()) && !/ainda em dezembro|início de janeiro/.test(await pagamento.innerText()), "FAQ: o pagamento do Personal Shopper diz 'em até 24h após a cotação'");
   await campoBusca.fill("reembolso");
   ok(await perguntasFaq.count() >= 3 && await page.locator(".nc-faq-tag").count() === await perguntasFaq.count() && /resultados para “reembolso”/.test(await contFaq.innerText()) && (await cats.evaluateAll(l => l.every(b => b.getAttribute("aria-pressed") === "false"))), "FAQ: a busca 'reembolso' olha todas as categorias, mostra a categoria de cada resultado e desmarca as categorias");
   await campoBusca.fill("DESISTENCIA");
