@@ -58,12 +58,11 @@ export const EXPLORAR = [
     resumo: "Formulário exclusivo para pedir photocards dos vendedores participantes dos eventos presenciais do Pocamarket. As compras e retiradas seguem a programação dos eventos.",
     tags: ["Formulário exclusivo", "Photocards"] },
   { id: "coolhunting", item: "coolhunting", cor: "amarelo", glifo: "◎", titulo: "Seoul Coolhunting",
-    resumo: "Indicações de lugares para ir, lojas para visitar e lugares para gastar em Seoul. Uma área colaborativa para participar das descobertas da ANTIGOM na Coreia: você indica, a gente explora!",
+    resumo: "Indicações de lugares para ir, lojas para visitar e lugares para gastar em Seoul. Uma área colaborativa para participar das descobertas da anticomu na Coreia!",
     passos: () => [
       "Escreva no post-it o lugar para ir em Seoul (e, se quiser, por que ir).",
       "Escolha a cor do post-it e cole no mural: ele aparece na hora para todo mundo.",
-    ],
-    tags: ["Lojas e pop-ups", "Tendências", "Achadinhos"] },
+    ] },
 ];
 
 const MAIUSC = t => t.toUpperCase();
