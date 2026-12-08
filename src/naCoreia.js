@@ -43,6 +43,7 @@ export const periodoCurto = cfg => `${diaMes(cfg.abre)} a ${diaMes(cfg.fecha)}`;
 
 // "O que vem por aí": cada entrada é uma aba da página. `item` = id de NA_COREIA_ITENS (aba com link e situação reais);
 // sem `item` = ainda não tem página (aba informativa, "em breve"). `passos` (opcional) recebe a configuração do item.
+// `paradas` (opcional) = lista com título, ex.: "Primeira parada:" e os eventos (nome, data e observação).
 export const EXPLORAR = [
   { id: "personal-shop", item: "personal-shop", cor: "laranja", glifo: "☆", titulo: "Personal Shopper",
     // "\u2060" (junção invisível) depois do hífen: no celular o "K-" não fica sozinho no fim da linha
@@ -55,6 +56,10 @@ export const EXPLORAR = [
     nota: "A wishlist não garante a compra: ela depende da disponibilidade e da logística." },
   { id: "merch-events", cor: "lilas", glifo: "✳", titulo: "Merch & Events", quando: "Em breve",
     resumo: "Encomendas antecipadas de merchs e produtos de shows, eventos, pop-ups e lançamentos específicos na Coreia.",
+    paradas: { titulo: "Primeira parada:", itens: [
+      { nome: "Winter Village Pop-up Offline", quando: "31/12", obs: "formulário em breve" },
+      { nome: "RUN IT TOUR Offline", quando: "01/01 e 02/01", obs: "formulário em breve" },
+    ] },
     tags: ["Shows e eventos", "Pop-ups", "RUN IT TOUR — SEOUL"] },
   { id: "claims", cor: "verde", glifo: "◉", titulo: "Claims ao vivo", quando: "Durante a viagem",
     resumo: "Achadinhos diretamente das lojas, conforme oportunidades divulgadas no grupo." },

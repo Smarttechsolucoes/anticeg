@@ -105,6 +105,11 @@ test("Na Coreia: abas de 'O que vem por aí' (iguais às modalidades da FAQ, tex
   assert.ok(NA_COREIA_ITENS.every(i => EXPLORAR.some(e => e.item === i.id)), "todo item aberto aparece nas abas");
   const por = id => EXPLORAR.find(e => e.id === id);
   assert.match(por("merch-events").resumo, /Encomendas antecipadas de merchs e produtos de shows, eventos, pop-ups e lançamentos/);
+  assert.deepEqual(por("merch-events").paradas, { titulo: "Primeira parada:", itens: [
+    { nome: "Winter Village Pop-up Offline", quando: "31/12", obs: "formulário em breve" },
+    { nome: "RUN IT TOUR Offline", quando: "01/01 e 02/01", obs: "formulário em breve" },
+  ] }, "Merch & Events: primeira parada (texto dela, 08/12)");
+  assert.equal(por("merch-events").quando, "Em breve", "continua 'em breve' (ainda sem formulário)");
   assert.match(por("claims").resumo, /Achadinhos diretamente das lojas/);
   assert.match(por("pocamarket").resumo, /vendedores participantes dos eventos presenciais do Pocamarket/);
   assert.match(por("coolhunting").resumo, /lugares para ir, lojas para visitar e lugares para gastar em Seoul/);

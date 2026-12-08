@@ -47,6 +47,14 @@ function Explorar({ agora }) {
         </div>
         <h3>{atual.titulo}</h3>
         <p className="nc-resumo">{atual.resumo}</p>
+        {atual.paradas && (
+          <div className="nc-paradas" data-testid="na-coreia-paradas">
+            <p className="nc-paradas-titulo">{atual.paradas.titulo}</p>
+            <ul className="nc-passos">
+              {atual.paradas.itens.map(p => <li key={p.nome}><strong>{p.nome}</strong> {p.quando}{p.obs && <span className="nc-paradas-obs"> ({p.obs})</span>}</li>)}
+            </ul>
+          </div>
+        )}
         {item && atual.passos && <ul className="nc-passos">{atual.passos(item.cfg).map(t => <li key={t}>{t}</li>)}</ul>}
         {atual.tags && <div className="nc-tags">{atual.tags.map(t => <span key={t}>{t}</span>)}</div>}
         {atual.nota && <p className="nc-nota">{atual.nota}</p>}
