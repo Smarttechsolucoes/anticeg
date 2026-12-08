@@ -5,10 +5,12 @@ import fs from "node:fs";
 import {
   COOLHUNTING_CFG, CORES_POSTIT, COR_PADRAO, corDoPostit, limparTexto, tamanhoDoTexto, validarPostit,
   inclinacao, arrobaDoPostit, quandoFoiColado, mensagemDoErro,
+  FONTES_POSTIT, FONTE_PADRAO, fonteDoPostit, normalizarLink, dominioDoLink, ordenarMural,
 } from "../src/coolhuntingDados.js";
 import { NA_COREIA_ITENS, EXPLORAR, situacaoDoItem, rotuloCurtoDoItem } from "../src/naCoreia.js";
 
 const SQL = fs.readFileSync(new URL("../supabase/sql/coolhunting_postits.sql", import.meta.url), "utf8");
+const SQL2 = fs.readFileSync(new URL("../supabase/sql/coolhunting_fontes_link_curtidas.sql", import.meta.url), "utf8");
 
 test("Coolhunting: cores, tamanho e limite são os mesmos do banco", () => {
   const cores = /cor in \(([^)]*)\)/.exec(SQL)[1].match(/'([a-z]+)'/g).map(s => s.slice(1, -1));
@@ -77,4 +79,49 @@ test("Coolhunting: aparece aberto na /na-coreia, com link", () => {
   const aba = EXPLORAR.find(e => e.id === "coolhunting");
   assert.equal(aba.item, "coolhunting");
   assert.ok(aba.passos(it.cfg).every(t => typeof t === "string" && t.length > 10));
+});
+
+// ── 2ª etapa: letra, link, ♥ e ordem do mural ──────────────────────────────────────────────────────────────────────────────
+
+test("Coolhunting: letras e link são os mesmos do banco", () => {
+  const fontes = /fonte in \(([^)]*)\)/.exec(SQL2)[1].match(/'([a-z]+)'/g).map(s => s.slice(1, -1));
+  assert.deepEqual(FONTES_POSTIT.map(f => f.id), fontes);
+  assert.equal(FONTE_PADRAO, "marcador");
+  assert.match(SQL2, /fonte text not null default 'marcador'/, "post-its antigos ficam com a letra de hoje");
+  assert.ok(SQL2.includes(`char_length(link) <= ${COOLHUNTING_CFG.linkMax}`), "tamanho máximo do link igual ao do banco");
+  assert.match(SQL2, /grant insert \(fonte, link\)/);
+  assert.match(SQL2, /grant insert \(postit_id\) on table public\.coolhunting_curtidas/);
+  assert.equal(fonteDoPostit("nao-existe").id, "marcador");
+  assert.ok(FONTES_POSTIT.every(f => f.familia && f.escala > 0 && f.nome));
+});
+
+test("Coolhunting: link — completa o https://, recusa o que não é site", () => {
+  assert.equal(normalizarLink(""), "");
+  assert.equal(normalizarLink("   "), "");
+  assert.equal(normalizarLink("instagram.com/loja"), "https://instagram.com/loja");
+  assert.equal(normalizarLink("www.visitseoul.net/pt"), "https://www.visitseoul.net/pt");
+  assert.equal(normalizarLink("https://naver.me/xyz"), "https://naver.me/xyz");
+  assert.equal(normalizarLink("http://exemplo.com"), "http://exemplo.com/");
+  for (const ruim of ["javascript:alert(1)", "data:text/html,oi", "ftp://x.com", "abc", "http://a b.com", "https://user:senha@x.com", `https://a.com/${"x".repeat(300)}`]) {
+    assert.equal(normalizarLink(ruim), null, ruim.slice(0, 30));
+  }
+  assert.equal(dominioDoLink("https://www.instagram.com/loja"), "instagram.com");
+  assert.equal(dominioDoLink("https://map.naver.com/p/1"), "map.naver.com");
+  assert.equal(dominioDoLink("lixo"), "");
+  assert.equal(validarPostit({ texto: "Hongdae", cor: "rosa", fonte: "caneta", link: "instagram.com/x" }), null);
+  assert.match(validarPostit({ texto: "Hongdae", cor: "rosa", fonte: "caneta", link: "javascript:x" }), /link/);
+  assert.match(validarPostit({ texto: "Hongdae", cor: "rosa", fonte: "comic" }), /letra/);
+});
+
+test("Coolhunting: ordem do mural (recentes / mais queridos) sem mexer na lista", () => {
+  const l = [
+    { id: "a", created_at: "2026-12-08T10:00:00Z", curtidas: 1 },
+    { id: "b", created_at: "2026-12-08T12:00:00Z", curtidas: 0 },
+    { id: "c", created_at: "2026-12-08T11:00:00Z", curtidas: 5 },
+    { id: "d", created_at: "2026-12-08T09:00:00Z", curtidas: 1 },
+  ];
+  assert.deepEqual(ordenarMural(l).map(x => x.id), ["b", "c", "a", "d"]);
+  assert.deepEqual(ordenarMural(l, "queridos").map(x => x.id), ["c", "a", "d", "b"], "empate: o mais recente primeiro");
+  assert.deepEqual(l.map(x => x.id), ["a", "b", "c", "d"], "a lista original não muda");
+  assert.match(mensagemDoErro({ message: "curtida_propria" }), /é seu/);
 });

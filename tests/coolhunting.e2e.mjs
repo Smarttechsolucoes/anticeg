@@ -17,13 +17,14 @@ const sessao = (t = Date.now()) => ({ access_token: jwt(t), token_type: "bearer"
 const h = min => new Date(Date.now() - min * 60000).toISOString();
 const uuid = n => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const MURAL = [
-  { id: uuid(1), cog: "bia_stay", texto: "Seongsu-dong: pop-ups novos toda semana e cafés lindos", cor: "rosa", created_at: h(4) },
-  { id: uuid(2), cog: "ana", texto: "Olive Young de Myeongdong, a maior loja", cor: "verde", created_at: h(50) },
-  { id: uuid(3), cog: "carol.skz", texto: "Gwangjang Market para comer bindaetteok ☆", cor: "laranja", created_at: h(200) },
-  { id: uuid(4), cog: "alguem@gmail.com", texto: "Biblioteca Starfield no COEX", cor: "azul", created_at: h(3000) },
-  { id: uuid(5), cog: "duda", texto: "Ikseon-dong: ruelas de hanok com lojinhas", cor: "lilas", created_at: h(4000) },
-  { id: uuid(6), cog: "bia_stay", texto: "Hongdae à noite: artistas de rua e lojas de photocard", cor: "amarelo", created_at: h(5000) },
+  { id: uuid(1), cog: "bia_stay", texto: "Seongsu-dong: pop-ups novos toda semana e cafés lindos", cor: "rosa", fonte: "caneta", link: "https://www.instagram.com/seongsu.popup", curtidas: 3, created_at: h(4) },
+  { id: uuid(2), cog: "ana", texto: "Olive Young de Myeongdong, a maior loja", cor: "verde", fonte: "marcador", link: null, curtidas: 2, created_at: h(50) },
+  { id: uuid(3), cog: "carol.skz", texto: "Gwangjang Market para comer bindaetteok ☆", cor: "laranja", fonte: "fofa", link: null, curtidas: 0, created_at: h(200) },
+  { id: uuid(4), cog: "alguem@gmail.com", texto: "Biblioteca Starfield no COEX", cor: "azul", fonte: "maquina", link: "https://map.naver.com/p/starfield", curtidas: 1, created_at: h(3000) },
+  { id: uuid(5), cog: "duda", texto: "익선동 Ikseon-dong: ruelas de hanok com lojinhas", cor: "lilas", fonte: "pincel", link: null, curtidas: 5, created_at: h(4000) },
+  { id: uuid(6), cog: "bia_stay", texto: "Hongdae à noite: artistas de rua e lojas de photocard", cor: "amarelo", fonte: "marcador", link: null, curtidas: 0, created_at: h(5000) },
 ];
+const MINHAS = [uuid(5)];   // a Ana já deu ♥ no post-it da duda
 
 const servidor = await createServer({ server: { port: PORTA, strictPort: true }, logLevel: "error" });
 await servidor.listen();
@@ -38,7 +39,7 @@ async function nova(cen = {}) {
     localStorage.setItem("anticeg_session_v", "6"); localStorage.setItem("anticeg_tutorial_v1", "1"); localStorage.setItem("anticeg_push_asked", "1"); localStorage.setItem("anticeg_a2hs_asked", "1");
     localStorage.setItem(`sb-${ref}-auth-token`, JSON.stringify(s));
   }, [usuario, REF, sessao(), Date.now()]);
-  const reg = { inserts: [], deletes: [], escritasOutras: [] };
+  const reg = { inserts: [], deletes: [], curtidas: [], descurtidas: [], escritasOutras: [] };
   let mural = (cen.mural ?? MURAL).map(p => ({ ...p }));
   let n = 100;
   await ctx.route("**/*", async route => {
@@ -57,7 +58,7 @@ async function nova(cen = {}) {
         const corpo = JSON.parse(req.postData() || "{}");
         reg.inserts.push(corpo);
         if (cen.limite) return json(400, { code: "P0001", message: "limite_diario", details: null, hint: "No máximo 10 post-its por pessoa em 24 horas." });
-        const novo = { id: uuid(n++), cog: usuario.cog, texto: String(corpo.texto), cor: corpo.cor, created_at: new Date().toISOString() };
+        const novo = { id: uuid(n++), cog: usuario.cog, texto: String(corpo.texto), cor: corpo.cor, fonte: corpo.fonte || "marcador", link: corpo.link || null, curtidas: 0, created_at: new Date().toISOString() };
         mural = [novo, ...mural];
         return json(201, objeto ? novo : [novo]);
       }
@@ -69,6 +70,18 @@ async function nova(cen = {}) {
         if (pode) mural = mural.filter(p => p.id !== id);
         return json(200, pode ? [{ id }] : []);
       }
+    }
+    if (u.includes("/rest/v1/coolhunting_curtidas")) {
+      if (m === "OPTIONS") return route.fulfill({ status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" } });
+      if (m === "GET") return json(200, (cen.minhas ?? MINHAS).map(postit_id => ({ postit_id })));
+      if (m === "POST") {
+        const corpo = JSON.parse(req.postData() || "{}");
+        reg.curtidas.push(corpo);
+        if (mural.find(p => p.id === corpo.postit_id)?.cog === usuario.cog) return json(400, { code: "P0001", message: "curtida_propria" });
+        if (cen.curtidaFalha) return json(500, { message: "erro" });
+        return route.fulfill({ status: 201, body: "", headers: { "access-control-allow-origin": "*" } });
+      }
+      if (m === "DELETE") { reg.descurtidas.push(new URL(u).searchParams.get("postit_id")?.replace(/^eq\./, "")); return route.fulfill({ status: 204, body: "", headers: { "access-control-allow-origin": "*" } }); }
     }
     if (m !== "GET" && m !== "OPTIONS" && m !== "HEAD" && u.includes("/rest/v1/") && !u.includes("/rpc/")) reg.escritasOutras.push(`${m} ${new URL(u).pathname.split("/").pop()}`);
     const rpc = /\/rest\/v1\/rpc\/([a-z_]+)/.exec(u);
@@ -106,7 +119,7 @@ const postits = page => page.getByTestId("ch-postit");
   await ctx.close();
 }
 
-// ── 2) escrever, trocar a cor e colar ──────────────────────────────────────────────────────────────────────────────────────
+// ── 2) escrever, trocar a cor, a letra, pôr link e colar ──────────────────────────────────────────────────────────────────────────────────────
 {
   const { ctx, page, reg, erros } = await nova();
   const botao = page.getByTestId("ch-colar");
@@ -118,24 +131,75 @@ const postits = page => page.getByTestId("ch-postit");
   await page.getByLabel("Lilás").check();
   const fundo = await page.locator(".ch-rascunho").evaluate(e => getComputedStyle(e).backgroundColor);
   ok(fundo === "rgb(205, 184, 255)", `o rascunho muda para a cor escolhida (${fundo})`);
+  await page.getByLabel("Caneta").check();
+  const letra = await page.getByTestId("ch-texto").evaluate(e => getComputedStyle(e).fontFamily);
+  ok(/Caveat/.test(letra), `o rascunho muda para a letra escolhida (${letra})`);
+  await page.getByTestId("ch-link-campo").fill("javascript:alert(1)");
+  ok(await botao.isDisabled() && /não parece um endereço/.test(await page.locator("#ch-link-ajuda").innerText()), "link que não é site: aviso e botão travado");
+  await page.getByTestId("ch-link-campo").fill("instagram.com/cafe.onion");
+  ok(!(await botao.isDisabled()) && /instagram\.com/.test(await page.locator(".ch-rascunho").getByTestId("ch-link").innerText()), "link bom aparece no post-it de escrever");
   if (FOTOS) { await page.getByTestId("ch-form").screenshot({ path: `${FOTOS}/coolhunting-escrevendo-celular.png` }); }
   await botao.click();
   await page.getByTestId("ch-msg").waitFor();
-  ok(reg.inserts.length === 1 && JSON.stringify(reg.inserts[0]) === JSON.stringify({ texto: "Café Onion em Seongsu: pão incrível", cor: "lilas" }), `manda só texto (limpo) e cor, sem @ (${JSON.stringify(reg.inserts[0])})`);
+  const esperado = { texto: "Café Onion em Seongsu: pão incrível", cor: "lilas", fonte: "caneta", link: "https://instagram.com/cafe.onion" };
+  ok(reg.inserts.length === 1 && JSON.stringify(reg.inserts[0]) === JSON.stringify(esperado), `manda texto (limpo), cor, letra e link completo, sem @ (${JSON.stringify(reg.inserts[0])})`);
   ok(/colado no mural/.test(await page.getByTestId("ch-msg").innerText()), "mensagem de sucesso");
   ok(await postits(page).count() === MURAL.length + 1, "o post-it novo entra no mural");
   const primeiro = postits(page).first();
-  ok((await primeiro.innerText()).includes("Café Onion em Seongsu") && (await primeiro.getAttribute("data-cor")) === "lilas" && (await primeiro.getByTestId("ch-autor").innerText()).startsWith("@ana"), "entra no topo, na cor escolhida e com o meu @");
-  ok((await page.getByTestId("ch-texto").inputValue()) === "", "o post-it de escrever fica em branco de novo");
+  ok((await primeiro.innerText()).includes("Café Onion em Seongsu") && (await primeiro.getAttribute("data-cor")) === "lilas" && (await primeiro.getAttribute("data-fonte")) === "caneta" && (await primeiro.getByTestId("ch-autor").innerText()).startsWith("@ana"), "entra no topo, na cor e letra escolhidas e com o meu @");
+  ok((await primeiro.getByTestId("ch-link").getAttribute("href")) === "https://instagram.com/cafe.onion", "o link vai junto no post-it");
+  ok((await page.getByTestId("ch-texto").inputValue()) === "" && (await page.getByTestId("ch-link-campo").inputValue()) === "", "o post-it de escrever e o link ficam em branco de novo");
   // Enter também cola
   await page.getByTestId("ch-texto").fill("Hongdae");
   await page.getByTestId("ch-texto").press("Enter");
   await page.waitForTimeout(400);
-  ok(reg.inserts.length === 2 && reg.inserts[1].texto === "Hongdae" && reg.inserts[1].cor === "lilas", "Enter cola (e a cor escolhida continua)");
+  ok(reg.inserts.length === 2 && reg.inserts[1].texto === "Hongdae" && reg.inserts[1].cor === "lilas" && reg.inserts[1].fonte === "caneta" && reg.inserts[1].link === null, "Enter cola (cor e letra continuam; sem link)");
   const outras = reg.escritasOutras.filter(e => e !== "PATCH joiners");   // "PATCH joiners" é o last_seen que o próprio site grava ao abrir a sessão (App.jsx)
   ok(outras.length === 0, `nenhuma outra tabela é escrita (${outras.join(", ")})`);
   if (FOTOS) await page.screenshot({ path: `${FOTOS}/coolhunting-colado-celular.png` });
   ok(erros.length === 0, `sem erro de página ${erros.join(" | ")}`);
+  await ctx.close();
+}
+
+// ── 2b) letra, link e ♥ no mural ───────────────────────────────────────────────────────────────────────────────────────────
+{
+  const { ctx, page, reg, erros } = await nova({ tela: { width: 1280, height: 900 } });
+  const letraDe = i => postits(page).nth(i).locator(".ch-texto").evaluate(e => getComputedStyle(e).fontFamily);
+  ok(/Caveat/.test(await letraDe(0)) && /Permanent Marker/.test(await letraDe(1)) && /Gaegu/.test(await letraDe(2)) && /Special Elite/.test(await letraDe(3)) && /Nanum Pen Script/.test(await letraDe(4)), "cada post-it na letra dele");
+  const link = postits(page).first().getByTestId("ch-link");
+  ok((await link.getAttribute("href")) === "https://www.instagram.com/seongsu.popup" && (await link.getAttribute("target")) === "_blank" && /noopener/.test(await link.getAttribute("rel")) && (await link.innerText()).includes("instagram.com"), "link abre em outra aba, mostrando só o site");
+  ok(await postits(page).nth(2).getByTestId("ch-link").count() === 0, "post-it sem link não mostra nada");
+  // meu post-it: só o número, sem botão
+  const meuQuero = postits(page).nth(1).getByTestId("ch-quero");
+  ok((await meuQuero.evaluate(e => e.tagName)) === "SPAN" && (await meuQuero.innerText()).includes("2"), "no meu post-it o ♥ é só o número (não dá para curtir o próprio)");
+  // já curti o da duda
+  const duda = postits(page).nth(4).getByTestId("ch-quero");
+  ok((await duda.getAttribute("aria-pressed")) === "true" && (await duda.innerText()).includes("5"), "o ♥ que já dei aparece marcado");
+  // curtir o da carol (0)
+  const carol = postits(page).nth(2).getByTestId("ch-quero");
+  ok(/quero ir/i.test(await carol.innerText()), "post-it sem ♥ convida: 'quero ir'");
+  await carol.click(); await page.waitForTimeout(300);
+  ok(reg.curtidas.length === 1 && reg.curtidas[0].postit_id === uuid(3) && Object.keys(reg.curtidas[0]).join() === "postit_id", "♥ manda só o post-it (o @ é do banco)");
+  ok((await carol.getAttribute("aria-pressed")) === "true" && (await carol.innerText()).includes("1"), "♥ marca e soma 1");
+  await carol.click(); await page.waitForTimeout(300);
+  ok(reg.descurtidas[0] === uuid(3) && (await carol.getAttribute("aria-pressed")) === "false" && /quero ir/i.test(await carol.innerText()), "clicar de novo tira o ♥");
+  // ordem: mais queridos
+  await page.getByTestId("ch-ordem-queridos").click();
+  const textos = await postits(page).locator(".ch-texto").allInnerTexts();
+  ok(textos[0].includes("Ikseon") && textos[1].includes("Seongsu") && textos[2].includes("Olive"), "'Mais queridos' põe os com mais ♥ primeiro");
+  await page.getByTestId("ch-ordem-recentes").click();
+  ok((await postits(page).first().locator(".ch-texto").innerText()).includes("Seongsu"), "'Mais recentes' volta à ordem de antes");
+  if (FOTOS) await fotoInteira(page, `${FOTOS}/coolhunting-letras-computador.png`);
+  ok(erros.length === 0, `sem erro de página ${erros.join(" | ")}`);
+  await ctx.close();
+}
+
+// ── 2c) ♥ que o banco recusa volta atrás ───────────────────────────────────────────────────────────────────────────────────
+{
+  const { ctx, page } = await nova({ curtidaFalha: true });
+  const carol = postits(page).nth(2).getByTestId("ch-quero");
+  await carol.click(); await page.waitForTimeout(400);
+  ok((await carol.getAttribute("aria-pressed")) === "false" && /quero ir/i.test(await carol.innerText()) && /Não consegui registrar o ♥/.test(await page.getByTestId("ch-msg").innerText()), "falhou no banco: o ♥ desmarca e avisa");
   await ctx.close();
 }
 
