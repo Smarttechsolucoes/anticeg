@@ -48,6 +48,9 @@
 .nc-passos { margin: 0 0 14px; padding: 0; list-style: none; display: grid; gap: 8px; }
 .nc-passos li { position: relative; padding-left: 24px; font-size: 14px; line-height: 1.55; color: rgba(245,240,232,.75); }
 .nc-passos li::before { content: "☆"; position: absolute; left: 0; top: 0; color: var(--c); }
+.nc-paradas-titulo { margin: 0 0 8px; font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--c); }
+.nc-paradas li strong { font-weight: 700; color: var(--offwhite); }
+.nc-paradas-obs { color: rgba(245,240,232,.5); }
 .nc-tags { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
 .nc-tags span { padding: 6px 12px; font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 1px; color: var(--c); border: 1px solid var(--c); border-radius: 20px; }
 .nc-nota { margin: 0 0 16px; font-family: 'DM Mono', monospace; font-size: 11px; line-height: 1.7; color: rgba(245,240,232,.5); }
