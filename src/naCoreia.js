@@ -82,7 +82,7 @@ const PS = PERSONAL_SHOP_CFG;
 // Linha do tempo (em ordem). Marco com `ate` é um período; sem `ate` é um momento. `texto` é opcional.
 export const LINHA_DO_TEMPO = [
   { id: "abre", cor: "verde", de: PS.abre, quando: MAIUSC(diaMes(PS.abre)), titulo: "Personal Shopper abre", texto: "Hora de montar a wishlist." },
-  { id: "winter-village", cor: "amarelo", ...WINTER_VILLAGE, quando: "31 DEZ", titulo: "Winter Village Pop-up" },
+  { id: "winter-village", cor: "amarelo", ...WINTER_VILLAGE, quando: "31 DEZ", titulo: "Winter Village Pop-up", texto: "Compra presencial." },
   { id: "tour", cor: "laranja", ...RUN_IT_TOUR, quando: "01–02 JAN", titulo: "RUN IT TOUR — SEOUL 🇰🇷", texto: "Compras presenciais em Seul." },
   { id: "fecha", cor: "lilas", de: PS.fecha, quando: MAIUSC(diaMes(PS.fecha)), titulo: "Personal Shopper fecha", texto: "Último dia para enviar a wishlist." },
 ];
