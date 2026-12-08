@@ -28894,8 +28894,8 @@ function AppPrincipal() {
   if (window.location.pathname === "/weverse-black-friday") return <ExigeContaAtiva><SmolMerchFormPage pixKey={PIX_KEY} cfg={WBF_CFG} produtos={WBF_PRODUTOS} fotoDe={fotoWbf} /></ExigeContaAtiva>;
   if (window.location.pathname === "/promo-50-murcekaly") return <ExigeContaAtiva><SmolMerchFormPage pixKey={PIX_KEY} cfg={PROMO_50_MURCEKALY_CFG} produtos={PROMO_50_MURCEKALY_PRODUTOS} fotoDe={fotoP50} /></ExigeContaAtiva>;
   if (window.location.pathname === "/promo-makestar") return <ExigeContaAtiva><PromoMakestarFormPage pixKey={PIX_KEY} /></ExigeContaAtiva>;
-  if (ehCaminho(window.location.pathname, "/na-coreia/personal-shop")) return <ExigeContaAtiva><PersonalShopFormPage /></ExigeContaAtiva>;
-  if (ehCaminho(window.location.pathname, "/na-coreia/pocamarket")) return <ExigeContaAtiva><PocamarketFormPage /></ExigeContaAtiva>;
+  if (ehCaminho(window.location.pathname, "/na-coreia/personal-shop")) return <ExigeContaAtiva><PersonalShopFormPage cabecalho={<CabecalhoSite usuario={user} ehAdmin={isAdminUser(user)} onlineUsers={onlineUsers} onSair={handleLogout} />} /></ExigeContaAtiva>;
+  if (ehCaminho(window.location.pathname, "/na-coreia/pocamarket")) return <ExigeContaAtiva><PocamarketFormPage cabecalho={<CabecalhoSite usuario={user} ehAdmin={isAdminUser(user)} onlineUsers={onlineUsers} onSair={handleLogout} />} /></ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, COOLHUNTING_CFG.caminho)) return <ExigeContaAtiva><CoolhuntingPage meuCog={user?.cog} ehAdmin={isAdminUser(user)} cabecalho={<CabecalhoSite usuario={user} ehAdmin={isAdminUser(user)} onlineUsers={onlineUsers} onSair={handleLogout} />} /></ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, "/wrapped")) return <ExigeContaAtiva><Suspense fallback={null}><WrappedPage carregarBadges={badgesParaWrapped} /></Suspense></ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, CAMINHO_NA_COREIA)) return <ExigeContaAtiva><NaCoreiaPage cabecalho={<CabecalhoSite usuario={user} ehAdmin={isAdminUser(user)} onlineUsers={onlineUsers} onSair={handleLogout} />} /></ExigeContaAtiva>;

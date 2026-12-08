@@ -80,6 +80,15 @@ const comFoto = async (page, n, nome) => {
   const { ctx, page, erros } = await nova({ data: new Date("2026-12-10T12:00:00-03:00") });
   const corpo = (await page.locator("body").innerText()).replace(/\s+/g, " ");
   ok(/Pocamarket ☆/.test(corpo) && /EM BREVE/.test(corpo) && /15\/12/.test(corpo) && /15\/12\/2026 — 03\/01\/2027/.test(corpo), "antes da abertura: título, faixa 'EM BREVE' e o período");
+
+  // cabeçalho do site (igual ao da /na-coreia): barra do topo e, no celular, a barra de baixo, sem esconder o fim do formulário
+  { const topo = await page.locator(".topbar").evaluate(e => ({ logo: e.querySelector(".topbar-logo")?.textContent, email: e.querySelector(".user-email")?.textContent, sair: e.querySelector(".logout-btn")?.textContent }));
+    ok(topo.logo === "ANTICEG" && topo.email === "ana@exemplo.com" && topo.sair === "Sair ↗" && await page.locator(".bottom-nav").isVisible(), "cabeçalho do site: logo ANTICEG, e-mail da conta, Sair e a barra de baixo no celular (" + JSON.stringify(topo) + ")");
+    const rolar = ate => page.evaluate(ate => { const fim = [...document.querySelectorAll("form > *")].pop(); for (let el = fim.parentElement; el; el = el.parentElement) el.scrollTop = ate ? el.scrollHeight : 0; window.scrollTo(0, ate ? 1e6 : 0); }, ate);   // a página rola num bloco interno, não na janela
+    await rolar(true); await page.waitForTimeout(200);
+    const m = await page.evaluate(() => { const nav = document.querySelector(".bottom-nav").getBoundingClientRect(), fim = [...document.querySelectorAll("form > *")].pop().getBoundingClientRect(); return { fim: Math.round(fim.bottom), nav: Math.round(nav.top), tela: window.innerHeight }; });
+    ok(m.fim <= m.nav && m.fim < m.tela, "no fim da página a última linha do formulário fica acima da barra de baixo (" + JSON.stringify(m) + ")");
+    await rolar(false); await page.waitForTimeout(100); }
   ok(await page.getByRole("button", { name: /ABRE EM 15\/12/ }).isDisabled(), "botão de envio desabilitado ('ABRE EM 15/12')");
   ok(/vendedores participantes dos eventos presenciais do Pocamarket/.test(corpo) && /não garante a compra/.test(corpo) && /Nenhum pagamento será solicitado/.test(corpo) && /separado da wishlist do Personal Shopper/.test(corpo) && /outros artistas/.test(corpo), "textos iguais aos da FAQ: só vendedores participantes, sem garantia, sem pagamento, separado do Personal Shopper, vale outros artistas");
   ok(/orientações e os prazos de pagamento serão informados após a validação das solicitações/.test(corpo), "passo 3: pagamento informado após a validação (como na FAQ)");

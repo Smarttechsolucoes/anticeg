@@ -15,7 +15,8 @@ const mono = "'DM Mono',monospace";
 // ── Formulário POCAMARKET · COREIA ──────────────────────────────────────────────────────────────────────────────────────
 // Mesmo caminho do Personal Shopper (fotos pelo envio autorizado, pedido pela função pedido_loja_criar), com campos de photocard.
 // `agora` só existe para os testes poderem simular a data; no site fica sempre a hora real.
-export function PocamarketFormPage({ cfg = POCAMARKET_CFG, agora }) {
+// `cabecalho` = a barra do topo e as abas do painel (CabecalhoSite), montada pelo App com o usuário logado (igual à /na-coreia).
+export function PocamarketFormPage({ cfg = POCAMARKET_CFG, agora, cabecalho }) {
   const janela = janelaDeEnvio(agora || new Date(), cfg);
   const [claim]                       = useState(() => { try { return JSON.parse(localStorage.getItem("anticeg_user_v2"))?.cog || ""; } catch { return ""; } });
   const [logado]                      = useState(() => !!claim);
@@ -144,7 +145,9 @@ export function PocamarketFormPage({ cfg = POCAMARKET_CFG, agora }) {
   const dia = d => d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" });
 
   return (
-    <div style={{ minHeight: "100vh", background: "#131310", color: "var(--offwhite)", display: "flex", flexDirection: "column", alignItems: "center", padding: "40px 16px 80px" }}>
+    <>
+    {cabecalho}
+    <div style={{ minHeight: "100vh", background: "#131310", color: "var(--offwhite)", display: "flex", flexDirection: "column", alignItems: "center", padding: "40px 16px 120px" }}>
       <div style={{ width: "100%", maxWidth: 560 }}>
         <a href="/na-coreia" style={{ display: "inline-block", marginBottom: 16, fontFamily: mono, fontSize: 10, color: "rgba(245,240,232,.45)", textDecoration: "none", letterSpacing: "1px" }}>← NA COREIA</a>
         <div style={{ marginBottom: 28, textAlign: "center" }}>
@@ -359,5 +362,6 @@ export function PocamarketFormPage({ cfg = POCAMARKET_CFG, agora }) {
         )}
       </div>
     </div>
+    </>
   );
 }

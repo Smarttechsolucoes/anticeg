@@ -80,6 +80,15 @@ const campoEm = (page, n, rotulo) => produto(page, n).getByLabel(rotulo, { exact
 // ── 1) antes de 15/12: a página mostra, o formulário funciona, mas não envia ─────────────────────────────────────────────
 {
   const { ctx, page, erros } = await nova();   // data real (06/12/2026 ou depois): fora da janela
+
+  // cabeçalho do site (igual ao da /na-coreia): barra do topo e, no celular, a barra de baixo, sem esconder o fim do formulário
+  { const topo = await page.locator(".topbar").evaluate(e => ({ logo: e.querySelector(".topbar-logo")?.textContent, email: e.querySelector(".user-email")?.textContent, sair: e.querySelector(".logout-btn")?.textContent }));
+    ok(topo.logo === "ANTICEG" && topo.email === "ana@exemplo.com" && topo.sair === "Sair ↗" && await page.locator(".bottom-nav").isVisible(), "cabeçalho do site: logo ANTICEG, e-mail da conta, Sair e a barra de baixo no celular (" + JSON.stringify(topo) + ")");
+    const rolar = ate => page.evaluate(ate => { const fim = [...document.querySelectorAll("form > *")].pop(); for (let el = fim.parentElement; el; el = el.parentElement) el.scrollTop = ate ? el.scrollHeight : 0; window.scrollTo(0, ate ? 1e6 : 0); }, ate);   // a página rola num bloco interno, não na janela
+    await rolar(true); await page.waitForTimeout(200);
+    const m = await page.evaluate(() => { const nav = document.querySelector(".bottom-nav").getBoundingClientRect(), fim = [...document.querySelectorAll("form > *")].pop().getBoundingClientRect(); return { fim: Math.round(fim.bottom), nav: Math.round(nav.top), tela: window.innerHeight }; });
+    ok(m.fim <= m.nav && m.fim < m.tela, "no fim da página a última linha do formulário fica acima da barra de baixo (" + JSON.stringify(m) + ")");
+    await rolar(false); await page.waitForTimeout(100); }
   const agora = new Date();
   const esperado = agora < new Date("2026-12-15T00:00:00-03:00") ? "embreve" : agora > new Date("2027-01-03T23:59:59-03:00") ? "encerrado" : "aberto";
   if (esperado === "embreve") {
