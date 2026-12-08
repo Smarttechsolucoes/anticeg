@@ -17,6 +17,16 @@ export const PERSONAL_SHOP_CFG = {
 };
 
 /** "embreve" | "aberto" | "encerrado" */
+// Regras de compra e pagamento do Personal Shopper (texto da dona, 08/12/2026).
+// As mesmas frases aparecem no card da /na-coreia, no formulário e na FAQ: mudar aqui muda nos três.
+export const REGRAS_PS = {
+  compra: "A compra será realizada apenas em JANEIRO de 2027.",
+  pagamento: "O pagamento dos itens solicitados deve ser feito APÓS o envio da cotação, em até 24h. Caso contrário, será cancelado.",
+  taxas: "Seu pedido pode ter taxa da Receita Federal e frete internacional.",
+  bateria: "Não serão aceitos itens com bateria.",
+};
+export const LISTA_REGRAS_PS = [REGRAS_PS.compra, REGRAS_PS.pagamento, REGRAS_PS.taxas, REGRAS_PS.bateria];
+
 export function janelaDeEnvio(agora = new Date(), cfg = PERSONAL_SHOP_CFG) {
   if (agora < cfg.abre) return "embreve";
   if (agora > cfg.fecha) return "encerrado";

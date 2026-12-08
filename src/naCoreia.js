@@ -1,7 +1,7 @@
 // "Na Coreia": tudo o que a antiCEG abre para compras na Coreia do Sul.
 // Esta lista alimenta a página dos joiners (/na-coreia), o menu "Na Coreia" do painel admin e os links para copiar.
 // Para abrir mais uma coisa: acrescente uma entrada aqui (e, se ela tiver tela no admin, uma aba em AdminTab).
-import { PERSONAL_SHOP_CFG, janelaDeEnvio } from "./personalShopDados.js";
+import { PERSONAL_SHOP_CFG, LISTA_REGRAS_PS, janelaDeEnvio } from "./personalShopDados.js";
 import { COOLHUNTING_CFG } from "./coolhuntingDados.js";
 import { POCAMARKET_CFG } from "./pocamarketDados.js";
 
@@ -45,11 +45,12 @@ export const periodoCurto = cfg => `${diaMes(cfg.abre)} a ${diaMes(cfg.fecha)}`;
 // sem `item` = ainda não tem página (aba informativa, "em breve"). `passos` (opcional) recebe a configuração do item.
 export const EXPLORAR = [
   { id: "personal-shop", item: "personal-shop", cor: "laranja", glifo: "☆", titulo: "Personal Shopper",
-    resumo: "Monte sua wishlist de beleza, K-pop e muito mais. Sem pagamento nesta etapa.",
+    // "\u2060" (junção invisível) depois do hífen: no celular o "K-" não fica sozinho no fim da linha
+    resumo: "Monte sua wishlist de K-\u2060beauty, K-\u2060pop e coisinhas variadas. Sem pagamento nesta etapa.",
     passos: cfg => [
       "Monte a wishlist: cada produto com foto, quantidade e, se tiver, o link.",
       `Envie de ${diaMes(cfg.abre)} a ${diaMes(cfg.fecha)}, com até ${cfg.maxItens} produtos por pessoa.`,
-      "A programação de compras e os prazos de pagamento são divulgados ainda em dezembro, no grupo de avisos e aqui no site.",
+      ...LISTA_REGRAS_PS,
     ],
     nota: "A wishlist não garante a compra: ela depende da disponibilidade e da logística." },
   { id: "merch-events", cor: "lilas", glifo: "✳", titulo: "Merch & Events", quando: "Em breve",
