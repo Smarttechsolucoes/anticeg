@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import "./NaCoreia.css";
-import { NA_COREIA_ITENS, situacaoDoItem, periodoCurto, rotuloCurtoDoItem, EXPLORAR, linhaDoTempo, ACOMPANHE, AGENDA_AVISO } from "./naCoreia.js";
+import { NA_COREIA_ITENS, situacaoDoItem, periodoCurto, rotuloCurtoDoItem, EXPLORAR, LINHA_DO_TEMPO, linhaDoTempo, ACOMPANHE, AGENDA_AVISO } from "./naCoreia.js";
 import { FAQ_GRUPOS, buscarNaFaq } from "./naCoreiaFaq.js";
 
 // "O que vem por aí": abas à esquerda (2x2 no celular) e o detalhe da aba escolhida ao lado (embaixo no celular).
@@ -59,14 +59,14 @@ function Explorar({ agora }) {
 // Linha do tempo: o próximo marco pisca, o que já passou fica apagado com ✓.
 function LinhaDoTempo({ agora }) {
   return (
-    <ol className="nc-tempo" data-testid="na-coreia-tempo">
+    <ol className="nc-tempo" data-testid="na-coreia-tempo" style={{ "--marcos": LINHA_DO_TEMPO.length }}>
       {linhaDoTempo(agora).map(m => (
         <li key={m.id} className={`nc-marco ${m.estado} ${m.cor}`} data-estado={m.estado}>
           <span className="nc-marco-quando">{m.estado === "passado" ? "✓ " : ""}{m.quando}</span>
           {m.estado === "proximo" && <span className="nc-marco-tag">{m.faltam}</span>}
           {m.estado === "agora" && <span className="nc-marco-tag agora">ACONTECENDO</span>}
           <h3>{m.titulo}</h3>
-          <p>{m.texto}</p>
+          {m.texto && <p>{m.texto}</p>}
         </li>
       ))}
     </ol>

@@ -291,10 +291,13 @@ const colunas = (page, sel) => page.evaluate(s => getComputedStyle(document.quer
 
   // linha do tempo
   const marcos = page.locator(".nc-marco");
-  ok(await marcos.count() === 3, "linha do tempo com 3 marcos");
+  ok(await marcos.count() === 4, "linha do tempo com 4 marcos");
   const estados = await marcos.evaluateAll(l => l.map(x => x.dataset.estado));
-  ok(estados.join() === "proximo,futuro,futuro" && /EM 5 DIAS/.test(await marcos.nth(0).innerText()), "em 10/12: 'Personal Shopper abre' é o próximo (EM 5 DIAS) e os outros são futuros (" + estados.join() + ")");
+  ok(estados.join() === "proximo,futuro,futuro,futuro" && /EM 5 DIAS/.test(await marcos.nth(0).innerText()), "em 10/12: 'Personal Shopper abre' é o próximo (EM 5 DIAS) e os outros são futuros (" + estados.join() + ")");
   ok(/RUN IT TOUR/i.test(corpo) && /01–02 JAN/i.test(corpo) && /sem calendário fixo/i.test(corpo), "a linha do tempo mostra o RUN IT TOUR · SEOUL e o aviso de que as próximas etapas saem no grupo");
+  { const wv = (await marcos.nth(1).innerText()).replace(/\s+/g, " ").trim();
+    ok(/^31 DEZ Winter Village Pop-up$/i.test(wv) && await marcos.nth(1).locator("p").count() === 0, "Winter Village Pop-up em 31/12, entre a abertura e o RUN IT TOUR, sem linha de descrição vazia (" + wv + ")"); }
+  if (FOTOS) await page.getByTestId("na-coreia-tempo").screenshot({ path: `${FOTOS}/na-coreia-linha-do-tempo-celular.png` });
   ok(await semRolagemLateral(page), "celular de 360px: sem rolagem para os lados");
   const fundo = await page.evaluate(() => getComputedStyle(document.querySelector(".nc")).backgroundColor);
   ok(fundo === "rgb(19, 19, 16)", "fundo escuro da identidade (" + fundo + ")");
@@ -348,9 +351,10 @@ const colunas = (page, sel) => page.evaluate(s => getComputedStyle(document.quer
   ok(await page.locator(".modal-box").count() === 0, "a lista de online fecha ao tocar fora");
   ok(/ABERTO · até 03\/01/i.test(await page.getByTestId("na-coreia-painel").innerText()), "depois de 15/12 o painel diz 'ABERTO · até 03/01'");
   const estados = await page.locator(".nc-marco").evaluateAll(l => l.map(x => x.dataset.estado));
-  ok(estados.join() === "passado,proximo,futuro" && /EM 12 DIAS/.test(await page.locator(".nc-marco").nth(1).innerText()), "em 20/12: a abertura já passou (✓) e o RUN IT TOUR é o próximo (EM 12 DIAS) (" + estados.join() + ")");
+  ok(estados.join() === "passado,proximo,futuro,futuro" && /EM 11 DIAS/.test(await page.locator(".nc-marco").nth(1).innerText()), "em 20/12: a abertura já passou (✓) e o Winter Village Pop-up é o próximo (EM 11 DIAS) (" + estados.join() + ")");
   ok(await semRolagemLateral(page), "computador: sem rolagem para os lados");
-  ok(await colunas(page, ".nc-explorar") === 2 && await colunas(page, ".nc-abas") === 1 && await colunas(page, ".nc-tempo") === 3, "no computador: abas ao lado do detalhe e linha do tempo em 3 colunas");
+  ok(await colunas(page, ".nc-explorar") === 2 && await colunas(page, ".nc-abas") === 1 && await colunas(page, ".nc-tempo") === 4, "no computador: abas ao lado do detalhe e linha do tempo em 4 colunas (uma por marco)");
+  if (FOTOS) await page.getByTestId("na-coreia-tempo").screenshot({ path: `${FOTOS}/na-coreia-linha-do-tempo-computador.png` });
   ok(await page.evaluate(() => { const c = document.querySelector(".nc-cats"); return c.scrollWidth <= c.clientWidth; }), "no computador: as categorias da FAQ quebram em linhas, sem rolagem lateral");
   if (FOTOS) { await page.getByTestId("na-coreia-cat").nth(1).click(); await page.getByTestId("na-coreia-faq-item").first().locator("summary").click(); await page.locator(".nc-faq").screenshot({ path: `${FOTOS}/na-coreia-faq-computador.png` }); await page.getByTestId("na-coreia-cat").first().click(); }
   if (FOTOS) await fotoInteira(page, `${FOTOS}/na-coreia-computador.png`);
@@ -390,7 +394,7 @@ const colunas = (page, sel) => page.evaluate(s => getComputedStyle(document.quer
   const { ctx, page } = await nova({ data: ENCERRADA });
   await page.goto(`http://localhost:${PORTA}/na-coreia`, { waitUntil: "networkidle" }); await page.waitForTimeout(400);
   const estados = await page.locator(".nc-marco").evaluateAll(l => l.map(x => x.dataset.estado));
-  ok(/ENCERRADO/i.test(await page.getByTestId("na-coreia-painel").innerText()) && estados.join() === "passado,passado,passado", "depois de 03/01: 'ENCERRADO' e a linha do tempo toda como passada"); await ctx.close();
+  ok(/ENCERRADO/i.test(await page.getByTestId("na-coreia-painel").innerText()) && estados.join() === "passado,passado,passado,passado", "depois de 03/01: 'ENCERRADO' e a linha do tempo toda como passada"); await ctx.close();
 }
 {
   // quem pediu "reduzir movimento" não vê as animações do painel nem o pulso da linha do tempo

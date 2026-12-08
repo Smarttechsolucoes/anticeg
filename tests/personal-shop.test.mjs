@@ -128,14 +128,18 @@ test("Na Coreia: abas de 'O que vem por aí' (iguais às modalidades da FAQ, tex
 
 test("Na Coreia: linha do tempo (passado / agora / próximo / futuro) e rótulos de dias", () => {
   const est = d => linhaDoTempo(new Date(d)).map(m => m.estado).join();
-  assert.equal(LINHA_DO_TEMPO.length, 3);
-  assert.deepEqual(LINHA_DO_TEMPO.map(m => m.quando), ["15 DEZ", "01–02 JAN", "3 JAN"]);
-  assert.equal(est("2026-12-10T12:00:00-03:00"), "proximo,futuro,futuro");
-  assert.equal(est("2026-12-20T12:00:00-03:00"), "passado,proximo,futuro");
-  assert.equal(est("2027-01-01T12:00:00-03:00"), "passado,agora,proximo", "durante o RUN IT TOUR: o tour acontece e o fechamento é o próximo");
-  assert.equal(est("2027-01-03T12:00:00-03:00"), "passado,passado,proximo");
-  assert.equal(est("2027-01-05T12:00:00-03:00"), "passado,passado,passado");
+  assert.equal(LINHA_DO_TEMPO.length, 4);
+  assert.deepEqual(LINHA_DO_TEMPO.map(m => m.quando), ["15 DEZ", "31 DEZ", "01–02 JAN", "3 JAN"]);
+  assert.deepEqual(LINHA_DO_TEMPO.map(m => m.titulo), ["Personal Shopper abre", "Winter Village Pop-up", "RUN IT TOUR — SEOUL 🇰🇷", "Personal Shopper fecha"]);
+  assert.ok(LINHA_DO_TEMPO.every((m, i) => i === 0 || LINHA_DO_TEMPO[i - 1].de < m.de), "marcos em ordem de data");
+  assert.equal(est("2026-12-10T12:00:00-03:00"), "proximo,futuro,futuro,futuro");
+  assert.equal(est("2026-12-20T12:00:00-03:00"), "passado,proximo,futuro,futuro");
+  assert.equal(est("2026-12-31T12:00:00-03:00"), "passado,agora,proximo,futuro", "no dia 31/12: o Winter Village acontece e o RUN IT TOUR é o próximo");
+  assert.equal(est("2027-01-01T12:00:00-03:00"), "passado,passado,agora,proximo", "durante o RUN IT TOUR: o tour acontece e o fechamento é o próximo");
+  assert.equal(est("2027-01-03T12:00:00-03:00"), "passado,passado,passado,proximo");
+  assert.equal(est("2027-01-05T12:00:00-03:00"), "passado,passado,passado,passado");
   assert.equal(linhaDoTempo(new Date("2026-12-10T12:00:00-03:00"))[0].faltam, "EM 5 DIAS");
+  assert.equal(linhaDoTempo(new Date("2026-12-20T12:00:00-03:00"))[1].faltam, "EM 11 DIAS");
   // pelos dias do calendário de Brasília, não pelas horas
   const alvo = new Date("2026-12-15T00:00:00-03:00");
   assert.equal(rotuloDias(alvo, new Date("2026-12-14T23:30:00-03:00")), "AMANHÃ");
