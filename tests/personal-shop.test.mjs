@@ -108,7 +108,8 @@ test("Na Coreia: abas de 'O que vem por aí' (iguais às modalidades da FAQ, tex
   assert.match(por("claims").resumo, /Achadinhos diretamente das lojas/);
   assert.match(por("pocamarket").resumo, /vendedores participantes dos eventos presenciais do Pocamarket/);
   assert.match(por("coolhunting").resumo, /lugares para ir, lojas para visitar e lugares para gastar em Seoul/);
-  assert.match(por("coolhunting").resumo, /você indica, a gente explora!/);
+  assert.match(por("coolhunting").resumo, /descobertas da anticomu na Coreia!$/);
+  assert.equal(por("coolhunting").tags, undefined, "a aba do Seoul Coolhunting não tem etiquetas");
   assert.ok(!EXPLORAR.some(e => /Cool Hunting|Poca Market Shop|Photocards especiais/.test(e.titulo)), "nomes antigos das abas saíram");
   // passos do Personal Shopper: período e limite vêm da configuração; pagamento "ainda em dezembro", como na FAQ e no formulário
   const passos = por("personal-shop").passos(ps.cfg);
