@@ -76,11 +76,13 @@ export const EXPLORAR = [
 ];
 
 const MAIUSC = t => t.toUpperCase();
+const WINTER_VILLAGE = { de: new Date("2026-12-31T00:00:00-03:00"), ate: new Date("2026-12-31T23:59:59-03:00") };
 const RUN_IT_TOUR = { de: new Date("2027-01-01T00:00:00-03:00"), ate: new Date("2027-01-02T23:59:59-03:00") };
 const PS = PERSONAL_SHOP_CFG;
-// Linha do tempo (em ordem). Marco com `ate` é um período; sem `ate` é um momento.
+// Linha do tempo (em ordem). Marco com `ate` é um período; sem `ate` é um momento. `texto` é opcional.
 export const LINHA_DO_TEMPO = [
   { id: "abre", cor: "verde", de: PS.abre, quando: MAIUSC(diaMes(PS.abre)), titulo: "Personal Shopper abre", texto: "Hora de montar a wishlist." },
+  { id: "winter-village", cor: "amarelo", ...WINTER_VILLAGE, quando: "31 DEZ", titulo: "Winter Village Pop-up" },
   { id: "tour", cor: "laranja", ...RUN_IT_TOUR, quando: "01–02 JAN", titulo: "RUN IT TOUR — SEOUL 🇰🇷", texto: "Compras presenciais em Seul." },
   { id: "fecha", cor: "lilas", de: PS.fecha, quando: MAIUSC(diaMes(PS.fecha)), titulo: "Personal Shopper fecha", texto: "Último dia para enviar a wishlist." },
 ];
