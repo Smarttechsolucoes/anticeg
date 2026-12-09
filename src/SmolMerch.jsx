@@ -22,7 +22,7 @@ function Qty({ valor, onMenos, onMais, maisDesligado = false, compacto = false }
 }
 
 // topo do card do produto: miniatura ao lado do nome ou, com fotoGrande, a foto inteira em largura total
-function CabProduto({ p, fotoDe, grande, onZoom, compacto = false }) {
+function CabProduto({ p, fotoDe, grande, onZoom, compacto = false, quadrada = false }) {
   const img = { cursor: "zoom-in", background: "var(--sm-f06, rgba(245,240,232,.06))" };
   // regras específicas do produto (opcional): p.avisos = ["texto", ...]
   const notas = p.avisos?.length ? (
@@ -33,7 +33,7 @@ function CabProduto({ p, fotoDe, grande, onZoom, compacto = false }) {
   if (grande) return (
     <div style={compacto ? { display: "flex", flexDirection: "column", flex: 1 } : undefined}>
       <img src={fotoDe(p.foto)} alt={p.nome} loading="lazy" onClick={() => onZoom(fotoDe(p.foto, 2000))}
-        style={{ ...img, display: "block", width: "100%", height: "auto", maxHeight: 420, objectFit: "contain" }}
+        style={{ ...img, display: "block", width: "100%", height: "auto", ...(quadrada ? { aspectRatio: "1 / 1", ...(typeof quadrada === "string" ? { background: quadrada } : {}) } : { maxHeight: 420 }), objectFit: "contain" }}
         onError={e => { e.target.style.visibility = "hidden"; }} />
       {(p.etiqueta || compacto) && <div style={{ padding: compacto ? "8px 8px 0" : "8px 14px 0", minHeight: compacto ? 25 : undefined }}>{p.etiqueta && <span style={{ display: "inline-block", padding: "1px 6px", borderRadius: 4, background: "rgba(255,92,26,.15)", color: "var(--laranja)", fontFamily: mono, fontSize: compacto ? 8 : 9, letterSpacing: "1px", lineHeight: 1.5 }}>{p.etiqueta}</span>}</div>}
       <div style={{ fontWeight: 700, fontSize: compacto ? 12 : 14, lineHeight: 1.3, padding: compacto ? "6px 8px 6px" : "10px 14px 8px", ...(compacto ? { flex: 1, minHeight: "calc(2.6em + 12px)" } : {}) }}>
@@ -450,7 +450,7 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
             : <div style={{ fontSize: "clamp(22px,6vw,32px)", fontWeight: 900, letterSpacing: "-1px", lineHeight: 1.1 }}>{cfg.titulo}</div>}
           {cfg.sub && <div style={{ fontFamily: mono, fontSize: 11, color: "var(--sm-t50, rgba(245,240,232,.5))", marginTop: 6 }}>{cfg.sub}</div>}
           {!encerrado && cfg.pedidosAte && (
-            <div style={{ marginTop: 10, fontFamily: mono, fontSize: 10, color: "rgba(255,92,26,.7)", letterSpacing: "1px" }}>PEDIDOS ATÉ {cfg.pedidosAte}</div>
+            <div style={{ marginTop: 10, fontFamily: mono, fontSize: 10, color: "var(--sm-aviso-titulo, rgba(255,92,26,.7))", letterSpacing: "1px" }}>PEDIDOS ATÉ {cfg.pedidosAte}</div>
           )}
         </div>
 
@@ -465,8 +465,8 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
 
         {cfg.acesso && status !== "sucesso" && <AcessoConfirmado />}
         {cfg.aoVivo && aba !== "pedido" ? <PainelPublico aba={aba} cfg={cfg} produtos={produtos} meuSocial={logado ? social : ""} /> : (<>
-        <div style={{ background: "var(--sm-aviso, rgba(255,92,26,.07))", border: "1px solid rgba(255,92,26,.2)", borderRadius: 10, padding: "14px 16px", marginBottom: 28, fontSize: 12, lineHeight: 1.7, color: "var(--sm-t70, rgba(245,240,232,.7))" }}>
-          <div style={{ fontFamily: mono, fontSize: 9, letterSpacing: "2px", color: "var(--laranja)", marginBottom: 8 }}>⚠ AVISOS IMPORTANTES</div>
+        <div style={{ background: "var(--sm-aviso, rgba(255,92,26,.07))", border: "1px solid var(--sm-aviso-borda, rgba(255,92,26,.2))", borderRadius: 10, padding: "14px 16px", marginBottom: 28, fontSize: 12, lineHeight: 1.7, color: "var(--sm-t70, rgba(245,240,232,.7))" }}>
+          <div style={{ fontFamily: mono, fontSize: 9, letterSpacing: "2px", color: "var(--sm-aviso-titulo, var(--laranja))", marginBottom: 8 }}>⚠ AVISOS IMPORTANTES</div>
           {cfg.avisos.map((a, i) => typeof a === "object" ? (
             <div key={i}>
               <button type="button" onClick={() => setAvisoAberto(avisoAberto === i ? null : i)} aria-expanded={avisoAberto === i}
@@ -482,6 +482,14 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
             </div>
           ) : a.startsWith("》") ? <div key={i}>{avisoComLinks(a)}</div> : <div key={i}>☆ {avisoComLinks(a)}</div>)}
         </div>
+
+        {cfg.pob && (
+          <div style={{ marginTop: -14, marginBottom: 28, textAlign: "center" }} data-testid="pob">
+            <div style={{ fontFamily: mono, fontSize: 10, letterSpacing: "2px", color: "var(--sm-t60, rgba(245,240,232,.6))", marginBottom: 8 }}>{cfg.pob.titulo}</div>
+            <img src={fotoDe(cfg.pob.foto)} alt={cfg.pob.titulo} loading="lazy" onClick={() => setLightbox(fotoDe(cfg.pob.foto, 2000))}
+              style={{ display: "block", width: "100%", maxWidth: 360, height: "auto", margin: "0 auto", borderRadius: 12, cursor: "zoom-in" }} />
+          </div>
+        )}
 
         {cfg.avisoDestaque && !encerrado && (
           <div role="note" style={{ background: "rgba(255,214,0,.14)", border: "1px solid rgba(255,214,0,.65)", borderRadius: 10, padding: "14px 16px", marginTop: -14, marginBottom: 28, fontSize: 13, lineHeight: 1.6, fontWeight: 700, color: "var(--sm-destaque, #FFD84D)" }}>
@@ -500,7 +508,7 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
             <div style={(cfg.colunas || 1) > 1 ? { display: "grid", gridTemplateColumns: `repeat(${cfg.colunas}, minmax(0, 1fr))`, gap: 10, alignItems: "stretch" } : { display: "flex", flexDirection: "column", gap: 14 }}>
               {visiveis.map(p => (
                 <div key={p.id} style={{ background: "var(--sm-f03, rgba(245,240,232,.03))", border: "1px solid var(--sm-t08, rgba(245,240,232,.08))", borderRadius: 12, overflow: "hidden" }}>
-                  <CabProduto p={p} fotoDe={fotoDe} grande={!!cfg.fotoGrande} onZoom={setLightbox} compacto={(cfg.colunas || 1) > 1} />
+                  <CabProduto p={p} fotoDe={fotoDe} grande={!!cfg.fotoGrande} onZoom={setLightbox} compacto={(cfg.colunas || 1) > 1} quadrada={cfg.fotoQuadrada || false} />
                   <div style={{ display: "flex", flexDirection: "column" }}>
                     {p.opcoes.map(o => (
                       <div key={o.id} style={(cfg.colunas || 1) > 1 ? { display: "flex", flexDirection: "column", gap: 4, padding: "8px 8px", borderTop: "1px solid var(--sm-t06, rgba(245,240,232,.06))" } : { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "10px 14px", borderTop: "1px solid var(--sm-t06, rgba(245,240,232,.06))" }}>
@@ -586,7 +594,7 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
               <div style={(cfg.colunas || 1) > 1 ? { display: "grid", gridTemplateColumns: `repeat(${cfg.colunas}, minmax(0, 1fr))`, gap: 10, alignItems: "stretch" } : { display: "flex", flexDirection: "column", gap: 14 }}>
                 {visiveis.map(p => (
                   <div key={p.id} style={{ background: "var(--sm-f03, rgba(245,240,232,.03))", border: "1px solid var(--sm-t08, rgba(245,240,232,.08))", borderRadius: 12, overflow: "hidden", ...((cfg.colunas || 1) > 1 ? { display: "flex", flexDirection: "column" } : {}) }}>
-                    <CabProduto p={p} fotoDe={fotoDe} grande={!!cfg.fotoGrande} onZoom={setLightbox} compacto={(cfg.colunas || 1) > 1} />
+                    <CabProduto p={p} fotoDe={fotoDe} grande={!!cfg.fotoGrande} onZoom={setLightbox} compacto={(cfg.colunas || 1) > 1} quadrada={cfg.fotoQuadrada || false} />
                     {(cfg.colunas || 1) > 1 && p.opcoes.length > 1 ? (() => {
                       const n = p.opcoes.reduce((t, o) => t + (qtds[o.id] || 0), 0);
                       const precos = p.opcoes.map(o => o.preco).filter(v => typeof v === "number");   // preço indefinido (null) não entra: sem nenhum, aparece "preço em breve" e não R$0,00

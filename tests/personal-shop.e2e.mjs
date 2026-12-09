@@ -287,8 +287,9 @@ const colunas = (page, sel) => page.evaluate(s => getComputedStyle(document.quer
   await abas.nth(0).click(); await abas.nth(0).focus(); await page.keyboard.press("ArrowRight");
   ok(await abas.nth(1).getAttribute("aria-selected") === "true" && await page.evaluate(() => document.activeElement && document.activeElement.id) === "nc-aba-merch-events", "seta para a direita passa para a próxima aba e leva o foco");
   { const par = (await page.getByTestId("na-coreia-paradas").innerText()).replace(/\s+/g, " ").trim();
-    ok(/^Primeira parada: Winter Village Pop-up Offline 31\/12 \(formulário em breve\) RUN IT TOUR Offline 01\/01 e 02\/01 \(formulário em breve\)$/i.test(par) && await page.getByTestId("na-coreia-item").count() === 0 && /EM BREVE/i.test(await painel.innerText()),
-      "Merch & Events: 'Primeira parada' com Winter Village (31/12) e RUN IT TOUR (01/01 e 02/01), formulários em breve, sem botão (" + par + ")");
+    ok(/^Primeira parada: Winter Village Pop-up Offline 31\/12 \(pedidos até 26\/12\) RUN IT TOUR Offline 01\/01 e 02\/01 \(formulário em breve\)$/i.test(par) && await page.getByTestId("na-coreia-item").count() === 0 && /EM BREVE/i.test(await painel.innerText())
+      && await page.getByTestId("na-coreia-paradas").getByRole("link", { name: "Winter Village Pop-up Offline" }).getAttribute("href") === "/na-coreia/winter-village-offline",
+      "Merch & Events: 'Primeira parada' com Winter Village (31/12, pedidos até 26/12, com link) e RUN IT TOUR (01/01 e 02/01, em breve), sem botão (" + par + ")");
     if (FOTOS) await painel.screenshot({ path: `${FOTOS}/na-coreia-merch-events-celular.png` }); }
   await page.keyboard.press("End");
   ok(await abas.nth(4).getAttribute("aria-selected") === "true", "a tecla End vai para a última aba");

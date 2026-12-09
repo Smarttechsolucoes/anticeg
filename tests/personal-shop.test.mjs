@@ -106,7 +106,7 @@ test("Na Coreia: abas de 'O que vem por aí' (iguais às modalidades da FAQ, tex
   const por = id => EXPLORAR.find(e => e.id === id);
   assert.match(por("merch-events").resumo, /Encomendas antecipadas de merchs e produtos de shows, eventos, pop-ups e lançamentos/);
   assert.deepEqual(por("merch-events").paradas, { titulo: "Primeira parada:", itens: [
-    { nome: "Winter Village Pop-up Offline", quando: "31/12", obs: "formulário em breve" },
+    { nome: "Winter Village Pop-up Offline", quando: "31/12", obs: "pedidos até 26/12", href: "/na-coreia/winter-village-offline" },
     { nome: "RUN IT TOUR Offline", quando: "01/01 e 02/01", obs: "formulário em breve" },
   ] }, "Merch & Events: primeira parada (texto dela, 08/12)");
   assert.equal(por("merch-events").quando, "Em breve", "continua 'em breve' (ainda sem formulário)");
