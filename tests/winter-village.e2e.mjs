@@ -66,7 +66,7 @@ async function nova(tela, reduzirMovimento = false) {
   ok(/PEDIDOS ATÉ 26\/12/.test(corpo), "faixa 'PEDIDOS ATÉ 26/12' no topo");
   ok(!/preço em breve/.test(corpo) && !/R\$0,00/.test(corpo), "todos os itens têm preço (sem 'preço em breve' nem R$0,00)");
   ok(/R\$105,00/.test(corpo) && /R\$45,00/.test(corpo) && /R\$606,00/.test(corpo), "preços na tela: Secret Ornament R$105, Roll Sticker R$45, Plush Giant R$606");
-  for (const t of ["Encomenda antecipada para a compra presencial no pop-up com a POB OFFLINE, na Coreia.", "Caso o item se esgote, poderá ser direcionado para a compra ONLINE.", "Os itens secret são aleatórios: não dá para escolher o design.", "Forms aberto até o dia 26 de dezembro", "Prazo de pagamento até o dia 28 de dezembro", "Envio Inter e Taxa RF previstos para final de janeiro/início de fevereiro."])
+  for (const t of ["Encomenda antecipada para a compra presencial no pop-up com a POB OFFLINE, na Coreia.", "Caso o item se esgote, poderá ser direcionado para a compra ONLINE.", "Os itens secret são aleatórios: não dá para escolher o design.", "Forms aberto até o dia 26 de dezembro", "Prazo de pagamento até o dia 28 de dezembro", "Envio Inter e Taxa RF previstos para final de janeiro/início de fevereiro.", "POB OFF: gastar aprox. R$200 e ganha 2 photocards ALEATÓRIOS."])
     ok(corpo.toLowerCase().includes(t.toLowerCase()), `aviso na tela: ${t}`);
   // caixa de avisos em verde sólido
   const caixaAviso = await page.evaluate(() => { const t = [...document.querySelectorAll("div")].find(d => d.firstElementChild && /AVISOS IMPORTANTES/.test(d.firstElementChild.textContent) && d.children.length >= 5); return { fundo: getComputedStyle(t).backgroundColor }; });
