@@ -8,7 +8,7 @@ import { POCAMARKET_CFG } from "./pocamarketDados.js";
 export const SITE_BASE = "https://anticeg.vercel.app";
 export const CAMINHO_NA_COREIA = "/na-coreia";
 
-// Bloqueio da página principal (/na-coreia): enquanto for true, só administradoras abrem; as demais pessoas veem "Em breve".
+// Bloqueio da página principal (/na-coreia): enquanto for true, só administradoras abrem; as demais pessoas são mandadas para o início do site, sem ver nada da página.
 // Para liberar de vez: troque a linha por `= false` (nos testes de navegador, VITE_NA_COREIA_ABERTA=true libera sem mexer aqui).
 // Só vale para a página principal: os formulários de dentro (/na-coreia/personal-shop, /pocamarket, /coolhunting, /winter-village-offline) seguem
 // com os links e as regras de cada um. É um bloqueio de tela (a página é só texto público), não uma barreira de segurança.

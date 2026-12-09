@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import "./NaCoreia.css";
 import { NA_COREIA_ITENS, situacaoDoItem, periodoCurto, rotuloCurtoDoItem, EXPLORAR, LINHA_DO_TEMPO, linhaDoTempo, ACOMPANHE, AGENDA_AVISO } from "./naCoreia.js";
 import { FAQ_GRUPOS, buscarNaFaq } from "./naCoreiaFaq.js";
@@ -124,27 +124,11 @@ function Faq() {
   );
 }
 
-// Tela de quem não é administradora enquanto a página principal está bloqueada (NA_COREIA_SO_ADMIN em naCoreia.js).
-export function NaCoreiaEmBreve({ cabecalho }) {
-  return (
-    <>
-    {cabecalho}
-    <div className="nc">
-      <div className="nc-wrap">
-        <section className="nc-hero" aria-labelledby="nc-titulo" data-testid="na-coreia-embreve">
-          <div className="nc-eyebrow">antiCEG ☆ viagem à Coreia</div>
-          <h1 id="nc-titulo">antiCEG<span>Seoul Version</span></h1>
-          <div className="nc-hangul" aria-hidden="true">대한민국 · SEOUL</div>
-          <span className="nc-chip embreve">Em breve</span>
-          <p>Estamos preparando tudo por aqui. As novidades aparecem nesta página e no grupo de avisos da comunidade antiCEG.</p>
-        </section>
-        <footer className="nc-rodape">
-          ANTICEG ☆ NA COREIA · <a href="/" style={{ color: "inherit" }}>VOLTAR AO SITE</a>
-        </footer>
-      </div>
-    </div>
-    </>
-  );
+// Quem não é administradora não vê nada da página enquanto ela está bloqueada (NA_COREIA_SO_ADMIN em naCoreia.js):
+// sem tela, sem título, sem aviso. Volta direto para o início do site (a rota não mostra o nome da página nem diz que ela existe).
+export function NaCoreiaOculta() {
+  useEffect(() => { window.location.replace("/"); }, []);
+  return null;
 }
 
 // Página dos joiners: tudo o que está aberto (ou vai abrir) para compras na Coreia.

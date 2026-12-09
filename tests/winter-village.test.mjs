@@ -68,7 +68,7 @@ test("config: tabela e pasta certas, pagar agora ou depois; ABERTO com pedidos a
   assert.equal(WINTER_VILLAGE_CFG.pagamentoAgora, true);
   assert.equal(WINTER_VILLAGE_CFG.cartaoComprovante, true);
   assert.equal(WINTER_VILLAGE_CFG.rotulosPagamento, undefined, "rótulos padrão: Pagar agora / Pagar depois");
-  assert.equal(WINTER_VILLAGE_CFG.avisos.length, 5, "os 5 avisos do texto dela");
+  assert.equal(WINTER_VILLAGE_CFG.avisos.length, 6, "os 6 avisos do texto dela (o do envio internacional veio em 09/12, depois dos 5 primeiros)");
   assert.ok(WINTER_VILLAGE_CFG.avisos.every(a => typeof a === "string"));
   const avisos = WINTER_VILLAGE_CFG.avisos.join(" | ").split("**").join("");
   assert.match(avisos, /Encomenda antecipada para a compra presencial no pop-up com a POB OFFLINE, na Coreia\./);
@@ -76,6 +76,7 @@ test("config: tabela e pasta certas, pagar agora ou depois; ABERTO com pedidos a
   assert.match(avisos, /Os itens Secret são aleatórios: não dá para escolher o design\./);
   assert.match(avisos, /Forms aberto até o dia 26 de dezembro/);
   assert.match(avisos, /Prazo de pagamento até o dia 28 de dezembro/);
+  assert.ok(avisos.includes("Envio Inter e Taxa RF previstos para final de janeiro/início de fevereiro."));
 });
 
 test("SQL: cria a tabela fechada e entra na lista de lojas da função; histórico 'Meus forms' lê a mesma tabela", () => {
