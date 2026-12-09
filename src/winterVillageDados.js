@@ -86,6 +86,7 @@ export const WINTER_VILLAGE_CFG = {
     "Os itens **Secret** são aleatórios: não dá para escolher o design.",
     "Forms aberto até o dia **26 de dezembro**.",
     "Prazo de pagamento até o dia **28 de dezembro**.",
+    "Envio Inter e Taxa RF previstos para **final de janeiro/início de fevereiro**.",
   ],
 };
 
