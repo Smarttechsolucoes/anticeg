@@ -6,6 +6,7 @@ import { criarPedidoLoja, JOINERS_AUTH_ATIVO } from "./joinerAuth.js";
 import { tabelaQ4, tabelaPublica, meusIdsFechados } from "./pedidosFechados.js";
 import { SMOLMERCH_PRODUTOS, SMOLMERCH_OPCOES, SMOLMERCH_CFG, fmtReais, foto } from "./smolmerchDados.js";
 import { estiloDoTema, BARRA_DO_SITE } from "./temaForm.js";
+import Neve from "./Neve.jsx";
 
 const mono = "'DM Mono',monospace";
 
@@ -397,6 +398,7 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
   return (
     <div style={{ minHeight: interno ? 0 : "100vh", background: "var(--bg)", color: "var(--offwhite)", display: "flex", flexDirection: "column", alignItems: "center", padding: interno ? "28px 16px 80px" : "40px 16px 80px", ...estiloDoTema(cfg.tema) }}>
       {cfg.tema && <div aria-hidden="true" style={{ position: "fixed", inset: 0, zIndex: -1, background: cfg.tema.fundo }} />}
+      {cfg.neve && <Neve />}   {/* cfg.neve: neve caindo por cima do fundo (só enfeite; não recebe clique) */}
       {lightbox && (
         <div onClick={() => setLightbox(null)} style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,.85)", zIndex: 999, display: "flex", alignItems: "center", justifyContent: "center", cursor: "zoom-out" }}>
           <img src={lightbox} alt="produto" style={{ maxWidth: "92vw", maxHeight: "90vh", borderRadius: 8, objectFit: "contain" }} />
@@ -404,8 +406,8 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
       )}
       {seletor && (() => {
         const ps = seletor;
-        const precos = ps.opcoes.map(o => o.preco);
-        const min = Math.min(...precos), max = Math.max(...precos);
+        const precos = ps.opcoes.map(o => o.preco).filter(v => typeof v === "number");   // preço indefinido (null) não entra: sem nenhum, aparece "preço em breve" e não R$0,00
+        const min = precos.length ? Math.min(...precos) : null, max = precos.length ? Math.max(...precos) : null;
         return (
           <div onClick={() => setSeletor(null)} style={{ position: "fixed", inset: 0, zIndex: 9999, background: "var(--sm-veu, rgba(0,0,0,.9))", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, overflowY: "auto" }}>
             <div onClick={e => e.stopPropagation()} style={{ maxWidth: 440, width: "100%", maxHeight: "92vh", overflowY: "auto", background: "var(--sm-modal, #111)", border: "1px solid var(--sm-t10, rgba(245,240,232,.1))", borderRadius: 14, padding: 16 }}>
@@ -482,7 +484,7 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
         </div>
 
         {cfg.avisoDestaque && !encerrado && (
-          <div role="note" style={{ background: "rgba(255,214,0,.14)", border: "1px solid rgba(255,214,0,.65)", borderRadius: 10, padding: "14px 16px", marginTop: -14, marginBottom: 28, fontSize: 13, lineHeight: 1.6, fontWeight: 700, color: "#FFD84D" }}>
+          <div role="note" style={{ background: "rgba(255,214,0,.14)", border: "1px solid rgba(255,214,0,.65)", borderRadius: 10, padding: "14px 16px", marginTop: -14, marginBottom: 28, fontSize: 13, lineHeight: 1.6, fontWeight: 700, color: "var(--sm-destaque, #FFD84D)" }}>
             ☆ {cfg.avisoDestaque}
           </div>
         )}
@@ -587,8 +589,8 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
                     <CabProduto p={p} fotoDe={fotoDe} grande={!!cfg.fotoGrande} onZoom={setLightbox} compacto={(cfg.colunas || 1) > 1} />
                     {(cfg.colunas || 1) > 1 && p.opcoes.length > 1 ? (() => {
                       const n = p.opcoes.reduce((t, o) => t + (qtds[o.id] || 0), 0);
-                      const precos = p.opcoes.map(o => o.preco);
-                      const min = Math.min(...precos), max = Math.max(...precos);
+                      const precos = p.opcoes.map(o => o.preco).filter(v => typeof v === "number");   // preço indefinido (null) não entra: sem nenhum, aparece "preço em breve" e não R$0,00
+                      const min = precos.length ? Math.min(...precos) : null, max = precos.length ? Math.max(...precos) : null;
                       return (
                         <div style={{ padding: "2px 8px 10px", display: "flex", flexDirection: "column", gap: 8 }}>
                           <div style={{ fontFamily: mono, fontSize: 13, fontWeight: 700, color: "var(--verde)", letterSpacing: "0.5px" }}>{min === max ? fmtReais(min) : `a partir de ${fmtReais(min)}`}</div>
