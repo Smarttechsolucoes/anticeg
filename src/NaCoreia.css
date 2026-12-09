@@ -40,6 +40,8 @@
 .nc-glifo { font-size: 22px; line-height: 1; color: var(--c); text-align: center; }
 .nc-aba-tit { font-family: 'Bebas Neue', sans-serif; font-size: 24px; letter-spacing: .03em; line-height: 1.05; }
 .nc-chip.mini { align-self: center; }
+.nc-hero .nc-chip { display: inline-block; position: relative; z-index: 1; margin: 0 0 14px; }
+.nc-bloqueio { margin: 0 0 14px; padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(255,209,102,.55); background: rgba(255,209,102,.12); color: #FFD166; font-family: 'DM Mono', monospace; font-size: 11px; line-height: 1.6; }
 .nc-painel { min-height: 440px; padding: 22px 24px 24px; background: #211b15; border: 1px solid rgba(245,240,232,.14); border-top: 6px solid var(--c); border-radius: 18px; box-shadow: 6px 6px 0 var(--c); animation: nc-entra .28s ease; }
 .nc-painel-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .nc-glifo.grande { font-size: 30px; }

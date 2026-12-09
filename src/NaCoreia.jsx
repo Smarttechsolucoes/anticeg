@@ -124,10 +124,33 @@ function Faq() {
   );
 }
 
+// Tela de quem não é administradora enquanto a página principal está bloqueada (NA_COREIA_SO_ADMIN em naCoreia.js).
+export function NaCoreiaEmBreve({ cabecalho }) {
+  return (
+    <>
+    {cabecalho}
+    <div className="nc">
+      <div className="nc-wrap">
+        <section className="nc-hero" aria-labelledby="nc-titulo" data-testid="na-coreia-embreve">
+          <div className="nc-eyebrow">antiCEG ☆ viagem à Coreia</div>
+          <h1 id="nc-titulo">antiCEG<span>Seoul Version</span></h1>
+          <div className="nc-hangul" aria-hidden="true">대한민국 · SEOUL</div>
+          <span className="nc-chip embreve">Em breve</span>
+          <p>Estamos preparando tudo por aqui. As novidades aparecem nesta página e no grupo de avisos da comunidade antiCEG.</p>
+        </section>
+        <footer className="nc-rodape">
+          ANTICEG ☆ NA COREIA · <a href="/" style={{ color: "inherit" }}>VOLTAR AO SITE</a>
+        </footer>
+      </div>
+    </div>
+    </>
+  );
+}
+
 // Página dos joiners: tudo o que está aberto (ou vai abrir) para compras na Coreia.
 // Os textos e as abas vêm de naCoreia.js; `agora` só existe para os testes simularem a data.
 // `cabecalho` = a barra do topo e as abas do painel (CabecalhoSite), montada pelo App com o usuário logado.
-export function NaCoreiaPage({ agora, cabecalho }) {
+export function NaCoreiaPage({ agora, cabecalho, avisoBloqueio = false }) {
   const hoje = agora || new Date();
 
   return (
@@ -135,6 +158,7 @@ export function NaCoreiaPage({ agora, cabecalho }) {
     {cabecalho}
     <div className="nc">
       <div className="nc-wrap">
+        {avisoBloqueio && <p className="nc-bloqueio" role="note" data-testid="na-coreia-bloqueio">🔒 Página bloqueada: só administradoras veem esta página por enquanto. As demais pessoas veem "Em breve".</p>}
         <section className="nc-hero" aria-labelledby="nc-titulo">
           <div className="nc-eyebrow">antiCEG ☆ viagem à Coreia</div>
           <h1 id="nc-titulo">antiCEG<span>Seoul Version</span></h1>

@@ -12,10 +12,10 @@ import { PromoMakestarFormPage } from "./PromoMakestar.jsx";
 import { PersonalShopFormPage } from "./PersonalShop.jsx";
 import { PocamarketFormPage } from "./Pocamarket.jsx";
 import { AdminCoreia } from "./AdminCoreia.jsx";
-import { NaCoreiaPage } from "./NaCoreia.jsx";
+import { NaCoreiaPage, NaCoreiaEmBreve } from "./NaCoreia.jsx";
 import { CoolhuntingPage } from "./Coolhunting.jsx";
 import { COOLHUNTING_CFG } from "./coolhuntingDados.js";
-import { CAMINHO_NA_COREIA, ehCaminho } from "./naCoreia.js";
+import { CAMINHO_NA_COREIA, ehCaminho, NA_COREIA_SO_ADMIN, naCoreiaVisivel } from "./naCoreia.js";
 import { MAKESTAR_GRUPOS, MAKESTAR_CFG, makestarLinhas } from "./promoMakestarDados.js";
 import { PROMO_50_MURCEKALY_PRODUTOS, PROMO_50_MURCEKALY_CFG, PROMO_50_MURCEKALY_FAIXA, fotoP50 } from "./promo50MurcekalyDados.js";
 import { WBF_PRODUTOS, WBF_CFG, fotoWbf } from "./weverseBlackFridayDados.js";
@@ -28906,7 +28906,10 @@ function AppPrincipal() {
   if (ehCaminho(window.location.pathname, "/na-coreia/pocamarket")) return <ExigeContaAtiva><PocamarketFormPage cabecalho={<CabecalhoSite usuario={user} ehAdmin={isAdminUser(user)} onlineUsers={onlineUsers} onSair={handleLogout} />} /></ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, COOLHUNTING_CFG.caminho)) return <ExigeContaAtiva><CoolhuntingPage meuCog={user?.cog} ehAdmin={isAdminUser(user)} cabecalho={<CabecalhoSite usuario={user} ehAdmin={isAdminUser(user)} onlineUsers={onlineUsers} onSair={handleLogout} />} /></ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, "/wrapped")) return <ExigeContaAtiva><Suspense fallback={null}><WrappedPage carregarBadges={badgesParaWrapped} /></Suspense></ExigeContaAtiva>;
-  if (ehCaminho(window.location.pathname, CAMINHO_NA_COREIA)) return <ExigeContaAtiva><NaCoreiaPage cabecalho={<CabecalhoSite usuario={user} ehAdmin={isAdminUser(user)} onlineUsers={onlineUsers} onSair={handleLogout} />} /></ExigeContaAtiva>;
+  if (ehCaminho(window.location.pathname, CAMINHO_NA_COREIA)) {
+    const cabecalhoNC = <CabecalhoSite usuario={user} ehAdmin={isAdminUser(user)} onlineUsers={onlineUsers} onSair={handleLogout} />;
+    return <ExigeContaAtiva>{naCoreiaVisivel(isAdminUser(user)) ? <NaCoreiaPage cabecalho={cabecalhoNC} avisoBloqueio={NA_COREIA_SO_ADMIN} /> : <NaCoreiaEmBreve cabecalho={cabecalhoNC} />}</ExigeContaAtiva>;
+  }
   if (window.location.pathname === "/promo-murce-50") return <ExigeContaAtiva><SmolMerchFormPage pixKey={PIX_KEY} cfg={PROMO_MURCE_50_CFG} produtos={PROMO_MURCE_50_PRODUTOS} fotoDe={fotoPm} /></ExigeContaAtiva>;
   if (window.location.pathname === "/murce-itens" && !user) return <ExigeContaAtiva><SmolMerchFormPage pixKey={PIX_KEY} cfg={PHOTOCARD_CFG} produtos={PHOTOCARD_PRODUTOS_ABERTOS} fotoDe={fotoPc} /></ExigeContaAtiva>;
   if (window.location.pathname === "/popup-this-that") return <ExigeContaAtiva><PopupThisAndThatPage /></ExigeContaAtiva>;
