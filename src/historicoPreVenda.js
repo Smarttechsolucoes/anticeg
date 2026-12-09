@@ -56,6 +56,8 @@ export const FORMS_PREVENDA = [
     linhas: p => lista(p.itens).map(i => itemQtd(i.produto, i.qtd, i.opcao)) },
   { chave: "skzoo-bubble", rotulo: "SKZOO INSIDE BUBBLE", tabela: "pedidos_skzoo_bubble", dono: ["email", "social"],
     linhas: p => lista(p.itens).map(i => itemQtd(i.produto, i.qtd, i.opcao)) },
+  { chave: "winter-village", rotulo: "WINTER VILLAGE POP-UP OFFLINE", tabela: "pedidos_winter_village", dono: ["email", "social"],
+    linhas: p => lista(p.itens).map(i => itemQtd(i.produto, i.qtd, i.opcao)) },
   { chave: "bazaar-v", rotulo: "BAZAAR · V", tabela: "pedidos_bazaar_v", dono: ["email", "social"],
     linhas: p => [cap("Versão A", p.capa_a), cap("Versão B", p.capa_b), cap("Versão C", p.capa_c), cap("Versão D", p.capa_d), cap("Versão E", p.capa_e), cap("Versão F", p.capa_f)].filter(Boolean) },
   { chave: "personal-shop", rotulo: "PERSONAL SHOPPER · COREIA", tabela: "pedidos_personal_shop", dono: ["email", "social"],

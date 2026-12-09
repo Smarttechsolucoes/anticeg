@@ -14,6 +14,18 @@ export const BARRA_DO_SITE = {
 
 export function estiloDoTema(tema) {
   if (!tema) return null;
+  // tema.escuro: fundo escuro/colorido (ex.: verde) com o visual escuro padrão do formulário; só clareia os quadros e troca a cor do preço
+  if (tema.escuro) {
+    const escuro = {
+      colorScheme: "dark",
+      background: "transparent",
+      "--verde": tema.preco,
+      "--sm-f03": "rgba(255,255,255,.1)", "--sm-f04": "rgba(255,255,255,.1)", "--sm-f05": "rgba(255,255,255,.13)", "--sm-f06": "rgba(255,255,255,.16)",
+    };
+    // os textos pequenos foram feitos para fundo quase preto: sobre um fundo colorido ficam apagados, então ganham força (linhas e realces até 20% só um pouco)
+    for (const p of ALFAS) escuro[`--sm-t${String(p).padStart(2, "0")}`] = `rgba(245,240,232,${Number((p <= 20 ? (p * 1.3) / 100 : Math.min(1, p / 100 + 0.4)).toFixed(3))})`;
+    return escuro;
+  }
   const estilo = {
     colorScheme: "light",
     background: "transparent",          // o degradê fica numa camada fixa atrás (funciona também no iPhone)
@@ -23,7 +35,7 @@ export function estiloDoTema(tema) {
     // quadros brancos sobre o degradê
     "--sm-f03": "rgba(255,255,255,.9)", "--sm-f04": "rgba(255,255,255,.9)", "--sm-f05": "rgba(255,255,255,.9)", "--sm-f06": "#fff",
     "--sm-aviso": "rgba(255,255,255,.9)", "--sm-modal": "#fff", "--sm-veu": "rgba(63,49,80,.6)",
-    "--sm-erro": "#a3160e", "--sm-zap": "#0f7a39",
+    "--sm-erro": "#a3160e", "--sm-zap": "#0f7a39", "--sm-destaque": "#6b4400",
   };
   for (const p of ALFAS) {
     // até 20% são linhas e realces; acima disso é texto, que precisa de mais força num fundo claro
