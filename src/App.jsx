@@ -38,7 +38,7 @@ import { PHOTOCARD_PRODUTOS, PHOTOCARD_PRODUTOS_ABERTOS, PHOTOCARD_CFG, fotoPc }
 import { lerPlanilha } from "./csvSimples.js";
 import AvisoPendenciasSite from "./AvisoPendenciasSite.jsx";
 import { diasAtraso, diasCobradosMulta, multaDoItem, isentoMulta, vencimentoDaMulta, diasParaVencer, temDescontoMulta, MULTA_DESCONTO } from "./multa.js";
-import { casadorDeDemandas } from "./demandaItem.js";
+import { casadorDeDemandas, estadoDosPagamentos } from "./demandaItem.js";
 import { BottomNav, CabecalhoSite } from "./NavegacaoSite.jsx";
 import { JoinerAtivacaoGate, AreaProtegida, ExigeContaAtiva, RecuperacaoSenhaGate, DefinirSenhaPorCodigo, TrocarSenhaJoiner, AvisoAjudaPerfil, AtivacaoPorEmail } from "./JoinerAuth.jsx";
 import { enviarComprovante as enviarArquivoSeguro, abrirComprovante, resolverComprovantesNoHtml, useUrlComprovante } from "./comprovantes.js";
@@ -2189,24 +2189,9 @@ function MasterlistTab({ user, itens, onLogin, pushAtivos = [], pendingReportIds
     supabase.from("pagamento_demandas").select("itens, status").eq("joiner_cog", user.cog)
       .then(({ data }) => {
         if (!data) return;
-        const map = {};
-        const confirm = {};
-        // cada item da demanda vale para a própria linha; só casa por ceg+nome se o id mudou no sync (src/demandaItem.js, igual à aba Pagamentos)
-        const casa = casadorDeDemandas(itens || []);
-        data.forEach(d => {
-          (d.itens || []).forEach(it => {
-            const ids = new Set([it.id, ...(itens || []).filter(m => casa(m, it)).map(m => m.id)]);
-            ids.forEach(id => {
-              if (!map[id] || (d.status === "em_analise" && map[id] !== "pago")) map[id] = d.status;
-              if (d.status === "pago") {
-                if (!confirm[id]) confirm[id] = {};
-                if (Number(it.valor_item  || 0) > 0) confirm[id].item  = true;
-                if (Number(it.frete_inter || 0) > 0) confirm[id].frete = true;
-                if (Number(it.taxa_rf     || 0) > 0) confirm[id].rf    = true;
-              }
-            });
-          });
-        });
+        // cada item da demanda vale para a própria linha; só casa por ceg+nome se o id mudou no sync (src/demandaItem.js, igual à aba Pagamentos).
+        // "pago" vale mais que "em análise" e demanda rejeitada não marca a linha (o resultado não depende da ordem em que o banco devolve as demandas)
+        const { map, confirm } = estadoDosPagamentos(data, itens || []);
         setPagDemandaMap(map);
         setPagConfirmMap(confirm);
         setPagConfirmLoaded(true);
