@@ -22,6 +22,8 @@ export function estiloDoTema(tema) {
       "--verde": tema.preco,
       "--sm-f03": "rgba(255,255,255,.1)", "--sm-f04": "rgba(255,255,255,.1)", "--sm-f05": "rgba(255,255,255,.13)", "--sm-f06": "rgba(255,255,255,.16)",
     };
+    // tema.aviso (opcional): a caixa de AVISOS IMPORTANTES vira um quadro de cor sólida, com título claro (o laranja não lê bem sobre o verde)
+    if (tema.aviso) Object.assign(escuro, { "--sm-aviso": tema.aviso, "--sm-aviso-borda": "rgba(255,255,255,.35)", "--sm-aviso-titulo": "#FFE27A" });
     // os textos pequenos foram feitos para fundo quase preto: sobre um fundo colorido ficam apagados, então ganham força (linhas e realces até 20% só um pouco)
     for (const p of ALFAS) escuro[`--sm-t${String(p).padStart(2, "0")}`] = `rgba(245,240,232,${Number((p <= 20 ? (p * 1.3) / 100 : Math.min(1, p / 100 + 0.4)).toFixed(3))})`;
     return escuro;

@@ -1,4 +1,4 @@
-// Teste de navegador do formulário WINTER VILLAGE POP-UP OFFLINE (/na-coreia/winter-village-offline). API SIMULADA (Playwright): NÃO toca no Supabase real, nada é enviado.
+// Teste de navegador do formulário WINTER VILLAGE POP-UP OFFLINE (/na-coreia/winter-village-offline), já ABERTO (pedidos até 26/12, pagamento até 28/12). API SIMULADA (Playwright): NÃO toca no Supabase real, nada é enviado.
 // Uso: node tests/winter-village.e2e.mjs [pasta-para-capturas-de-tela]
 import { chromium } from "playwright";
 import { createServer } from "vite";
@@ -51,18 +51,33 @@ async function nova(tela, reduzirMovimento = false) {
   const { ctx, page, reg, erros } = await nova({ width: 390, height: 844 });
   const corpo = (await page.locator("body").innerText()).replace(/\s+/g, " ");
   ok(await page.getByAltText("Winter Village Pop-up Offline").isVisible(), "a arte do evento aparece no lugar do título");
-  ok(/SKZ x SKZOO Pop-up Store/.test(corpo) && /31\/12/.test(corpo), "subtítulo com o evento e a data da compra presencial");
+  ok(/SKZ x SKZOO Pop-up Store · RUN IT & STAY in Winter Village · compra presencial OFFLINE/.test(corpo), "subtítulo: evento e 'compra presencial OFFLINE'");
   const imgs = await page.locator("img[src^='/winter-village/']").count();
   ok(imgs >= 23, `capa + 22 fotos de produto carregadas (${imgs})`);
   const quebradas = await page.evaluate(() => [...document.images].filter(i => i.src.includes("/winter-village/") && i.complete && i.naturalWidth === 0).map(i => i.src));
   ok(quebradas.length === 0, "nenhuma foto quebrada" + (quebradas.length ? ": " + quebradas.join(", ") : ""));
+  // as fotos dos produtos são todas em quadrado: nomes e preços das duas colunas ficam alinhados
+  const caixas = await page.evaluate(() => [...document.images].filter(i => i.src.includes("/winter-village/") && !i.src.endsWith("capa.jpg") && !i.src.endsWith("pob-offline.jpg") && i.alt !== "Winter Village Pop-up Offline").map(i => { const r = i.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top + window.scrollY), w: Math.round(r.width), h: Math.round(r.height) }; }));
+  const linhas = {}; for (const c of caixas) (linhas[c.y] ||= []).push(c);
+  ok(caixas.length === 22 && caixas.every(c => Math.abs(c.w - c.h) <= 1), `as 22 fotos de produto ficam em quadrado (${caixas.length})`);
+  ok(Object.values(linhas).every(l => l.length === 2 && l[0].h === l[1].h), "cada linha tem 2 cards com a foto na mesma altura (nomes alinhados)");
   for (const nome of ["SKZOO Plush Giant Ver.", "SKZOO Secret Ornament", "SKZOO Music Box", "SKZOO Reusable Bag XL", "SKZOO Pajama Robe"]) ok(corpo.includes(nome), `produto na tela: ${nome}`);
-  ok(/O formulário ainda não está aberto para pedidos/.test(corpo), "aviso em destaque: formulário ainda não aberto");
+  ok(!/ainda não está aberto/i.test(corpo) && !/AINDA NÃO DISPONÍVEL/.test(corpo), "formulário aberto: sem o aviso amarelo de 'ainda não aberto'");
+  ok(/PEDIDOS ATÉ 26\/12/.test(corpo), "faixa 'PEDIDOS ATÉ 26/12' no topo");
   ok(!/preço em breve/.test(corpo) && !/R\$0,00/.test(corpo), "todos os itens têm preço (sem 'preço em breve' nem R$0,00)");
   ok(/R\$105,00/.test(corpo) && /R\$45,00/.test(corpo) && /R\$606,00/.test(corpo), "preços na tela: Secret Ornament R$105, Roll Sticker R$45, Plush Giant R$606");
-  ok(/Encomenda antecipada/.test(corpo) && /não garante/.test(corpo), "avisos: encomenda antecipada e sem garantia de compra");
-  const botao = page.getByRole("button", { name: /AINDA NÃO DISPONÍVEL/ });
-  ok(await botao.isVisible() && await botao.isDisabled(), "botão de envio: AINDA NÃO DISPONÍVEL e desligado");
+  for (const t of ["Encomenda antecipada para a compra presencial no pop-up com a POB OFFLINE, na Coreia.", "Caso o item se esgote, poderá ser direcionado para a compra ONLINE.", "Os itens secret são aleatórios: não dá para escolher o design.", "Forms aberto até o dia 26 de dezembro", "Prazo de pagamento até o dia 28 de dezembro"])
+    ok(corpo.toLowerCase().includes(t.toLowerCase()), `aviso na tela: ${t}`);
+  // caixa de avisos em verde sólido
+  const caixaAviso = await page.evaluate(() => { const t = [...document.querySelectorAll("div")].find(d => d.firstElementChild && /AVISOS IMPORTANTES/.test(d.firstElementChild.textContent) && d.children.length >= 5); return { fundo: getComputedStyle(t).backgroundColor }; });
+  ok(caixaAviso.fundo === "rgb(8, 133, 89)", `avisos: fundo verde sólido (${caixaAviso.fundo})`);
+  // POB OFFLINE: a arte aparece abaixo dos avisos
+  const pob = page.getByTestId("pob");
+  ok(await pob.isVisible() && /POB OFFLINE/.test(await pob.innerText()), "POB OFFLINE: título aparece");
+  ok(await pob.locator("img").evaluate(i => i.complete && i.naturalWidth > 300 && i.src.endsWith("/winter-village/pob-offline.jpg")), "POB OFFLINE: a imagem carrega");
+  if (TELAS) { await page.screenshot({ path: `${TELAS}/winter-village-celular-abertura.png` }); await pob.scrollIntoViewIfNeeded(); await page.waitForTimeout(300); await page.screenshot({ path: `${TELAS}/winter-village-celular-pob.png` }); await page.evaluate(() => window.scrollTo(0, 0)); }
+  const botao = page.getByRole("button", { name: /CONFIRMAR PEDIDO/ });
+  ok(await botao.isVisible() && await botao.isDisabled(), "botão de envio: CONFIRMAR PEDIDO, desligado enquanto não há item");
   // seletor de membro de um produto com 8 opções
   await page.getByRole("button", { name: /ESCOLHER MEMBRO/ }).first().click(); await page.waitForTimeout(300);
   const janela = (await page.locator("body").innerText()).replace(/\s+/g, " ");
@@ -77,18 +92,32 @@ async function nova(tela, reduzirMovimento = false) {
   const comCarrinho = (await page.locator("body").innerText()).replace(/\s+/g, " ");
   const totalVisto = /Total a pagar[^R]{0,40}R\$[\d.,]+/.exec(comCarrinho);
   ok(/Total a pagar · 3 unidades R\$255,00/.test(comCarrinho), "total do carrinho: 2 × R$105 + R$45 = R$255,00" + (totalVisto ? ` (visto: ${totalVisto[0]})` : " (total não apareceu)"));
-  ok(await page.getByRole("button", { name: /AINDA NÃO DISPONÍVEL/ }).isDisabled(), "com itens no carrinho o botão de enviar continua desligado");
+  ok(await page.getByRole("button", { name: /CONFIRMAR PEDIDO/ }).isEnabled(), "com itens no carrinho o botão de enviar liga");
   if (TELAS) {
     await page.screenshot({ path: `${TELAS}/winter-village-celular-topo.png` }); await page.screenshot({ path: `${TELAS}/winter-village-celular-tudo.png`, fullPage: true });
+    // a linha das bolsas (fotos de formatos diferentes), para conferir o alinhamento
+    await page.getByText("SKZOO Laptop Pouch", { exact: true }).scrollIntoViewIfNeeded(); await page.evaluate(() => window.scrollBy(0, -260)); await page.waitForTimeout(300);
+    await page.screenshot({ path: `${TELAS}/winter-village-celular-bolsas.png` });
     // o fim do formulário (resumo, pagamento e botão), onde há mais texto pequeno
-    await page.getByRole("button", { name: /AINDA NÃO DISPONÍVEL/ }).scrollIntoViewIfNeeded(); await page.waitForTimeout(300);
+    await page.getByRole("button", { name: /CONFIRMAR PEDIDO/ }).scrollIntoViewIfNeeded(); await page.waitForTimeout(300);
     await page.screenshot({ path: `${TELAS}/winter-village-celular-fim.png` });
     await page.evaluate(() => window.scrollBy(0, -800)); await page.waitForTimeout(300);
     await page.screenshot({ path: `${TELAS}/winter-village-celular-fim2.png` });
   }
-  // o site em si grava a presença da conta (PATCH joiners); o que não pode existir é qualquer escrita de pedido
+  // pagar depois: o texto mostra o prazo de 28 de dezembro, o pedido sai para a tabela certa com o total certo e a tela de sucesso repete o prazo
+  await page.getByRole("button", { name: "Pagar depois" }).click(); await page.waitForTimeout(200);
+  const textoDepois = (await page.locator("body").innerText()).replace(/\s+/g, " ");
+  ok(/Seu pedido será registrado sem pagamento agora\. O prazo de pagamento é até 28 de dezembro\./.test(textoDepois), "pagar depois: o texto mostra o prazo de pagamento (28 de dezembro)");
+  await page.getByRole("button", { name: /CONFIRMAR PEDIDO/ }).click(); await page.waitForTimeout(600);
+  const enviado = reg.pedidos[0];
+  ok(reg.pedidos.length === 1 && enviado.p_tabela === "pedidos_winter_village", "o pedido foi enviado uma vez, para pedidos_winter_village (API simulada)");
+  ok(enviado?.p_dados.valor_total === 255 && enviado.p_dados.qtd_total === 3 && enviado.p_dados.forma_pagamento === "depois" && enviado.p_dados.status === "pendente", "pedido: 3 unidades, R$255, pagar depois, pendente");
+  ok(enviado?.p_dados.itens.some(i => i.produto === "SKZOO Secret Ornament" && i.qtd === 2 && i.preco === 105) && enviado.p_dados.itens.some(i => i.produto === "SKZOO Roll Sticker" && i.qtd === 1 && i.preco === 45), "pedido: 2 × Secret Ornament (R$105) e 1 × Roll Sticker (R$45)");
+  const sucesso = (await page.locator("body").innerText()).replace(/\s+/g, " ");
+  ok(/Pedido registrado!/.test(sucesso) && /O pagamento precisa ser feito até 28 de dezembro/.test(sucesso), "tela de sucesso repete o prazo de pagamento");
+  // o site em si grava a presença da conta (PATCH joiners); o único outro envio permitido é o pedido (feito pela função do banco)
   const escritasDePedido = reg.escritas.filter(e => !/^PATCH joiners$/.test(e));
-  ok(escritasDePedido.length === 0 && reg.pedidos.length === 0, "nenhum pedido foi enviado ao banco (API simulada)" + (escritasDePedido.length ? ": " + escritasDePedido.join(", ") : ""));
+  ok(escritasDePedido.length === 0, "nenhuma outra escrita no banco além do pedido (API simulada)" + (escritasDePedido.length ? ": " + escritasDePedido.join(", ") : ""));
   ok(!erros.length, "sem erro de página (celular)" + (erros.length ? ": " + erros.join(" | ") : "")); await ctx.close();
 }
 
@@ -120,7 +149,7 @@ async function nova(tela, reduzirMovimento = false) {
 {
   const { ctx, page, erros } = await nova({ width: 1280, height: 900 });
   if (TELAS) await page.screenshot({ path: `${TELAS}/winter-village-pc-topo.png` });
-  ok(await page.getByRole("button", { name: /AINDA NÃO DISPONÍVEL/ }).isDisabled(), "computador: botão desligado");
+  ok(await page.getByRole("button", { name: /CONFIRMAR PEDIDO/ }).isDisabled(), "computador: botão desligado até escolher um item");
   ok(!erros.length, "sem erro de página (computador)"); await ctx.close();
 }
 

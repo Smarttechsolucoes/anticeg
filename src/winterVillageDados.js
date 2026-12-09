@@ -1,8 +1,8 @@
 // ── Formulário Winter Village Pop-up Offline (/na-coreia/winter-village-offline) ─────────────────────
-// SKZ x SKZOO POP-UP STORE · RUN IT & STAY in Winter Village. Compra presencial na Coreia em 31/12/2026
+// SKZ x SKZOO POP-UP STORE · RUN IT & STAY in Winter Village. Compra presencial OFFLINE na Coreia em 31/12/2026
 // (primeira parada do Merch & Events). Lineup, nomes e tipos enviados pela dona; fotos em public/winter-village/.
 // Preços em reais (já convertidos), enviados pela dona em 09/12, na ordem da lista de produtos abaixo. Sem frete informado.
-// O formulário segue bloqueado (cfg.bloqueado) até os prazos e as regras de pagamento entrarem aqui.
+// Aberto em 09/12 (prazos da dona): pedidos até 26/12 e pagamento até 28/12.
 // Usa o mesmo formulário e o mesmo painel dos outros forms de loja (SmolMerchFormPage / AdminSmolMerch).
 export const fotoWv = arq => `/winter-village/${encodeURIComponent(arq)}`;
 
@@ -56,30 +56,36 @@ export const WINTER_VILLAGE_PRODUTOS = [
 
 export const WINTER_VILLAGE_CFG = {
   tabela: "pedidos_winter_village", pasta: "winter-village", produto: "WINTER VILLAGE POP-UP OFFLINE",
-  titulo: "Winter Village Pop-up Offline", sub: "SKZ x SKZOO Pop-up Store · RUN IT & STAY in Winter Village · compra presencial em 31/12",
+  titulo: "Winter Village Pop-up Offline", sub: "SKZ x SKZOO Pop-up Store · RUN IT & STAY in Winter Village · compra presencial OFFLINE",
   capa: "capa.jpg",              // a arte do evento entra no lugar do título escrito
   // fundo verde (o verde das fotos do evento), com neve caindo por cima (ver temaForm.js e Neve.jsx)
-  tema: { escuro: true, fundo: "linear-gradient(180deg,#0f7a52 0%,#0b6444 45%,#07452f 100%)", preco: "#a6f2c9" },
+  // aviso = a caixa de AVISOS IMPORTANTES em verde sólido (o verde de fundo das fotos)
+  tema: { escuro: true, fundo: "linear-gradient(180deg,#0f7a52 0%,#0b6444 45%,#07452f 100%)", preco: "#a6f2c9", aviso: "#088559" },
   neve: true,
-  // true = "em breve": a página mostra os itens e os preços, mas não aceita pedido. Trocar para false quando os prazos e o pagamento forem definidos.
-  bloqueado: true,
-  // ainda sem prazo: quando definir, preencher deadline (fim dos pedidos), pedidosAte e pagarAte (texto do prazo de pagamento)
-  deadline: null, pedidosAte: null, pagarAte: null,
+  // true = "em breve": a página mostra os itens e os preços, mas não aceita pedido.
+  bloqueado: false,
+  // pedidos até o fim do dia 26/12; pagamento até 28/12 (horário de Brasília)
+  deadline: new Date("2026-12-26T23:59:59-03:00"), pedidosAte: "26/12", pagarAte: "28 de dezembro",
   cabecalho: true,               // barra ANTICEG no topo
   dadosTravados: true,           // joiner cadastrada: dados do cadastro travados, com o botão "Editar"
   colunas: 2,                    // produtos em duas colunas; membro/versão numa janela
-  fotoGrande: true,
+  fotoGrande: true, fotoQuadrada: "#088559", // foto em quadrado (a cor é o verde de fundo das fotos): nomes e preços ficam alinhados entre as duas colunas
   resumoPedido: true,            // lista o que foi marcado antes de pagar
   itensComFoto: true,            // painel admin: visão por item, para fazer a compra
   grupoWhatsapp: null,           // grupo da comunidade (botão na tela de confirmação), quando houver
   pagamentoAgora: true,          // duas opções: pagar agora (PIX ou cartão, com comprovante) ou pagar depois
   cartaoComprovante: true,       // cartão: paga no link e anexa o comprovante
-  avisoDestaque: "O formulário ainda não está aberto para pedidos. Os prazos serão divulgados em breve.",
+  // POB OFFLINE: arte enviada pela dona (os photocards do pop-up), mostrada abaixo dos avisos
+  pob: { titulo: "POB OFFLINE", foto: "pob-offline.jpg" },
+  textoDepois: "Seu pedido será registrado sem pagamento agora. O prazo de pagamento é até **28 de dezembro**.",
+  sucessoDepois: "Avisaremos como pagar. O pagamento precisa ser feito até 28 de dezembro.",
   // **texto** = negrito
   avisos: [
-    "Encomenda antecipada para a compra **presencial** no pop-up, em **31 de dezembro**, na Coreia.",
-    "A encomenda **não garante** o produto: as compras dependem do estoque, dos limites de aquisição e das condições do evento.",
+    "Encomenda antecipada para a compra **presencial** no pop-up com a **POB OFFLINE**, na Coreia.",
+    "Caso o item se esgote, poderá ser direcionado para a compra **ONLINE**.",
     "Os itens **Secret** são aleatórios: não dá para escolher o design.",
+    "Forms aberto até o dia **26 de dezembro**.",
+    "Prazo de pagamento até o dia **28 de dezembro**.",
   ],
 };
 

@@ -52,14 +52,30 @@ test("preços: os 22 valores enviados pela dona (R$), na ordem da lista; todas a
   assert.deepEqual(WINTER_VILLAGE_FAIXA, { min: 45, max: 606 });
 });
 
-test("config: tabela e pasta certas, pagar agora ou depois; segue BLOQUEADO até os prazos e o pagamento serem definidos", () => {
-  assert.equal(WINTER_VILLAGE_CFG.bloqueado, true);
-  assert.equal(WINTER_VILLAGE_CFG.deadline, null);
+test("config: tabela e pasta certas, pagar agora ou depois; ABERTO com pedidos até 26/12 e pagamento até 28/12 (prazos dela, 09/12)", () => {
+  assert.equal(WINTER_VILLAGE_CFG.bloqueado, false);
+  assert.equal(WINTER_VILLAGE_CFG.avisoDestaque, undefined, "sem o aviso amarelo de 'ainda não está aberto'");
+  assert.equal(WINTER_VILLAGE_CFG.deadline.toISOString(), "2026-12-27T02:59:59.000Z", "pedidos até o fim do dia 26/12 (horário de Brasília)");
+  assert.equal(WINTER_VILLAGE_CFG.pedidosAte, "26/12");
+  assert.match(WINTER_VILLAGE_CFG.pagarAte, /28 de dezembro/);
+  assert.match(WINTER_VILLAGE_CFG.textoDepois, /28 de dezembro/);
+  assert.match(WINTER_VILLAGE_CFG.sucessoDepois, /28 de dezembro/);
+  assert.match(WINTER_VILLAGE_CFG.sub, /compra presencial OFFLINE$/);
+  assert.deepEqual(WINTER_VILLAGE_CFG.pob, { titulo: "POB OFFLINE", foto: "pob-offline.jpg" });
+  assert.ok(fs.existsSync(new URL("../public/winter-village/pob-offline.jpg", import.meta.url)), "a arte do POB OFFLINE está em public/winter-village/");
+  assert.equal(WINTER_VILLAGE_CFG.tema.aviso, "#088559", "caixa de avisos em verde sólido");
   assert.equal(WINTER_VILLAGE_CFG.tabela, "pedidos_winter_village");
   assert.equal(WINTER_VILLAGE_CFG.pagamentoAgora, true);
   assert.equal(WINTER_VILLAGE_CFG.cartaoComprovante, true);
   assert.equal(WINTER_VILLAGE_CFG.rotulosPagamento, undefined, "rótulos padrão: Pagar agora / Pagar depois");
-  assert.ok(WINTER_VILLAGE_CFG.avisos.length >= 3 && WINTER_VILLAGE_CFG.avisos.every(a => typeof a === "string"));
+  assert.equal(WINTER_VILLAGE_CFG.avisos.length, 5, "os 5 avisos do texto dela");
+  assert.ok(WINTER_VILLAGE_CFG.avisos.every(a => typeof a === "string"));
+  const avisos = WINTER_VILLAGE_CFG.avisos.join(" | ").split("**").join("");
+  assert.match(avisos, /Encomenda antecipada para a compra presencial no pop-up com a POB OFFLINE, na Coreia\./);
+  assert.match(avisos, /Caso o item se esgote, poderá ser direcionado para a compra ONLINE\./);
+  assert.match(avisos, /Os itens Secret são aleatórios: não dá para escolher o design\./);
+  assert.match(avisos, /Forms aberto até o dia 26 de dezembro/);
+  assert.match(avisos, /Prazo de pagamento até o dia 28 de dezembro/);
 });
 
 test("SQL: cria a tabela fechada e entra na lista de lojas da função; histórico 'Meus forms' lê a mesma tabela", () => {

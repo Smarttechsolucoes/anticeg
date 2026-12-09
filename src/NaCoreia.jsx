@@ -51,7 +51,7 @@ function Explorar({ agora }) {
           <div className="nc-paradas" data-testid="na-coreia-paradas">
             <p className="nc-paradas-titulo">{atual.paradas.titulo}</p>
             <ul className="nc-passos">
-              {atual.paradas.itens.map(p => <li key={p.nome}><strong>{p.nome}</strong> {p.quando}{p.obs && <span className="nc-paradas-obs"> ({p.obs})</span>}</li>)}
+              {atual.paradas.itens.map(p => <li key={p.nome}><strong>{p.href ? <a href={p.href}>{p.nome}</a> : p.nome}</strong> {p.quando}{p.obs && <span className="nc-paradas-obs"> ({p.obs})</span>}</li>)}
             </ul>
           </div>
         )}
