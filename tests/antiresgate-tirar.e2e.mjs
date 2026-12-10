@@ -23,6 +23,8 @@ const TODOS = [
   { id: 23, ceg: "CEG B", nome_do_item: "SKZOO KEYRING RESGATE", valor_item: 25, frete_inter: 0, taxa_rf: 0, info_adicionais: null, status: "Comprado" },
 ];
 
+// a página só mostra itens que já têm foto de capa (item_fotos, ordem -1): aqui todos os itens têm
+const CAPA = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 const servidor = await createServer({ server: { port: PORTA, strictPort: true }, logLevel: "error" });
 await servidor.listen();
 const browser = await chromium.launch();
@@ -77,6 +79,7 @@ async function nova(cen = {}) {
       const corpo = JSON.parse(req.postData() || "{}"); reg.patches.push({ tabela, busca, corpo });
       return json(200, [{ id: 1 }]);
     }
+    if (tabela === "item_fotos") return json(200, TODOS.map(i => ({ ceg: i.ceg, nome_do_item: i.nome_do_item, foto_url: CAPA, ordem: -1 })), { "content-range": "*/0" });
     if (tabela === "masterlist") return json(200, [], { "content-range": "*/0" });
     if (tabela === "joiners") return json(200, objeto ? { bloqueado: false } : [], { "content-range": "*/0" });
     return json(200, objeto ? {} : [], { "content-range": "*/0" });

@@ -18099,9 +18099,16 @@ function msgErroTirar(error) {
   return error?.message || "erro desconhecido";
 }
 
+// Na página /antiresgate, por enquanto só entram na lista os itens que já têm foto (foto de capa em item_fotos). Sem foto = fora da lista, sem mexer em nenhum dado:
+// assim que o item ganhar a foto, ele aparece sozinho. Para voltar a mostrar todos, trocar para false.
+const ANTIRESGATE_SO_COM_FOTO = true;
+
 function DisponiveisTab({ user, soAntiresgate = false, ehAdmin = false }) {
   const [itens, setItens] = useState(null);
   const [fotos, setFotos] = useState({});
+  const [fotosProntas, setFotosProntas] = useState(false); // as fotos da lista já foram consultadas (a página só filtra por foto depois disso)
+  const [fotosSemConsulta, setFotosSemConsulta] = useState(false); // a consulta das fotos falhou: a lista aparece inteira em vez de ficar vazia por engano
+  const [verSemFoto, setVerSemFoto] = useState(false);     // só administração: mostrar também os itens que estão fora da lista por não terem foto
   const [filtroCeg, setFiltroCeg] = useState(null);
   const [claiming, setClaiming] = useState(null);
   const [claimOk, setClaimOk] = useState(null);
@@ -18162,17 +18169,19 @@ function DisponiveisTab({ user, soAntiresgate = false, ehAdmin = false }) {
   }, [confirmando]);
 
   async function carregarFotos(lista) {
-    if (!lista.length) return;
+    if (!lista.length) { setFotosProntas(true); return; }
     const cegs = [...new Set(lista.map(i => i.ceg))];
-    const { data: fotoData } = await supabase.from("item_fotos")
+    const { data: fotoData, error: fotoErro } = await supabase.from("item_fotos")
       .select("ceg, nome_do_item, foto_url, ordem")
       .in("ceg", cegs).lte("ordem", 0);
+    if (fotoErro) setFotosSemConsulta(true); // sem conseguir consultar as fotos, não esconde nada
     const mapa = {};
     (fotoData || []).forEach(f => {
       const key = `${f.ceg}||${f.nome_do_item}`;
       if (!mapa[key] || f.ordem < mapa[key].ordem) mapa[key] = f;
     });
     setFotos(prev => ({ ...prev, ...mapa }));
+    setFotosProntas(true);
   }
 
   function carregarMeusClaims() {
@@ -18197,7 +18206,7 @@ function DisponiveisTab({ user, soAntiresgate = false, ehAdmin = false }) {
     }
     if (LOJINHA_VITRINE_ATIVA || soAntiresgate) {
       supabase.rpc("antiresgate_itens").then(({ data, error }) => {
-        if (error) { setResgate({ ativo: false, itens: [] }); return; }
+        if (error) { setResgate({ ativo: false, itens: [] }); setFotosProntas(true); return; }
         const lista = (data || []).map(i => ({ ...i, _origem: ORIGEM_ANTIRESGATE }));
         setResgate({ ativo: true, itens: lista });
         carregarFotos(lista);
@@ -18351,7 +18360,13 @@ function DisponiveisTab({ user, soAntiresgate = false, ehAdmin = false }) {
   // sem a função do ANTIRESGATE no banco, o endereço /disponiveis/antiresgate cai na vitrine da ANTICEG
   const sub = soAntiresgate ? "antiresgate" : subTab === "antiresgate" && resgate && !resgate.ativo ? "loja" : subTab;
   const vitrine = sub === "loja" || sub === "antiresgate";
-  const listaAtual = sub === "antiresgate" ? (resgate ? resgate.itens : null) : itens;
+  const listaBase = sub === "antiresgate" ? (resgate ? resgate.itens : null) : itens;
+  const filtrarPorFoto = soAntiresgate && ANTIRESGATE_SO_COM_FOTO && !fotosSemConsulta;
+  const temFoto = (i) => !!fotos[`${i.ceg}||${i.nome_do_item}`]?.foto_url;
+  const semFotoQtd = filtrarPorFoto && listaBase && fotosProntas ? listaBase.filter(i => !temFoto(i)).length : 0;
+  const listaAtual = !listaBase ? null
+    : filtrarPorFoto ? (fotosProntas ? (verSemFoto && ehAdmin ? listaBase : listaBase.filter(temFoto)) : null)
+    : listaBase;
   const cegs = listaAtual ? [...new Set(listaAtual.map(i => i.ceg))].sort() : [];
   const membros = listaAtual ? [...new Set(listaAtual.map(i => extrairMembro(i.nome_do_item)).filter(Boolean))].sort() : [];
   const categorias = listaAtual ? [...new Set(listaAtual.map(i => extrairCategoria(i.nome_do_item)))].sort() : [];
@@ -18571,6 +18586,15 @@ function DisponiveisTab({ user, soAntiresgate = false, ehAdmin = false }) {
         </div>
       )}
 
+      {soAntiresgate && ehAdmin && semFotoQtd > 0 && (
+        <div data-testid="antiresgate-sem-foto-aviso" style={{ marginBottom:16, fontFamily:"'DM Mono',monospace", fontSize:11, color:"rgba(245,240,232,.5)", lineHeight:1.6 }}>
+          {semFotoQtd} {semFotoQtd === 1 ? "item está fora da lista" : "itens estão fora da lista"} por não {semFotoQtd === 1 ? "ter" : "terem"} foto (aparecem sozinhos quando ganharem uma).{" "}
+          <button data-testid="antiresgate-ver-sem-foto" onClick={() => setVerSemFoto(v => !v)}
+            style={{ background:"none", border:"none", padding:0, color:"var(--lilas)", fontFamily:"'DM Mono',monospace", fontSize:11, cursor:"pointer", textDecoration:"underline" }}>
+            {verSemFoto ? "esconder de novo" : "ver mesmo assim (só você)"}
+          </button>
+        </div>
+      )}
       {vitrine && listaAtual === null && (
         <div style={{ color:"rgba(245,240,232,.3)", fontFamily:"'DM Mono',monospace", fontSize:11, padding:"32px 0", textAlign:"center" }}>carregando...</div>
       )}
