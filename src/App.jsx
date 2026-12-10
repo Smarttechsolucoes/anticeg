@@ -18054,17 +18054,23 @@ function LojinhaRepasses({ user, handle = null, onHandle = null }) {
   );
 }
 
-// /disponiveis/anticeg · /disponiveis/antiresgate · /disponiveis/antijoiner · /disponiveis/antijoiner/<@ do joiner> · /disponiveis/historico
+// Lojinha (aba "Itens da COMU"): as subabas ANTICEG (vitrine) e ANTIRESGATE foram TIRADAS da tela em 10/12/2026, por pedido da dona.
+// O código das duas continua aqui, desligado: para trazê-las de volta basta trocar a constante abaixo para true.
+const LOJINHA_VITRINE_ATIVA = false;
+const SUB_INICIAL_LOJINHA = LOJINHA_VITRINE_ATIVA ? "loja" : "repasses";
+
+// /disponiveis/antijoiner · /disponiveis/antijoiner/<@ do joiner> · /disponiveis/historico (e, com a vitrine ligada: /disponiveis/anticeg · /disponiveis/antiresgate)
+// Os endereços antigos (/disponiveis, /disponiveis/anticeg, /disponiveis/antiresgate) caem em ANTIJOINERS enquanto a vitrine estiver desligada.
 function parseDisponiveisUrl() {
   const parts = window.location.pathname.split("/").filter(Boolean);
-  if (parts[0] !== "disponiveis") return { subTab: "loja", handle: null };
+  if (parts[0] !== "disponiveis") return { subTab: SUB_INICIAL_LOJINHA, handle: null };
   if (parts[1] === "antijoiner") {
     const h = parts[2] ? decodeURIComponent(parts[2]).replace(/^@/, "").toLowerCase() : null;
     return { subTab: "repasses", handle: h || null };
   }
-  if (parts[1] === "antiresgate") return { subTab: "antiresgate", handle: null };
+  if (parts[1] === "antiresgate") return { subTab: LOJINHA_VITRINE_ATIVA ? "antiresgate" : SUB_INICIAL_LOJINHA, handle: null };
   if (parts[1] === "historico") return { subTab: "historico", handle: null };
-  return { subTab: "loja", handle: null };
+  return { subTab: SUB_INICIAL_LOJINHA, handle: null };
 }
 
 // ANTIRESGATE: os itens "Disponível" que estão FORA da vitrine da ANTICEG (sem pagamento, sem claim ativa, não ocultados) vêm de uma função do banco
@@ -18165,21 +18171,23 @@ function DisponiveisTab({ user }) {
   function carregarItens() {
     supabase.from("joiners").select("bloqueado").eq("cog", user.cog).maybeSingle()
       .then(({ data }) => { if (data) setIsBloqueada(!!data.bloqueado); });
-    supabase.from("masterlist")
-      .select("id, ceg, nome_do_item, valor_item, frete_inter, taxa_rf, info_adicionais, status")
-      .or("nome.ilike.disponivel,nome.ilike.disponível").eq("na_loja", true).neq("ceg", "CLAIM")
-      .order("ceg").order("nome_do_item")
-      .then(({ data }) => {
-        const lista = data || [];
-        setItens(lista);
+    if (LOJINHA_VITRINE_ATIVA) {
+      supabase.from("masterlist")
+        .select("id, ceg, nome_do_item, valor_item, frete_inter, taxa_rf, info_adicionais, status")
+        .or("nome.ilike.disponivel,nome.ilike.disponível").eq("na_loja", true).neq("ceg", "CLAIM")
+        .order("ceg").order("nome_do_item")
+        .then(({ data }) => {
+          const lista = data || [];
+          setItens(lista);
+          carregarFotos(lista);
+        });
+      supabase.rpc("antiresgate_itens").then(({ data, error }) => {
+        if (error) { setResgate({ ativo: false, itens: [] }); return; }
+        const lista = (data || []).map(i => ({ ...i, _origem: ORIGEM_ANTIRESGATE }));
+        setResgate({ ativo: true, itens: lista });
         carregarFotos(lista);
       });
-    supabase.rpc("antiresgate_itens").then(({ data, error }) => {
-      if (error) { setResgate({ ativo: false, itens: [] }); return; }
-      const lista = (data || []).map(i => ({ ...i, _origem: ORIGEM_ANTIRESGATE }));
-      setResgate({ ativo: true, itens: lista });
-      carregarFotos(lista);
-    });
+    }
     carregarMeusClaims();
     claimsVendidos().then(data => setVendidos(data || []));
   }
@@ -18204,6 +18212,12 @@ function DisponiveisTab({ user }) {
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  useEffect(() => {
+    if (LOJINHA_VITRINE_ATIVA) return;
+    const partes = window.location.pathname.split("/").filter(Boolean);
+    if (partes[0] === "disponiveis" && partes[1] !== "antijoiner" && partes[1] !== "historico") history.replaceState(null, "", "/disponiveis/antijoiner");
   }, []);
 
   useEffect(() => {
@@ -18323,8 +18337,8 @@ function DisponiveisTab({ user }) {
       {/* sub-tabs */}
       <div style={{ display:"flex", flexWrap:"wrap", gap:4, marginBottom:20, borderBottom:"1px solid rgba(245,240,232,.07)", paddingBottom:12 }}>
         {[
-          { id:"loja",      label:"◱ ANTICEG" },
-          ...(resgate?.ativo ? [{ id:"antiresgate", label:"⟲ ANTIRESGATE", count: resgate.itens.length }] : []),
+          ...(LOJINHA_VITRINE_ATIVA ? [{ id:"loja", label:"◱ ANTICEG" }] : []),
+          ...(LOJINHA_VITRINE_ATIVA && resgate?.ativo ? [{ id:"antiresgate", label:"⟲ ANTIRESGATE", count: resgate.itens.length }] : []),
           { id:"repasses",  label:"⇄ ANTIJOINERS" },
           { id:"historico", label:"◎ Histórico", count: claimsHistorico.length },
         ].map(({ id, label, count }) => (
