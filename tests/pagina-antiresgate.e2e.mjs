@@ -29,6 +29,8 @@ const MEUS_CLAIMS = [
   { id: 802, ceg: "CEG Y", nome_do_item: "ITEM DA ANTICEG ANTIGO", valor: 12, status: "aprovado", vencimento: "2026-11-25", created_at: "2026-11-01T10:00:00Z", origem: null },
 ];
 
+// a página só mostra itens que já têm foto de capa (item_fotos, ordem -1): aqui todos os itens têm
+const CAPA = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
 const servidor = await createServer({ server: { port: PORTA, strictPort: true }, logLevel: "error" });
 await servidor.listen();
 const browser = await chromium.launch();
@@ -73,6 +75,7 @@ async function nova(cen = {}) {
       return json(201, [{ id: 900 + reg.posts.length }]);
     }
     if (m === "PATCH") { reg.patches.push({ tabela, busca, corpo: JSON.parse(req.postData() || "{}") }); return json(200, [{ id: 1 }]); }
+    if (tabela === "item_fotos") return json(200, RESGATE.map(i => ({ ceg: i.ceg, nome_do_item: i.nome_do_item, foto_url: CAPA, ordem: -1 })), { "content-range": "*/0" });
     if (tabela === "masterlist") {
       reg.masterlistBuscas.push(busca);
       if (/na_loja=eq\.true/.test(busca)) return json(200, LOJA, { "content-range": "*/0" });

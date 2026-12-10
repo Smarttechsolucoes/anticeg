@@ -18094,9 +18094,24 @@ function erroDaClaimAntiresgate(error) {
 }
 
 // soAntiresgate = página avulsa /antiresgate (fora da Lojinha): só a vitrine do ANTIRESGATE, sem subabas, sem mexer no endereço.
-function DisponiveisTab({ user, soAntiresgate = false }) {
+// ehAdmin (só na página /antiresgate): a administração pode TIRAR um item da lista (oculto_joiner = true, reversível) e devolvê-lo depois.
+// Tirar/devolver itens da lista passa por funções do banco (supabase/sql/antiresgate_tirar_da_lista.sql): a conta logada, mesmo a da administradora, não grava masterlist.oculto_joiner direto.
+function msgErroTirar(error) {
+  const t = `${error?.code || ""} ${error?.message || ""}`;
+  if (/PGRST202|could not find the function/i.test(t)) return "falta aplicar o SQL antiresgate_tirar_da_lista.sql no Supabase";
+  return error?.message || "erro desconhecido";
+}
+
+// Na página /antiresgate, por enquanto só entram na lista os itens que já têm foto (foto de capa em item_fotos). Sem foto = fora da lista, sem mexer em nenhum dado:
+// assim que o item ganhar a foto, ele aparece sozinho. Para voltar a mostrar todos, trocar para false.
+const ANTIRESGATE_SO_COM_FOTO = true;
+
+function DisponiveisTab({ user, soAntiresgate = false, ehAdmin = false }) {
   const [itens, setItens] = useState(null);
   const [fotos, setFotos] = useState({});
+  const [fotosProntas, setFotosProntas] = useState(false); // as fotos da lista já foram consultadas (a página só filtra por foto depois disso)
+  const [fotosSemConsulta, setFotosSemConsulta] = useState(false); // a consulta das fotos falhou: a lista aparece inteira em vez de ficar vazia por engano
+  const [verSemFoto, setVerSemFoto] = useState(false);     // só administração: mostrar também os itens que estão fora da lista por não terem foto
   const [filtroCeg, setFiltroCeg] = useState(null);
   const [claiming, setClaiming] = useState(null);
   const [claimOk, setClaimOk] = useState(null);
@@ -18114,6 +18129,10 @@ function DisponiveisTab({ user, soAntiresgate = false }) {
   const [ordenacao, setOrdenacao] = useState("novidade");
   const [fotoAmpliada, setFotoAmpliada] = useState(null);
   const [resgate, setResgate] = useState(null); // null = carregando · { ativo:false } = sem a função no banco · { ativo:true, itens }
+  const [tirados, setTirados] = useState(null);     // só administração: itens "disponível" tirados da lista (null = carregando)
+  const [mostrarTirados, setMostrarTirados] = useState(false);
+  const [avisoAdmin, setAvisoAdmin] = useState(null);
+  const [tiradosErro, setTiradosErro] = useState(null);
 
   const SKZ_MEMBROS = ["Changbin","Bang Chan","Lee Know","Hyunjin","Seungmin","Jeongin","Jisung","Minho","Felix","Chan","Han","I.N"];
   function extrairMembro(nome) {
@@ -18153,17 +18172,19 @@ function DisponiveisTab({ user, soAntiresgate = false }) {
   }, [confirmando]);
 
   async function carregarFotos(lista) {
-    if (!lista.length) return;
+    if (!lista.length) { setFotosProntas(true); return; }
     const cegs = [...new Set(lista.map(i => i.ceg))];
-    const { data: fotoData } = await supabase.from("item_fotos")
+    const { data: fotoData, error: fotoErro } = await supabase.from("item_fotos")
       .select("ceg, nome_do_item, foto_url, ordem")
       .in("ceg", cegs).lte("ordem", 0);
+    if (fotoErro) setFotosSemConsulta(true); // sem conseguir consultar as fotos, não esconde nada
     const mapa = {};
     (fotoData || []).forEach(f => {
       const key = `${f.ceg}||${f.nome_do_item}`;
       if (!mapa[key] || f.ordem < mapa[key].ordem) mapa[key] = f;
     });
     setFotos(prev => ({ ...prev, ...mapa }));
+    setFotosProntas(true);
   }
 
   function carregarMeusClaims() {
@@ -18188,10 +18209,16 @@ function DisponiveisTab({ user, soAntiresgate = false }) {
     }
     if (LOJINHA_VITRINE_ATIVA || soAntiresgate) {
       supabase.rpc("antiresgate_itens").then(({ data, error }) => {
-        if (error) { setResgate({ ativo: false, itens: [] }); return; }
+        if (error) { setResgate({ ativo: false, itens: [] }); setFotosProntas(true); return; }
         const lista = (data || []).map(i => ({ ...i, _origem: ORIGEM_ANTIRESGATE }));
         setResgate({ ativo: true, itens: lista });
         carregarFotos(lista);
+      });
+    }
+    if (soAntiresgate && ehAdmin) {
+      supabase.rpc("antiresgate_tirados").then(({ data, error }) => {
+        setTiradosErro(error ? msgErroTirar(error) : null);
+        setTirados(error ? [] : (data || []));
       });
     }
     carregarMeusClaims();
@@ -18262,6 +18289,27 @@ function DisponiveisTab({ user, soAntiresgate = false }) {
     setConfirmando(null);
   }
 
+  // Administração: tirar da lista NÃO apaga nada da masterlist nem da planilha; só marca o item como oculto (oculto_joiner), e dá para devolver.
+  async function tirarDaLista(item) {
+    if (!ehAdmin) return;
+    if (!window.confirm(`Tirar "${item.nome_do_item}" (${item.ceg}) da lista do ANTIRESGATE?\n\nEle some da página para todas as joiners. Nada é apagado da masterlist nem da planilha, e você pode devolver o item depois, na seção "Tirados da lista" no fim desta página.`)) return;
+    setClaimErro(null); setAvisoAdmin(null);
+    const { error } = await supabase.rpc("antiresgate_tirar", { p_id: item.id, p_tirar: true });
+    if (error) { setClaimErro("Não consegui tirar da lista: " + msgErroTirar(error) + ". Nada foi alterado."); return; }
+    setResgate(prev => prev ? { ...prev, itens: prev.itens.filter(i => i.id !== item.id) } : prev);
+    setTirados(prev => [...(prev || []), { id: item.id, ceg: item.ceg, nome_do_item: item.nome_do_item, valor_item: item.valor_item, frete_inter: item.frete_inter, taxa_rf: item.taxa_rf }]);
+    setAvisoAdmin(`"${item.nome_do_item}" saiu da lista. Para devolver, abra "Tirados da lista" no fim da página.`);
+  }
+  async function devolverALista(item) {
+    if (!ehAdmin) return;
+    setClaimErro(null); setAvisoAdmin(null);
+    const { error } = await supabase.rpc("antiresgate_tirar", { p_id: item.id, p_tirar: false });
+    if (error) { setClaimErro("Não consegui devolver à lista: " + msgErroTirar(error) + ". Nada foi alterado."); return; }
+    setTirados(prev => (prev || []).filter(i => i.id !== item.id));
+    setAvisoAdmin(`"${item.nome_do_item}" voltou a ficar visível. Se ele tiver pagamento marcado ou claim ativa, continua fora da lista por regra do banco.`);
+    carregarItens();
+  }
+
   async function darClaim(item) {
     if (isBloqueada) { setClaimErro("Sua conta está bloqueada por pagamentos em atraso. Regularize para fazer claims."); return; }
     if (item._origem === ORIGEM_ANTIRESGATE) return darClaimResgate(item);
@@ -18321,7 +18369,13 @@ function DisponiveisTab({ user, soAntiresgate = false }) {
   // sem a função do ANTIRESGATE no banco, o endereço /disponiveis/antiresgate cai na vitrine da ANTICEG
   const sub = soAntiresgate ? "antiresgate" : subTab === "antiresgate" && resgate && !resgate.ativo ? "loja" : subTab;
   const vitrine = sub === "loja" || sub === "antiresgate";
-  const listaAtual = sub === "antiresgate" ? (resgate ? resgate.itens : null) : itens;
+  const listaBase = sub === "antiresgate" ? (resgate ? resgate.itens : null) : itens;
+  const filtrarPorFoto = soAntiresgate && ANTIRESGATE_SO_COM_FOTO && !fotosSemConsulta;
+  const temFoto = (i) => !!fotos[`${i.ceg}||${i.nome_do_item}`]?.foto_url;
+  const semFotoQtd = filtrarPorFoto && listaBase && fotosProntas ? listaBase.filter(i => !temFoto(i)).length : 0;
+  const listaAtual = !listaBase ? null
+    : filtrarPorFoto ? (fotosProntas ? (verSemFoto && ehAdmin ? listaBase : listaBase.filter(temFoto)) : null)
+    : listaBase;
   const cegs = listaAtual ? [...new Set(listaAtual.map(i => i.ceg))].sort() : [];
   const membros = listaAtual ? [...new Set(listaAtual.map(i => extrairMembro(i.nome_do_item)).filter(Boolean))].sort() : [];
   const categorias = listaAtual ? [...new Set(listaAtual.map(i => extrairCategoria(i.nome_do_item)))].sort() : [];
@@ -18545,6 +18599,15 @@ function DisponiveisTab({ user, soAntiresgate = false }) {
         </div>
       )}
 
+      {soAntiresgate && ehAdmin && semFotoQtd > 0 && (
+        <div data-testid="antiresgate-sem-foto-aviso" style={{ marginBottom:16, fontFamily:"'DM Mono',monospace", fontSize:11, color:"rgba(245,240,232,.5)", lineHeight:1.6 }}>
+          {semFotoQtd} {semFotoQtd === 1 ? "item está fora da lista" : "itens estão fora da lista"} por não {semFotoQtd === 1 ? "ter" : "terem"} foto (aparecem sozinhos quando ganharem uma).{" "}
+          <button data-testid="antiresgate-ver-sem-foto" onClick={() => setVerSemFoto(v => !v)}
+            style={{ background:"none", border:"none", padding:0, color:"var(--lilas)", fontFamily:"'DM Mono',monospace", fontSize:11, cursor:"pointer", textDecoration:"underline" }}>
+            {verSemFoto ? "esconder de novo" : "ver mesmo assim (só você)"}
+          </button>
+        </div>
+      )}
       {vitrine && listaAtual === null && (
         <div style={{ color:"rgba(245,240,232,.3)", fontFamily:"'DM Mono',monospace", fontSize:11, padding:"32px 0", textAlign:"center" }}>carregando...</div>
       )}
@@ -18594,10 +18657,50 @@ function DisponiveisTab({ user, soAntiresgate = false }) {
                     style={{ width:"100%", background:"rgba(255,180,0,.12)", border:"1px solid rgba(255,180,0,.4)", color:"#ffb400", borderRadius:8, padding:"8px 0", fontSize:11, fontFamily:"'DM Mono',monospace", fontWeight:700, cursor:"pointer", letterSpacing:".3px" }}>
                     Dar claim →
                   </button>
+                  {soAntiresgate && ehAdmin && (
+                    <button data-testid="antiresgate-tirar" onClick={() => tirarDaLista(item)}
+                      style={{ marginTop:8, background:"none", border:"none", color:"rgba(255,107,107,.65)", fontSize:10, fontFamily:"'DM Mono',monospace", cursor:"pointer", padding:"2px 0", textAlign:"left" }}>
+                      🗑 tirar da lista
+                    </button>
+                  )}
                 </div>
               </div>
             );
           })}
+        </div>
+      )}
+
+      {soAntiresgate && ehAdmin && avisoAdmin && (
+        <div data-testid="antiresgate-aviso-admin" style={{ background:"rgba(186,255,57,.08)", border:"1px solid rgba(186,255,57,.3)", borderRadius:10, padding:"12px 16px", marginBottom:16, fontFamily:"'DM Mono',monospace", fontSize:12, color:"var(--verde)" }}>
+          {avisoAdmin}
+        </div>
+      )}
+      {soAntiresgate && ehAdmin && (
+        <div data-testid="antiresgate-tirados" style={{ marginTop:8, marginBottom:32, borderTop:"1px solid rgba(245,240,232,.07)", paddingTop:14 }}>
+          <button data-testid="antiresgate-tirados-toggle" onClick={() => setMostrarTirados(v => !v)}
+            style={{ background:"none", border:"none", color:"rgba(245,240,232,.5)", fontFamily:"'DM Mono',monospace", fontSize:11, letterSpacing:"1px", cursor:"pointer", padding:0 }}>
+            {mostrarTirados ? "▾" : "▸"} Tirados da lista ({tirados === null ? "…" : tirados.length})
+          </button>
+          <div style={{ fontFamily:"'DM Mono',monospace", fontSize:9, color:"rgba(245,240,232,.3)", marginTop:4 }}>só a administração vê esta parte</div>
+          {mostrarTirados && (
+            <div style={{ marginTop:12, display:"flex", flexDirection:"column", gap:8 }}>
+              {tiradosErro && <div data-testid="antiresgate-tirados-erro" style={{ fontFamily:"'DM Mono',monospace", fontSize:11, color:"var(--laranja)", lineHeight:1.6 }}>Não consegui carregar a lista de tirados: {tiradosErro}.</div>}
+              {tirados === null && <div style={{ fontFamily:"'DM Mono',monospace", fontSize:11, color:"rgba(245,240,232,.3)" }}>carregando...</div>}
+              {tirados !== null && tirados.length === 0 && !tiradosErro && <div style={{ fontFamily:"'DM Mono',monospace", fontSize:11, color:"rgba(245,240,232,.35)" }}>Nenhum item tirado da lista.</div>}
+              {(tirados || []).map(i => (
+                <div key={i.id} data-testid="antiresgate-tirado" style={{ background:"var(--card-bg)", border:"1px solid rgba(245,240,232,.07)", borderRadius:10, padding:"10px 12px", display:"flex", alignItems:"center", gap:10 }}>
+                  <div style={{ flex:1, minWidth:0 }}>
+                    <div style={{ fontFamily:"'DM Mono',monospace", fontSize:10, color:"var(--lilas)" }}>{i.ceg}</div>
+                    <div style={{ fontSize:12, fontWeight:700, color:"var(--offwhite)", lineHeight:1.3 }}>{i.nome_do_item}</div>
+                  </div>
+                  <button data-testid="antiresgate-devolver" onClick={() => devolverALista(i)}
+                    style={{ flexShrink:0, background:"rgba(186,255,57,.08)", border:"1px solid rgba(186,255,57,.3)", color:"var(--verde)", borderRadius:6, padding:"5px 10px", fontSize:10, fontFamily:"'DM Mono',monospace", cursor:"pointer", whiteSpace:"nowrap" }}>
+                    ↩ voltar para a lista
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -18786,7 +18889,7 @@ function AntiresgatePage({ user, cabecalho }) {
     <>
       {cabecalho}
       <div style={{ minHeight:"100vh", background:"#131310", color:"var(--offwhite)" }}>
-        {logada ? <DisponiveisTab user={user} soAntiresgate /> : (
+        {logada ? <DisponiveisTab user={user} soAntiresgate ehAdmin={isAdminUser(user)} /> : (
           <div data-testid="antiresgate-entrar" className="main" style={{ textAlign:"center", padding:"64px 16px", fontFamily:"'DM Mono',monospace", fontSize:12, color:"rgba(245,240,232,.6)", lineHeight:1.7 }}>
             Entre na sua conta para ver os itens do ANTIRESGATE.
             <div style={{ marginTop:16 }}><a href="/" style={{ color:"var(--laranja)" }}>Ir para a entrada do site →</a></div>
