@@ -1,3 +1,4 @@
+// ATENÇÃO (10/12/2026): as partes 1 e 2 deste teste só valem com LOJINHA_VITRINE_ATIVA = true em src/App.jsx (as subabas ANTICEG e ANTIRESGATE estão desligadas da tela). Com a constante em false, rode tests/lojinha-sem-vitrine.e2e.mjs. A parte 3 (painel › Loja) não depende da constante.
 // Teste de navegador do ANTIRESGATE (Lojinha › /disponiveis/antiresgate e o painel › Loja). API SIMULADA (Playwright): NÃO toca no Supabase real.
 // Uso: node tests/antiresgate.e2e.mjs [pasta-para-fotos]
 import { chromium } from "playwright";
