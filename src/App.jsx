@@ -31,7 +31,7 @@ import { CadastroTarefasPainel } from "./CadastroTarefas.jsx";
 import { useCadastroTarefas } from "./cadastroTarefasLogica.js";
 import { ADMIN_AUTH_OBRIGATORIA, clienteAdmin, buscarNomeAdmin } from "./adminAuth.js";
 import { meusPedidosFechados } from "./pedidosFechados.js";
-import { COLS_PAGAMENTO, COLS_MERCARI, COLS_ENVIO, COLS_REPASSOS } from "./colunasPublicas.js";
+import { COLS_PAGAMENTO, COLS_MERCARI, COLS_ENVIO, COLS_ENVIO_LISTA, COLS_REPASSOS } from "./colunasPublicas.js";
 import { CASHBACK_LIBERADO } from "./cashbackLiberado.js";
 import { smolmerchLinhas, SMOLMERCH_OPCOES, SMOLMERCH_CFG } from "./smolmerchDados.js";
 import { PHOTOCARD_PRODUTOS, PHOTOCARD_PRODUTOS_ABERTOS, PHOTOCARD_CFG, fotoPc } from "./photocardDados.js";
@@ -2048,6 +2048,56 @@ function InfoCell({ info, isOpen, onToggleDrawer, onReport, isPending }) {
   );
 }
 
+// ── Rodada de dezembro/2026 (envio simplificado): formulário → cotação + lista → aprovação da lista → pagamento → postagem.
+// Pedidos criados a partir de `inicio` seguem esse fluxo; os anteriores continuam exatamente como eram.
+const ENVIO_RODADA = {
+  inicio:          "2026-12-10T00:00:00-03:00",
+  solicitacoes:    "10 a 12/12",
+  pagamentoAte:    "18/12",
+  pagamentoFimISO: "2026-12-18T23:59:59-03:00",
+  postagemAte:     "23/12",
+};
+const envioFluxoLista = (s) => !!s && !!s.created_at && new Date(s.created_at) >= new Date(ENVIO_RODADA.inicio);
+const envioPagamentoEncerrado = () => Date.now() > new Date(ENVIO_RODADA.pagamentoFimISO).getTime();
+// rótulo do selo: no fluxo novo, enquanto a lista não foi aprovada, o selo diz o que falta
+function envioRotulo(s) {
+  if (envioFluxoLista(s) && s.status === "pagamento em aberto") {
+    if (s.lista_status === "aguardando_aprovacao") return "Aprovar lista";
+    if (s.lista_status === "correcao_pedida")      return "Correção pedida";
+  }
+  return ENVIO_STATUS_LABEL[s.status] || s.status;
+}
+// Admin: o pedido só segue para embalar/postar com a lista aprovada pela joiner E o pagamento confirmado.
+function envioMotivoBloqueioPostagem(s, todas) {
+  if (!envioFluxoLista(s)) return "";
+  const faltas = [];
+  if (s.lista_status !== "aprovada") faltas.push(s.lista_status === "correcao_pedida" ? "a joiner pediu correção da lista (atualize a lista e aguarde a aprovação)" : "a lista ainda não foi aprovada pela joiner");
+  const pagos = ["pagamento confirmado", "embalando", "enviado"];
+  let pagamentoOk = pagos.includes(s.status);
+  if (!pagamentoOk && s.grupo_envio_codigo && !s.cotacao_valor) {   // em grupo, quem paga é a host (a cotação fica no pedido dela)
+    const host = (todas || []).find(x => x.grupo_envio_codigo === s.grupo_envio_codigo && x.cotacao_valor);
+    pagamentoOk = !!host && pagos.includes(host.status);
+  }
+  if (!pagamentoOk) faltas.push("o pagamento ainda não foi confirmado");
+  return faltas.length ? "Ainda não dá para postar: " + faltas.join("; ") + "." : "";
+}
+function PrazosEnvio() {
+  const mono = "'DM Mono',monospace";
+  const linhas = [
+    ["📅", "Solicitações de", ENVIO_RODADA.solicitacoes],
+    ["📮", "Envio exclusivamente por", "Correios com seguro"],
+    ["💳", "Pagamento da etiqueta até", ENVIO_RODADA.pagamentoAte],
+    ["📦", "Postagem até", ENVIO_RODADA.postagemAte],
+  ];
+  return (
+    <div style={{ display:"flex", flexDirection:"column", gap:5, fontFamily:mono, fontSize:12, color:"rgba(245,240,232,.7)" }}>
+      {linhas.map(([ic, t, v]) => (
+        <div key={t}><span style={{ marginRight:8 }}>{ic}</span>{t} <strong style={{ color:"#F5F0E8" }}>{v}</strong></div>
+      ))}
+    </div>
+  );
+}
+
 const ENVIO_STEPS = [
   "solicitação de envio",
   "cotação em andamento",
@@ -2062,12 +2112,12 @@ const ENVIO_STEP_COLORS = {
   embalando:"#64B5F6", enviado:"#BAFF39", cancelado:"rgba(245,240,232,.3)",
 };
 const ENVIO_STATUS_LABEL = {
-  "solicitação de envio": "Cotação enviada",
+  "solicitação de envio": "Solicitação recebida",
   "cotação em andamento": "Cotação em andamento",
   "pagamento em aberto":  "Pgto. em aberto",
   "pagamento confirmado": "Pgto. confirmado",
   "embalando":            "Embalando",
-  "enviado":              "Finalizado",
+  "enviado":              "Enviado",
 };
 
 function EnvioMiniBar({ status }) {
@@ -2085,14 +2135,14 @@ function EnvioMiniBar({ status }) {
 }
 
 const ENVIO_STEP_LABELS_SHORT = [
-  "Cotação enviada", "Em cotação", "Pgto. aberto",
+  "Solicitação recebida", "Em cotação", "Pgto. aberto",
   "Pgto. pago", "Embalando", "Enviado!",
 ];
 
 const ENVIO_STEP_DESC = [
-  "Sua solicitação chegou — a GOM vai calcular o frete e te enviar a cotação.",
+  "Solicitação recebida! A GOM vai montar a lista de itens da sua caixa e a cotação do frete.",
   "Estamos calculando o melhor frete para o seu endereço.",
-  "Cotação disponível! Realize o pagamento via PIX para confirmar.",
+  "Cotação disponível! Aprove a lista de itens (ou peça correção) e pague a etiqueta via PIX.",
   "Pagamento confirmado. Seu pacote será preparado em breve.",
   "Seu pacote está sendo embalado e preparado para postagem.",
   "Postado! Acompanhe pelo código de rastreio.",
@@ -2437,7 +2487,7 @@ function MasterlistTab({ user, itens, onLogin, pushAtivos = [], pendingReportIds
             <span>📬</span>
             <span style={{ flex:1 }}>
               {nEnvioLiberado === 1 ? "1 item" : `${nEnvioLiberado} itens`} aguardando Envio Nacional
-              {isEnvioAberto ? " · forms aberto!" : proximoEnvio ? <> · abertura: <strong>{proximoEnvio}</strong></> : " · formulário de Outubro fechado · envios em Novembro e Dezembro"}
+              {isEnvioAberto ? " · forms aberto!" : proximoEnvio ? <> · abertura: <strong>{proximoEnvio}</strong></> : " · formulário de envio fechado"}
             </span>
             {onOpenEnvio && isEnvioAberto && (
               <button onClick={onOpenEnvio} style={{ background:"rgba(100,181,246,.15)", border:"1px solid rgba(100,181,246,.4)", borderRadius:5, color:"#64B5F6", fontSize:11, fontFamily:"'DM Mono',monospace", padding:"3px 10px", cursor:"pointer", whiteSpace:"nowrap" }}>
@@ -2587,7 +2637,7 @@ function MasterlistTab({ user, itens, onLogin, pushAtivos = [], pendingReportIds
                 ) : (
                   <>
                   <div style={{ fontFamily:"'DM Mono',monospace", fontSize:9, color:"rgba(245,240,232,.3)", marginBottom:14, lineHeight:1.6 }}>
-                    caso algum item não seja seu, aguarde a conferência do envio nacional para reportar o erro.
+                    {ENVIO_CONFERENCIA_ATIVA ? "caso algum item não seja seu, aguarde a conferência do envio nacional para reportar o erro." : "caso algum item não seja seu, avise a equipe da GOM."}
                   </div>
                   <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(140px, 1fr))", gap:12 }}>
                     {storageGom.map(s => (
@@ -8883,11 +8933,16 @@ function AdminTab({ owner = false, userCog = "", resetSignal = 0, calEventos, se
   const [storagePreview,    setStoragePreview]    = useState({}); // { [solicitacaoId]: { loading, itens } }
   const [copiadoEnvio,      setCopiadoEnvio]      = useState(null);
   const [endManualJoiner,   setEndManualJoiner]   = useState(null);
-  const [endManualForm,     setEndManualForm]      = useState({ destinatario:"", cpf:"", cep:"", endereco:"", numero:"", complemento:"", bairro:"", cidade:"", estado:"", metodo:"Jadlog", itens_manuais:"" });
+  const [endManualForm,     setEndManualForm]      = useState({ destinatario:"", cpf:"", cep:"", endereco:"", numero:"", complemento:"", bairro:"", cidade:"", estado:"", metodo:"Correios", itens_manuais:"" });
   const [endManualSalvando, setEndManualSalvando] = useState(false);
   const [endManualCepLoad,  setEndManualCepLoad]  = useState(false);
   const [solicitandoEndereco, setSolicitandoEndereco] = useState({});
   const [cotacaoObs,        setCotacaoObs]        = useState("");
+  const [listaMl,           setListaMl]           = useState({});   // { [pedido]: { carregando, itens, erro } } itens da Masterlist da joiner
+  const [listaSel,          setListaSel]          = useState({});   // { [pedido]: Set de ids da Masterlist }
+  const [listaBusca,        setListaBusca]        = useState("");
+  const [fotoCaixa,         setFotoCaixa]         = useState(null);
+  const [enviandoCot,       setEnviandoCot]       = useState(false);
   const [pushManualId,      setPushManualId]      = useState(null);
   const [pushManualMsg,     setPushManualMsg]     = useState("");
   const [pushManualSending, setPushManualSending] = useState(false);
@@ -8909,28 +8964,106 @@ function AdminTab({ owner = false, userCog = "", resetSignal = 0, calEventos, se
 
   async function confirmarEnvio(s) {
     if (!rastreioCodigo.trim()) { alert("Informe o código de rastreio antes de confirmar."); return; }
-    setEnvioLoading(s.id);
-    for (const it of (s.itens || [])) {
-      await supabase.from("masterlist").update({ status: "Enviado Nacional" }).eq("id", it.id);
+    const fluxoLista = envioFluxoLista(s);
+    if (fluxoLista) {
+      const bloqueio = envioMotivoBloqueioPostagem(s, envioSolic);
+      if (bloqueio) { alert(bloqueio); return; }
+      if (!fotoCaixa && !window.confirm("Nenhuma foto da caixa anexada. Confirmar a postagem mesmo assim?")) return;
     }
-    const { error } = await supabase.from("envio_solicitacoes").update({
-      status: "enviado",
-      rastreio_codigo: rastreioCodigo.trim(),
-      rastreio_link: rastreioLink.trim() || null,
-    }).eq("id", s.id);
-    if (error) { alert("Erro ao confirmar envio: " + error.message); setEnvioLoading(null); return; }
+    setEnvioLoading(s.id);
+    if (!fluxoLista) {
+      for (const it of (s.itens || [])) {
+        await supabase.from("masterlist").update({ status: "Enviado Nacional" }).eq("id", it.id);
+      }
+      const { error } = await supabase.from("envio_solicitacoes").update({
+        status: "enviado",
+        rastreio_codigo: rastreioCodigo.trim(),
+        rastreio_link: rastreioLink.trim() || null,
+      }).eq("id", s.id);
+      if (error) { alert("Erro ao confirmar envio: " + error.message); setEnvioLoading(null); return; }
+    } else {
+      // Fluxo de dezembro: só os itens da LISTA APROVADA (IDs da Masterlist) são marcados; qualquer falha para tudo antes de mudar o pedido.
+      const ids = (s.itens || []).map(i => i.id);
+      let anteriores = [];
+      try {
+        if (ids.length === 0) throw new Error("A lista aprovada está vazia.");
+        const { data: atuais, error: eLer } = await supabase.from("masterlist").select("id, cog, status").in("id", ids);
+        if (eLer) throw new Error("Não consegui conferir os itens na Masterlist: " + eLer.message);
+        const achados = new Map((atuais || []).map(r => [r.id, r]));
+        const faltando = ids.filter(id => !achados.has(id));
+        const deOutra = (atuais || []).filter(r => String(r.cog || "").toLowerCase() !== String(s.joiner_cog || "").toLowerCase());
+        if (faltando.length || deOutra.length) throw new Error(`Há itens da lista que não batem com a Masterlist (${faltando.length} não encontrado(s), ${deOutra.length} de outra pessoa). Nada foi alterado — revise a lista.`);
+        anteriores = (atuais || []).map(r => ({ id: r.id, status: r.status }));
+        let fotoUrl = null;
+        if (fotoCaixa) {
+          const ext = (fotoCaixa.name.split(".").pop() || "jpg").toLowerCase();
+          const path = `caixas/${s.id}_${Date.now()}.${ext}`;
+          const { error: upErr } = await supabase.storage.from("storage-itens").upload(path, fotoCaixa, { upsert: false });
+          if (upErr) throw new Error("Erro ao enviar a foto da caixa: " + upErr.message + ". Nada foi alterado.");
+          fotoUrl = supabase.storage.from("storage-itens").getPublicUrl(path).data.publicUrl;
+        }
+        const { data: marc, error: eMarc } = await supabase.from("masterlist").update({ status: "Enviado Nacional" }).in("id", ids).select("id");
+        if (eMarc || (marc || []).length !== ids.length) {
+          for (const st of [...new Set(anteriores.map(a => a.status))]) await supabase.from("masterlist").update({ status: st }).in("id", anteriores.filter(a => a.status === st).map(a => a.id));
+          throw new Error("Não consegui marcar todos os itens como Enviado Nacional" + (eMarc ? `: ${eMarc.message}` : ` (${(marc || []).length} de ${ids.length})`) + ". Os itens foram devolvidos ao estado anterior e o pedido NÃO foi alterado. Tente de novo.");
+        }
+        const agora = new Date().toISOString();
+        const { error: ePed } = await supabase.from("envio_solicitacoes").update({
+          status: "enviado", rastreio_codigo: rastreioCodigo.trim(), rastreio_link: rastreioLink.trim() || null, foto_caixa_url: fotoUrl, postado_em: agora,
+        }).eq("id", s.id);
+        if (ePed) {
+          for (const st of [...new Set(anteriores.map(a => a.status))]) await supabase.from("masterlist").update({ status: st }).in("id", anteriores.filter(a => a.status === st).map(a => a.id));
+          throw new Error("Erro ao gravar o envio: " + ePed.message + ". Os itens foram devolvidos ao estado anterior. Tente de novo.");
+        }
+        s = { ...s, foto_caixa_url: fotoUrl, postado_em: agora };
+      } catch (err) {
+        alert(String(err.message || err)); setEnvioLoading(null); return;
+      }
+    }
     const pushMsg = rastreioLink.trim()
       ? `Seu pedido foi enviado! Código de rastreio: ${rastreioCodigo.trim()}. Acompanhe em: ${rastreioLink.trim()}`
       : `Seu pedido foi enviado! Código de rastreio: ${rastreioCodigo.trim()}.`;
     await inserirPush([{ message: pushMsg, active: true, joiner_cog: s.joiner_cog }]);
-    setEnvioSolic(prev => prev.map(x => x.id === s.id ? { ...x, status:"enviado", rastreio_codigo:rastreioCodigo.trim(), rastreio_link:rastreioLink.trim()||null } : x));
+    setEnvioSolic(prev => prev.map(x => x.id === s.id ? { ...x, status:"enviado", rastreio_codigo:rastreioCodigo.trim(), rastreio_link:rastreioLink.trim()||null, foto_caixa_url: s.foto_caixa_url || null, postado_em: s.postado_em || null } : x));
     setEnvioLoading(null);
-    setRastreioAberto(null); setRastreioCodigo(""); setRastreioLink("");
+    setRastreioAberto(null); setRastreioCodigo(""); setRastreioLink(""); setFotoCaixa(null);
+  }
+
+  // abre o formulário de cotação (e, no fluxo de dezembro, carrega os itens da Masterlist da joiner para montar a lista)
+  async function abrirCotacao(s) {
+    const reaberta = !!(s.cotacao_opcoes && s.cotacao_opcoes.length);
+    setCotacaoAberta(s.id);
+    setCotacaoOpcoes(reaberta ? s.cotacao_opcoes.map(o => ({ forma: o.forma, valor: o.valor, valor_original: o.valor_original || "", prazo: o.prazo })) : [{ forma:"", valor:"", prazo:"" }]);
+    setCotacaoEmbalagem(s.cotacao_embalagem || ""); setCotacaoObs(s.cotacao_obs || "");
+    if (!envioFluxoLista(s)) return;
+    setListaBusca("");
+    setListaMl(p => ({ ...p, [s.id]: { carregando: true, itens: [], erro: "" } }));
+    const { data, error } = await supabase.from("masterlist").select("id, ceg, nome_do_item, status, cog").eq("cog", s.joiner_cog).order("ceg").order("nome_do_item");
+    if (error) { setListaMl(p => ({ ...p, [s.id]: { carregando: false, itens: [], erro: "Não consegui carregar os itens da Masterlist: " + error.message } })); return; }
+    const itens = (data || []).filter(i => i.status !== "Enviado Nacional" || (s.itens || []).some(x => x.id === i.id));
+    setListaMl(p => ({ ...p, [s.id]: { carregando: false, itens, erro: "" } }));
+    const jaNaLista = (s.itens || []).map(x => x.id);
+    setListaSel(p => ({ ...p, [s.id]: new Set(jaNaLista.length ? jaNaLista : itens.filter(i => i.status === "Envio Liberado").map(i => i.id)) }));
   }
 
   async function enviarCotacao(s) {
+    if (enviandoCot) return;
     const preenchidas = cotacaoOpcoes.filter(o => o.forma && o.valor && o.prazo);
     if (preenchidas.length === 0) { alert("Preencha ao menos uma modalidade completa."); return; }
+    const fluxoLista = envioFluxoLista(s);
+    let listaCampos = {};
+    if (fluxoLista) {
+      const sel = listaSel[s.id] || new Set();
+      const escolhidos = (listaMl[s.id]?.itens || []).filter(i => sel.has(i.id));
+      if (escolhidos.length === 0) { alert("Selecione ao menos um item para a lista da caixa."); return; }
+      listaCampos = {
+        itens: escolhidos.map(i => ({ id: i.id, ceg: i.ceg, nome: i.nome_do_item, valor: 0, taxa: 0, frete: 0 })),
+        lista_status: "aguardando_aprovacao",
+        lista_versao: (s.lista_versao || 0) + 1,
+        lista_enviada_em: new Date().toISOString(),
+        lista_aprovada_em: null, lista_correcao_obs: null, lista_correcao_em: null,
+      };
+    }
     const valorDeclarado = s.seguro === "sim" ? s.valor_seguro : null;
     const emb      = pf(cotacaoEmbalagem);
     const minPreco = Math.min(...preenchidas.map(o => pf(o.valor)));
@@ -8948,44 +9081,58 @@ function AdminTab({ owner = false, userCog = "", resetSignal = 0, calEventos, se
       cotacao_at:        new Date().toISOString(),
       status:            "pagamento em aberto",
     };
+    if (fluxoLista) {
+      // se o valor mudou, a joiner vê "cotação atualizada"; a modalidade já escolhida só vale se continuar igual na nova cotação
+      payload.cotacao_valor_anterior = (s.cotacao_valor && s.cotacao_valor !== totalFmt) ? s.cotacao_valor : null;
+      const esc = s.modalidade_escolhida;
+      if (esc && !preenchidas.some(o => o.forma === esc.forma && String(o.valor) === String(esc.valor) && o.prazo === esc.prazo)) payload.modalidade_escolhida = null;
+    }
+    const msgPush = fluxoLista
+      ? `Sua cotação e a lista de itens da caixa estão em Envio Nacional → Minhas Solicitações. Aprove a lista (ou peça correção) e pague a etiqueta até ${ENVIO_RODADA.pagamentoAte}.`
+      : `Sua cotação de envio está disponível! A partir de R$ ${totalFmt} via ${bestOp.forma}. Acesse Meu Perfil → Envios para ver as opções.`;
 
+    setEnviandoCot(true);
     if (s.grupo_envio_codigo) {
       // busca host_cog do grupo
       const { data: grupoData } = await supabase.from("grupos_envio").select("host_cog").eq("codigo", s.grupo_envio_codigo).single();
       const hostCog = grupoData?.host_cog;
+      const souHost = s.joiner_cog === hostCog;
 
-      // atualiza só o registro do host
+      // cotação só no registro do host (a lista, no próprio pedido)
       const { error: errCot } = await supabase.from("envio_solicitacoes")
-        .update(payload)
+        .update(souHost ? { ...payload, ...listaCampos } : payload)
         .eq("grupo_envio_codigo", s.grupo_envio_codigo)
         .eq("joiner_cog", hostCog);
-      if (errCot) { alert("Erro ao enviar cotação: " + errCot.message); return; }
+      if (errCot) { setEnviandoCot(false); alert("Erro ao enviar cotação: " + errCot.message); return; }
+      if (fluxoLista && !souHost) {
+        const { error: errLista } = await supabase.from("envio_solicitacoes").update(listaCampos).eq("id", s.id);
+        if (errLista) { setEnviandoCot(false); alert("A cotação foi enviada à host, mas deu erro ao gravar a lista deste pedido: " + errLista.message); return; }
+      }
 
       const membros = envioSolic.filter(e => e.grupo_envio_codigo === s.grupo_envio_codigo);
       const pushes = membros.map(m => ({
         message: m.joiner_cog === hostCog
-          ? `Sua cotação de envio está disponível! A partir de R$ ${totalFmt} via ${bestOp.forma}. Acesse Meu Perfil → Envios para ver as opções.`
+          ? msgPush
           : `A host do seu grupo de envio recebeu a cotação. A partir de R$ ${totalFmt} via ${bestOp.forma}. Ela escolherá a modalidade em breve.`,
         active: true,
         joiner_cog: m.joiner_cog,
       }));
       await inserirPush(pushes);
 
-      const updFields = { status:"pagamento em aberto", cotacao_opcoes:preenchidas, cotacao_frete:bestOp.valor, cotacao_forma:bestOp.forma, cotacao_seguro:valorDeclarado||null, cotacao_embalagem:cotacaoEmbalagem, cotacao_valor:totalFmt, cotacao_prazo:bestOp.prazo, cotacao_obs:cotacaoObs };
-      setEnvioSolic(prev => prev.map(x =>
-        x.grupo_envio_codigo === s.grupo_envio_codigo && x.joiner_cog === hostCog ? { ...x, ...updFields } : x
-      ));
+      const updFields = { ...payload, cotacao_embalagem:cotacaoEmbalagem, cotacao_obs:cotacaoObs };
+      setEnvioSolic(prev => prev.map(x => {
+        if (x.grupo_envio_codigo === s.grupo_envio_codigo && x.joiner_cog === hostCog) return { ...x, ...updFields, ...(souHost ? listaCampos : {}) };
+        if (fluxoLista && !souHost && x.id === s.id) return { ...x, ...listaCampos };
+        return x;
+      }));
     } else {
-      const { error: errCot } = await supabase.from("envio_solicitacoes").update(payload).eq("id", s.id);
-      if (errCot) { alert("Erro ao enviar cotação: " + errCot.message); return; }
-      await inserirPush([{
-        message: `Sua cotação de envio está disponível! A partir de R$ ${totalFmt} via ${bestOp.forma}. Acesse Meu Perfil → Envios para ver as opções.`,
-        active: true,
-        joiner_cog: s.joiner_cog,
-      }]);
-      setEnvioSolic(prev => prev.map(x => x.id === s.id ? { ...x, status:"pagamento em aberto", cotacao_opcoes:preenchidas, cotacao_frete:bestOp.valor, cotacao_forma:bestOp.forma, cotacao_seguro:valorDeclarado||null, cotacao_embalagem:cotacaoEmbalagem, cotacao_valor:totalFmt, cotacao_prazo:bestOp.prazo, cotacao_obs:cotacaoObs } : x));
+      const { error: errCot } = await supabase.from("envio_solicitacoes").update({ ...payload, ...listaCampos }).eq("id", s.id);
+      if (errCot) { setEnviandoCot(false); alert("Erro ao enviar cotação: " + errCot.message); return; }
+      await inserirPush([{ message: msgPush, active: true, joiner_cog: s.joiner_cog }]);
+      setEnvioSolic(prev => prev.map(x => x.id === s.id ? { ...x, ...payload, ...listaCampos, cotacao_embalagem:cotacaoEmbalagem, cotacao_obs:cotacaoObs } : x));
     }
 
+    setEnviandoCot(false);
     setCotacaoAberta(null); setCotacaoOpcoes([{ forma:"", valor:"", prazo:"" }]); setCotacaoEmbalagem(""); setCotacaoObs("");
   }
 
@@ -9391,6 +9538,7 @@ function AdminTab({ owner = false, userCog = "", resetSignal = 0, calEventos, se
 
   const totalPend = envioSolic.filter(e => e.status === "solicitação de envio").length
                   + envioSolic.filter(e => e.status === "pagamento em aberto" && e.comprovante_url).length
+                  + envioSolic.filter(e => e.lista_status === "correcao_pedida" && e.status !== "cancelado").length
                   + reports.filter(r => r.status !== "resolvido").length
                   + confirmacoes.length
                   + joinerUpdates.filter(u => !u.lido).length
@@ -9495,7 +9643,7 @@ function AdminTab({ owner = false, userCog = "", resetSignal = 0, calEventos, se
               <div className="admin-sidebar-group">
                 <div className="admin-sidebar-group-label">Envios</div>
                 {owner && nav("storage", "Storage", "◧", 0)}
-                {temAcesso("envios") && nav("envios", "Envio", "◫", envioSolic.filter(e => e.status === "solicitação de envio" || (e.status === "pagamento em aberto" && e.comprovante_url)).length || 0)}
+                {temAcesso("envios") && nav("envios", "Envio", "◫", envioSolic.filter(e => e.status === "solicitação de envio" || (e.status === "pagamento em aberto" && e.comprovante_url) || (e.lista_status === "correcao_pedida" && e.status !== "cancelado")).length || 0)}
                 {owner && nav("estoque", "Estoque", "◩", 0)}
                 {owner && nav("rastreios", "Rastreios", "⊞", 0)}
               </div>
@@ -11643,7 +11791,7 @@ Isso é um pagamento feito por terceiros? Confirme só se o comprovante cobrir e
                                         onClick={() => {
                                           if (endAberto) { setEndManualJoiner(null); return; }
                                           const ji = (joinersData||[]).find(j => j.cog === m.joiner_cog);
-                                          setEndManualForm({ destinatario: ji?.nome || "", cpf:"", cep:"", endereco:"", numero:"", complemento:"", bairro:"", cidade:"", estado:"", metodo:"Jadlog", itens_manuais: m.itens_manuais || "" });
+                                          setEndManualForm({ destinatario: ji?.nome || "", cpf:"", cep:"", endereco:"", numero:"", complemento:"", bairro:"", cidade:"", estado:"", metodo:"Correios", itens_manuais: m.itens_manuais || "" });
                                           setEndManualJoiner(m.joiner_cog);
                                         }}
                                         style={{ padding:"4px 10px", borderRadius:5, border:"1px solid rgba(100,181,246,.35)", background:"rgba(100,181,246,.08)", color:"#64B5F6", fontFamily:"'DM Mono',monospace", fontSize:9, cursor:"pointer", fontWeight:700 }}>
@@ -11679,7 +11827,7 @@ Isso é um pagamento feito por terceiros? Confirme só se o comprovante cobrir e
                                         <div><label style={lbl2}>Bairro</label><input value={endManualForm.bairro} onChange={e => setEndManualForm(f=>({...f,bairro:e.target.value}))} style={inp2} /></div>
                                         <div><label style={lbl2}>Cidade</label><input value={endManualForm.cidade} onChange={e => setEndManualForm(f=>({...f,cidade:e.target.value}))} style={inp2} /></div>
                                         <div><label style={lbl2}>Estado (UF)</label><input value={endManualForm.estado} onChange={e => setEndManualForm(f=>({...f,estado:e.target.value}))} style={inp2} maxLength={2} /></div>
-                                        <div><label style={lbl2}>Método</label><select value={endManualForm.metodo} onChange={e => setEndManualForm(f=>({...f,metodo:e.target.value}))} style={{...inp2,cursor:"pointer"}}><option>Jadlog</option><option>PAC</option><option>SEDEX</option></select></div>
+                                        <div><label style={lbl2}>Método</label><select value={endManualForm.metodo} onChange={e => setEndManualForm(f=>({...f,metodo:e.target.value}))} style={{...inp2,cursor:"pointer"}}><option>Correios</option></select></div>
                                         <div style={{ gridColumn:"1/-1" }}><label style={lbl2}>Itens (opcional)</label><textarea value={endManualForm.itens_manuais} onChange={e => setEndManualForm(f=>({...f,itens_manuais:e.target.value}))} style={{...inp2,resize:"vertical",minHeight:50}} /></div>
                                       </div>
                                       <button type="button" disabled={endManualSalvando}
@@ -11761,7 +11909,7 @@ Isso é um pagamento feito por terceiros? Confirme só se o comprovante cobrir e
                                         onClick={() => {
                                           if (endAberto) { setEndManualJoiner(null); return; }
                                           const ji = (joinersData||[]).find(j => j.cog === m.joiner_cog);
-                                          setEndManualForm({ destinatario: ji?.nome || "", cpf:"", cep:"", endereco:"", numero:"", complemento:"", bairro:"", cidade:"", estado:"", metodo:"Jadlog", itens_manuais: m.itens_manuais || "" });
+                                          setEndManualForm({ destinatario: ji?.nome || "", cpf:"", cep:"", endereco:"", numero:"", complemento:"", bairro:"", cidade:"", estado:"", metodo:"Correios", itens_manuais: m.itens_manuais || "" });
                                           setEndManualJoiner(m.joiner_cog);
                                         }}
                                         style={{ padding:"4px 10px", borderRadius:5, border:"1px solid rgba(100,181,246,.35)", background:"rgba(100,181,246,.08)", color:"#64B5F6", fontFamily:"'DM Mono',monospace", fontSize:9, cursor:"pointer", fontWeight:700 }}>
@@ -11831,7 +11979,7 @@ Isso é um pagamento feito por terceiros? Confirme só se o comprovante cobrir e
                                         <div>
                                           <label style={lbl2}>Método</label>
                                           <select value={endManualForm.metodo} onChange={e => setEndManualForm(f=>({...f,metodo:e.target.value}))} style={{...inp2, cursor:"pointer"}}>
-                                            <option>Jadlog</option><option>PAC</option><option>SEDEX</option>
+                                            <option>Correios</option>
                                           </select>
                                         </div>
                                         <div style={{ gridColumn:"1/-1" }}>
@@ -12039,6 +12187,7 @@ Isso é um pagamento feito por terceiros? Confirme só se o comprovante cobrir e
                     <div style={{ fontSize:12, fontWeight:700, color:"#F5F0E8", fontFamily:"'DM Mono',monospace" }}>{s.joiner_nome}</div>
                     <div style={{ fontSize:10, color:"rgba(245,240,232,.35)", fontFamily:"'DM Mono',monospace" }}>
                       {s.joiner_cog} · {s.itens?.length || 0} item(s) · {s.modalidade_escolhida ? <span style={{ color:"#C9A8F0", fontWeight:700 }}>{s.modalidade_escolhida.forma}</span> : s.metodo}
+                      {envioFluxoLista(s) && s.lista_status && <span style={{ marginLeft:6, fontWeight:700, color: s.lista_status === "aprovada" ? "#BAFF39" : s.lista_status === "correcao_pedida" ? "#FFD166" : "rgba(245,240,232,.5)" }}> · lista: {s.lista_status === "aprovada" ? "aprovada" : s.lista_status === "correcao_pedida" ? "CORREÇÃO PEDIDA" : "aguardando aprovação"}</span>}
                       {s.modalidade_escolhida && <span style={{ color:"rgba(245,240,232,.4)" }}> · R$ {s.modalidade_escolhida.valor} · {s.modalidade_escolhida.prazo}</span>}
                     </div>
                   </div>
@@ -12114,13 +12263,36 @@ Isso é um pagamento feito por terceiros? Confirme só se o comprovante cobrir e
                   </div>
                 )}
 
+                {/* Fluxo de dezembro: situação da lista, do pagamento e da postagem */}
+                {envioFluxoLista(s) && s.status !== "cancelado" && (() => {
+                  const mono = "'DM Mono',monospace";
+                  const ls = s.lista_status;
+                  const bloqueio = envioMotivoBloqueioPostagem(s, envioSolic);
+                  const linha = (ok, texto) => <div style={{ fontSize:11, color: ok ? "#BAFF39" : "rgba(245,240,232,.55)", lineHeight:1.7 }}>{ok ? "✓" : "○"} {texto}</div>;
+                  return (
+                    <div style={{ background: ls === "correcao_pedida" ? "rgba(255,209,102,.07)" : "rgba(245,240,232,.03)", border:`1px solid ${ls === "correcao_pedida" ? "rgba(255,209,102,.35)" : "rgba(245,240,232,.08)"}`, borderRadius:8, padding:"10px 14px", marginBottom:12, fontFamily:mono }}>
+                      <div style={{ fontSize:9, letterSpacing:"1.5px", textTransform:"uppercase", color:"rgba(245,240,232,.35)", marginBottom:6 }}>Rodada de dezembro · para postar</div>
+                      {linha(!!ls, ls ? `Lista enviada (versão ${s.lista_versao || 1}, ${s.itens?.length || 0} item(s))` : "Lista de itens ainda não montada")}
+                      {linha(ls === "aprovada", ls === "aprovada" ? `Lista aprovada pela joiner${s.lista_aprovada_em ? " em " + new Date(s.lista_aprovada_em).toLocaleDateString("pt-BR") : ""}` : ls === "correcao_pedida" ? "Lista NÃO aprovada: a joiner pediu correção" : "Lista aguardando aprovação da joiner")}
+                      {linha(["pagamento confirmado","embalando","enviado"].includes(s.status), ["pagamento confirmado","embalando","enviado"].includes(s.status) ? "Pagamento confirmado" : (s.comprovante_url || s.tem_comprovante) ? "Comprovante enviado — falta confirmar o pagamento" : "Pagamento da etiqueta (até " + ENVIO_RODADA.pagamentoAte + ") ainda não confirmado")}
+                      {ls === "correcao_pedida" && (
+                        <div style={{ marginTop:8, fontSize:12, color:"#FFD166", lineHeight:1.6 }}>
+                          Pedido de correção{s.lista_correcao_em ? ` (${new Date(s.lista_correcao_em).toLocaleDateString("pt-BR")})` : ""}: “{s.lista_correcao_obs || "—"}”
+                          {(s.comprovante_url || s.tem_comprovante) && <div style={{ color:"rgba(245,240,232,.6)", marginTop:4 }}>Atenção: já existe um comprovante enviado. Se o valor mudar, confira antes de confirmar o pagamento.</div>}
+                        </div>
+                      )}
+                      {["pagamento em aberto","pagamento confirmado","embalando"].includes(s.status) && bloqueio && <div style={{ marginTop:8, fontSize:11, color:"rgba(245,240,232,.45)" }}>{bloqueio}</div>}
+                    </div>
+                  );
+                })()}
+
                 {/* Itens */}
                 {s.itens?.length > 0 && (() => {
                   const totalCaixa = s.itens.reduce((a, it) => a + pf(it.valor) + pf(it.taxa) + pf(it.frete), 0);
                   return (
                   <div style={{ marginBottom:12 }}>
                     <div style={{ display:"flex", justifyContent:"space-between", alignItems:"baseline", marginBottom:6 }}>
-                      <div style={{ fontSize:10, letterSpacing:"1px", color:"rgba(245,240,232,.3)", fontFamily:"'DM Mono',monospace", textTransform:"uppercase" }}>Itens solicitados</div>
+                      <div style={{ fontSize:10, letterSpacing:"1px", color:"rgba(245,240,232,.3)", fontFamily:"'DM Mono',monospace", textTransform:"uppercase" }}>{envioFluxoLista(s) ? "Itens da lista da caixa" : "Itens solicitados"}</div>
                       {totalCaixa > 0 && <div style={{ fontSize:10, fontFamily:"'DM Mono',monospace", color:"rgba(245,240,232,.4)" }}>Total da caixa: <strong style={{ color:"#F5F0E8" }}>R$ {totalCaixa.toFixed(2).replace(".",",")}</strong></div>}
                     </div>
                     {s.itens.map((it, idx) => (
@@ -12169,15 +12341,53 @@ Isso é um pagamento feito por terceiros? Confirme só se o comprovante cobrir e
                   const minPreco   = precos.length > 0 ? Math.min(...precos) : 0;
                   const inp2 = { width:"100%", background:"#0d0d0d", border:"1px solid rgba(245,240,232,.14)", borderRadius:5, padding:"7px 10px", color:"#F5F0E8", fontSize:11, fontFamily:"'DM Mono',monospace", outline:"none", boxSizing:"border-box" };
                   const lbl2 = { fontSize:10, color:"rgba(245,240,232,.35)", fontFamily:"'DM Mono',monospace", marginBottom:4, display:"block" };
-                  const formas = ["PAC","SEDEX","Correios","Jadlog","Mini Envios"];
+                  const formas = envioFluxoLista(s) ? ["PAC","SEDEX"] : ["PAC","SEDEX","Correios","Jadlog","Mini Envios"];   // rodada de dezembro: só as modalidades dos Correios com seguro; pedidos antigos mantêm as de antes
                   return (
                     <div style={{ background:"rgba(245,240,232,.03)", border:"1px solid rgba(201,168,240,.15)", borderRadius:8, padding:"14px", marginBottom:10, display:"flex", flexDirection:"column", gap:10 }}>
+                      {envioFluxoLista(s) && (() => {
+                        const mono = "'DM Mono',monospace";
+                        const ml = listaMl[s.id];
+                        const sel = listaSel[s.id] || new Set();
+                        const q = listaBusca.trim().toLowerCase();
+                        const visiveis = (ml?.itens || []).filter(i => !q || `${i.nome_do_item} ${i.ceg} ${i.status}`.toLowerCase().includes(q));
+                        const alternar = (id) => setListaSel(prev => { const n = new Set(prev[s.id] || []); n.has(id) ? n.delete(id) : n.add(id); return { ...prev, [s.id]: n }; });
+                        return (
+                          <div style={{ borderBottom:"1px solid rgba(245,240,232,.08)", paddingBottom:12, display:"flex", flexDirection:"column", gap:8 }}>
+                            <div style={{ fontSize:10, color:"rgba(245,240,232,.35)", fontFamily:mono, letterSpacing:"1px" }}>LISTA DE ITENS DA CAIXA * · {sel.size} selecionado(s)</div>
+                            {s.lista_status === "correcao_pedida" && (
+                              <div style={{ background:"rgba(255,209,102,.08)", border:"1px solid rgba(255,209,102,.35)", borderRadius:6, padding:"8px 10px", fontSize:11, color:"#FFD166", fontFamily:mono, lineHeight:1.5 }}>
+                                A joiner pediu correção: “{s.lista_correcao_obs || "—"}”
+                              </div>
+                            )}
+                            <div style={{ fontSize:10, color:"rgba(245,240,232,.4)", fontFamily:mono, lineHeight:1.5 }}>Itens da Masterlist de @{s.joiner_cog}. Marque os que ela tem com você e que vão na caixa — a lista é vinculada pelos IDs da Masterlist.</div>
+                            <div style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
+                              <input value={listaBusca} onChange={e => setListaBusca(e.target.value)} placeholder="Filtrar por nome, CEG ou status..." style={{ ...inp2, flex:"1 1 160px" }} />
+                              <button onClick={() => setListaSel(prev => ({ ...prev, [s.id]: new Set((ml?.itens || []).filter(i => i.status === "Envio Liberado").map(i => i.id)) }))} style={{ fontSize:10, fontFamily:mono, background:"transparent", color:"rgba(245,240,232,.5)", border:"1px solid rgba(245,240,232,.15)", borderRadius:5, padding:"5px 10px", cursor:"pointer" }}>só "Envio Liberado"</button>
+                              <button onClick={() => setListaSel(prev => ({ ...prev, [s.id]: new Set() }))} style={{ fontSize:10, fontFamily:mono, background:"transparent", color:"rgba(245,240,232,.5)", border:"1px solid rgba(245,240,232,.15)", borderRadius:5, padding:"5px 10px", cursor:"pointer" }}>limpar</button>
+                            </div>
+                            <div style={{ maxHeight:260, overflowY:"auto", border:"1px solid rgba(245,240,232,.08)", borderRadius:6 }}>
+                              {ml?.carregando ? <div style={{ padding:12, fontSize:11, color:"rgba(245,240,232,.4)", fontFamily:mono }}>carregando itens da Masterlist...</div>
+                                : ml?.erro ? <div style={{ padding:12, fontSize:11, color:"var(--laranja)", fontFamily:mono }}>{ml.erro}</div>
+                                : visiveis.length === 0 ? <div style={{ padding:12, fontSize:11, color:"rgba(245,240,232,.4)", fontFamily:mono }}>Nenhum item encontrado na Masterlist desta joiner.</div>
+                                : visiveis.map(i => (
+                                  <label key={i.id} style={{ display:"flex", alignItems:"flex-start", gap:10, padding:"9px 10px", borderBottom:"1px solid rgba(245,240,232,.05)", cursor:"pointer", background: sel.has(i.id) ? "rgba(186,255,57,.06)" : "transparent" }}>
+                                    <input type="checkbox" checked={sel.has(i.id)} onChange={() => alternar(i.id)} style={{ marginTop:2, width:16, height:16, flexShrink:0 }} />
+                                    <span style={{ flex:1, minWidth:0, fontSize:11, color:"rgba(245,240,232,.8)", fontFamily:mono, lineHeight:1.45 }}>
+                                      {i.nome_do_item || "—"} <span style={{ color:"rgba(245,240,232,.35)" }}>({i.ceg})</span>
+                                      <span style={{ display:"block", fontSize:9, color: i.status === "Envio Liberado" ? "#BAFF39" : "rgba(245,240,232,.35)" }}>{i.status}</span>
+                                    </span>
+                                  </label>
+                                ))}
+                            </div>
+                          </div>
+                        );
+                      })()}
                       <div style={{ fontSize:10, color:"rgba(245,240,232,.35)", fontFamily:"'DM Mono',monospace", letterSpacing:"1px" }}>MODALIDADES *</div>
                       {cotacaoOpcoes.map((op, idx) => (
                         <div key={idx} style={{ display:"grid", gridTemplateColumns: adminIsMobile ? "1fr 1fr" : "130px 1fr 1fr 1fr auto", gap:6, alignItems:"center" }}>
                           <select value={op.forma} onChange={e => { const a=[...cotacaoOpcoes]; a[idx]={...a[idx],forma:e.target.value}; setCotacaoOpcoes(a); }} style={{ ...inp2, cursor:"pointer" }}>
                             <option value="">Modalidade...</option>
-                            {formas.map(f => <option key={f} value={f}>{f}</option>)}
+                            {[...formas, ...((!op.forma || formas.includes(op.forma)) ? [] : [op.forma])].map(f => <option key={f} value={f}>{f}</option>)}
                           </select>
                           <input value={op.valor} onChange={e => { const a=[...cotacaoOpcoes]; a[idx]={...a[idx],valor:e.target.value}; setCotacaoOpcoes(a); }} placeholder="Valor c/ desconto" style={inp2} />
                           <input value={op.valor_original||""} onChange={e => { const a=[...cotacaoOpcoes]; a[idx]={...a[idx],valor_original:e.target.value}; setCotacaoOpcoes(a); }} placeholder="Valor original (opcional)" style={inp2} />
@@ -12214,7 +12424,7 @@ Isso é um pagamento feito por terceiros? Confirme só se o comprovante cobrir e
                         <input value={cotacaoObs} onChange={e => setCotacaoObs(e.target.value)} placeholder="Informações adicionais..." style={inp2} />
                       </div>
                       <div style={{ display:"flex", gap:8 }}>
-                        <button onClick={() => enviarCotacao(s)} style={{ fontSize:10, fontFamily:"'DM Mono',monospace", background:"rgba(201,168,240,.12)", color:"#C9A8F0", border:"1px solid rgba(201,168,240,.3)", borderRadius:5, padding:"6px 14px", cursor:"pointer", fontWeight:700 }}>Enviar cotação →</button>
+                        <button disabled={enviandoCot} onClick={() => enviarCotacao(s)} style={{ fontSize:10, fontFamily:"'DM Mono',monospace", background:"rgba(201,168,240,.12)", color:"#C9A8F0", border:"1px solid rgba(201,168,240,.3)", borderRadius:5, padding:"8px 14px", cursor: enviandoCot ? "not-allowed" : "pointer", fontWeight:700 }}>{enviandoCot ? "Enviando..." : envioFluxoLista(s) ? "Enviar cotação e lista →" : "Enviar cotação →"}</button>
                         <button onClick={() => setCotacaoAberta(null)} style={{ fontSize:10, fontFamily:"'DM Mono',monospace", background:"transparent", color:"rgba(245,240,232,.3)", border:"1px solid rgba(245,240,232,.1)", borderRadius:5, padding:"6px 14px", cursor:"pointer" }}>Cancelar</button>
                       </div>
                     </div>
@@ -12223,7 +12433,7 @@ Isso é um pagamento feito por terceiros? Confirme só se o comprovante cobrir e
 
                 {/* Ações */}
                 <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
-                  {s.status === "solicitação de envio" && (
+                  {s.status === "solicitação de envio" && !envioFluxoLista(s) && (
                     <button onClick={async () => {
                       await supabase.from("envio_solicitacoes").update({ status:"cotação em andamento" }).eq("id", s.id);
                       await inserirPush([{ message:"Sua solicitação de envio está sendo processada — em até 5 dias úteis você receberá a cotação.", active:true, joiner_cog:s.joiner_cog }]);
@@ -12232,12 +12442,20 @@ Isso é um pagamento feito por terceiros? Confirme só se o comprovante cobrir e
                       Iniciar cotação
                     </button>
                   )}
-                  {s.status === "cotação em andamento" && cotacaoAberta !== s.id && (
-                    <button onClick={() => { setCotacaoAberta(s.id); setCotacaoOpcoes([{ forma:"", valor:"", prazo:"" }]); setCotacaoEmbalagem(""); setCotacaoObs(""); }} style={{ fontSize:10, fontFamily:"'DM Mono',monospace", background:"rgba(201,168,240,.08)", color:"#C9A8F0", border:"1px solid rgba(201,168,240,.25)", borderRadius:5, padding:"6px 14px", cursor:"pointer" }}>
-                      Enviar cotação
+                  {(s.status === "cotação em andamento" || (envioFluxoLista(s) && s.status === "solicitação de envio")) && cotacaoAberta !== s.id && (
+                    <button onClick={() => abrirCotacao(s)} style={{ fontSize:10, fontFamily:"'DM Mono',monospace", background:"rgba(201,168,240,.08)", color:"#C9A8F0", border:"1px solid rgba(201,168,240,.25)", borderRadius:5, padding:"8px 14px", cursor:"pointer" }}>
+                      {envioFluxoLista(s) ? "Cotação e lista" : "Enviar cotação"}
                     </button>
                   )}
-                  {["solicitação de envio","cotação em andamento","pagamento em aberto","pagamento confirmado","embalando"].includes(s.status) && (
+                  {envioFluxoLista(s) && s.status === "pagamento em aberto" && cotacaoAberta !== s.id && (
+                    <button onClick={() => abrirCotacao(s)} style={{ fontSize:10, fontFamily:"'DM Mono',monospace", background: s.lista_status === "correcao_pedida" ? "rgba(255,209,102,.14)" : "rgba(201,168,240,.08)", color: s.lista_status === "correcao_pedida" ? "#FFD166" : "#C9A8F0", border:`1px solid ${s.lista_status === "correcao_pedida" ? "rgba(255,209,102,.4)" : "rgba(201,168,240,.25)"}`, borderRadius:5, padding:"8px 14px", cursor:"pointer", fontWeight:700 }}>
+                      ✎ Atualizar cotação e lista
+                    </button>
+                  )}
+                  {envioFluxoLista(s) && ["solicitação de envio","cotação em andamento","pagamento em aberto","pagamento confirmado","embalando"].includes(s.status) && !!envioMotivoBloqueioPostagem(s, envioSolic) && (
+                    <div style={{ width:"100%", fontSize:10, color:"rgba(245,240,232,.4)", fontFamily:"'DM Mono',monospace", lineHeight:1.5 }}>📦 Postagem bloqueada. {envioMotivoBloqueioPostagem(s, envioSolic)}</div>
+                  )}
+                  {["solicitação de envio","cotação em andamento","pagamento em aberto","pagamento confirmado","embalando"].includes(s.status) && (!envioFluxoLista(s) || !envioMotivoBloqueioPostagem(s, envioSolic)) && (
                     rastreioAberto === s.id ? (
                       <div style={{ width:"100%", marginTop:4, display:"flex", flexDirection:"column", gap:6 }}>
                         <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:6 }}>
@@ -12250,16 +12468,23 @@ Isso é um pagamento feito por terceiros? Confirme só se o comprovante cobrir e
                             <input value={rastreioLink} onChange={e => setRastreioLink(e.target.value)} placeholder="https://..." style={{ width:"100%", background:"#0d0d0d", border:"1px solid rgba(245,240,232,.18)", borderRadius:5, padding:"7px 10px", color:"#F5F0E8", fontSize:11, fontFamily:"'DM Mono',monospace", outline:"none", boxSizing:"border-box" }} />
                           </div>
                         </div>
+                        {envioFluxoLista(s) && (
+                          <div>
+                            <div style={{ fontSize:9, color:"rgba(245,240,232,.35)", fontFamily:"'DM Mono',monospace", marginBottom:3 }}>FOTO DA CAIXA (a joiner vê em Minhas Solicitações)</div>
+                            <input type="file" accept="image/*" capture="environment" onChange={e => setFotoCaixa(e.target.files?.[0] || null)} style={{ width:"100%", fontSize:11, color:"rgba(245,240,232,.6)", fontFamily:"'DM Mono',monospace" }} />
+                            {fotoCaixa && <div style={{ fontSize:10, color:"#BAFF39", fontFamily:"'DM Mono',monospace", marginTop:3 }}>✓ {fotoCaixa.name}</div>}
+                          </div>
+                        )}
                         <div style={{ display:"flex", gap:6 }}>
                           <button onClick={() => confirmarEnvio(s)} disabled={envioLoading === s.id} style={{ fontSize:10, fontFamily:"'DM Mono',monospace", background:"rgba(186,255,57,.1)", color:"#BAFF39", border:"1px solid rgba(186,255,57,.25)", borderRadius:5, padding:"6px 14px", cursor:"pointer", fontWeight:700 }}>
-                            {envioLoading === s.id ? "Processando..." : "📦 Confirmar Envio"}
+                            {envioLoading === s.id ? "Processando..." : envioFluxoLista(s) ? "📦 Confirmar postagem" : "📦 Confirmar Envio"}
                           </button>
-                          <button onClick={() => { setRastreioAberto(null); setRastreioCodigo(""); setRastreioLink(""); }} style={{ fontSize:10, fontFamily:"'DM Mono',monospace", background:"transparent", color:"rgba(245,240,232,.3)", border:"1px solid rgba(245,240,232,.1)", borderRadius:5, padding:"6px 14px", cursor:"pointer" }}>Cancelar</button>
+                          <button onClick={() => { setRastreioAberto(null); setRastreioCodigo(""); setRastreioLink(""); setFotoCaixa(null); }} style={{ fontSize:10, fontFamily:"'DM Mono',monospace", background:"transparent", color:"rgba(245,240,232,.3)", border:"1px solid rgba(245,240,232,.1)", borderRadius:5, padding:"6px 14px", cursor:"pointer" }}>Cancelar</button>
                         </div>
                       </div>
                     ) : (
-                      <button onClick={() => { setRastreioAberto(s.id); setRastreioCodigo(""); setRastreioLink(""); }} style={{ fontSize:10, fontFamily:"'DM Mono',monospace", background:"rgba(186,255,57,.1)", color:"#BAFF39", border:"1px solid rgba(186,255,57,.25)", borderRadius:5, padding:"6px 14px", cursor:"pointer", fontWeight:700 }}>
-                        📦 Confirmar Envio
+                      <button onClick={() => { setRastreioAberto(s.id); setRastreioCodigo(""); setRastreioLink(""); setFotoCaixa(null); }} style={{ fontSize:10, fontFamily:"'DM Mono',monospace", background:"rgba(186,255,57,.1)", color:"#BAFF39", border:"1px solid rgba(186,255,57,.25)", borderRadius:5, padding:"6px 14px", cursor:"pointer", fontWeight:700 }}>
+                        {envioFluxoLista(s) ? "📦 Registrar postagem (foto + rastreio)" : "📦 Confirmar Envio"}
                       </button>
                     )
                   )}
@@ -12273,7 +12498,7 @@ Isso é um pagamento feito por terceiros? Confirme só se o comprovante cobrir e
                       ✓ Pagamento confirmado
                     </button>
                   )}
-                  {s.status === "pagamento confirmado" && (
+                  {s.status === "pagamento confirmado" && (!envioFluxoLista(s) || s.lista_status === "aprovada") && (
                     <button onClick={async () => {
                       const { error: eEmb } = await supabase.from("envio_solicitacoes").update({ status:"embalando" }).eq("id", s.id);
                       if (eEmb) { alert("Erro: " + eEmb.message); return; }
@@ -12304,12 +12529,14 @@ Isso é um pagamento feito por terceiros? Confirme só se o comprovante cobrir e
                   </button>
                   {["cancelado","enviado"].includes(s.status) && (
                     <button onClick={async () => {
+                      const zeraLista = envioFluxoLista(s) ? { itens: [], lista_status:null, lista_aprovada_em:null, lista_enviada_em:null, lista_correcao_obs:null, lista_correcao_em:null, cotacao_valor_anterior:null, foto_caixa_url:null, postado_em:null } : {};
                       await supabase.from("envio_solicitacoes").update({
                         status:"solicitação de envio",
                         cotacao_opcoes:null, cotacao_valor:null, cotacao_frete:null,
                         cotacao_forma:null, cotacao_prazo:null, cotacao_embalagem:null,
                         cotacao_obs:null, modalidade_escolhida:null,
                         rastreio_codigo:null, rastreio_link:null,
+                        ...zeraLista,
                       }).eq("id", s.id);
                       setEnvioSolic(prev => prev.map(x => x.id === s.id ? {
                         ...x, status:"solicitação de envio",
@@ -12317,6 +12544,7 @@ Isso é um pagamento feito por terceiros? Confirme só se o comprovante cobrir e
                         cotacao_forma:null, cotacao_prazo:null, cotacao_embalagem:null,
                         cotacao_obs:null, modalidade_escolhida:null,
                         rastreio_codigo:null, rastreio_link:null,
+                        ...zeraLista,
                       } : x));
                     }} style={{ fontSize:10, fontFamily:"'DM Mono',monospace", background:"rgba(186,255,57,.06)", color:"#BAFF39", border:"1px solid rgba(186,255,57,.2)", borderRadius:5, padding:"6px 14px", cursor:"pointer" }}>
                       ↺ Reabrir solicitação
@@ -20692,7 +20920,10 @@ function ThisAndThatGallery() {
   );
 }
 
-const INICIO_RODADA_ENVIO = "2026-10-18";
+// Nesta rodada NÃO há conferência de itens: a aba fica oculta e o código preservado (religar = true).
+const ENVIO_CONFERENCIA_ATIVA = false;
+// Nesta rodada o único método é Correios com seguro (seguro obrigatório, valor declarado obrigatório).
+const ENVIO_METODO_UNICO = "Correios";
 function EnvioTab({ user, proximoEnvio = "", envioAberturaInicio = "", envioAberturaFim = "" }) {
   const WA_GOM = WHATSAPP_NUM;
   const envioWinW = useWindowWidth();
@@ -20711,21 +20942,18 @@ function EnvioTab({ user, proximoEnvio = "", envioAberturaInicio = "", envioAber
   const [cidade,      setCidade]      = useState(user.cidade      || "");
   const [estado,      setEstado]      = useState(user.estado      || "");
   const [cepLoading,  setCepLoading]  = useState(false);
-  const [metodo,      setMetodo]      = useState("");
-  const [seguro,      setSeguro]      = useState("");
   const [valorSeguro, setValorSeguro] = useState("");
   const [confirmou,   setConfirmou]   = useState(false);
   const [ciente1,     setCiente1]     = useState(false);
   const [ciente2,     setCiente2]     = useState(false);
   const [ciente3,     setCiente3]     = useState(false);
-  const [ciente4,     setCiente4]     = useState(false);
   const [storageDisponivel,   setStorageDisponivel]   = useState([]);
   const [storageSelecionados, setStorageSelecionados] = useState(new Set());
   const [storageLoadingForm,  setStorageLoadingForm]  = useState(true);
   const [erro,        setErro]        = useState("");
   const [loading,     setLoading]     = useState(false);
   const [enviado,     setEnviado]     = useState(false);
-  const [envioSubTab, setEnvioSubTab] = useState("conferencia");
+  const [envioSubTab, setEnvioSubTab] = useState(ENVIO_CONFERENCIA_ATIVA ? "conferencia" : "form");
   const [meuEnvios,   setMeuEnvios]   = useState([]);
   const [expandedEnvio, setExpandedEnvio] = useState(new Set());
   const [opcaoEscolhida, setOpcaoEscolhida] = useState({});
@@ -20740,9 +20968,15 @@ function EnvioTab({ user, proximoEnvio = "", envioAberturaInicio = "", envioAber
   const [comprovFiles,     setComprovFiles]     = useState({});
   const [erroObs,          setErroObs]          = useState("");
   const [erroEnviado,      setErroEnviado]      = useState(false);
+  const [listaAcao,        setListaAcao]        = useState({});   // { [pedido]: "aprovando" | "pedindo" }
+  const [correcaoAberta,   setCorrecaoAberta]   = useState({});
+  const [correcaoTxt,      setCorrecaoTxt]      = useState({});
+  const [listaMsg,         setListaMsg]         = useState({});
 
   const hoje = new Date().toISOString().slice(0, 10);
   const isAutoUnlocked = !!(envioAberturaInicio && envioAberturaFim && hoje >= envioAberturaInicio && hoje <= envioAberturaFim);
+  // "uma solicitação por rodada": a rodada começa no início do período configurado (config: envio_abertura_inicio). Sem período = nada a travar (o form está fechado).
+  const inicioRodadaISO = envioAberturaInicio ? new Date(`${envioAberturaInicio}T00:00:00-03:00`).toISOString() : null;
   const roundAberto = envioRequest?.envio_rounds?.status === "em_processo";
   const efetivamenteUnlocked = isAutoUnlocked;   // aberto só dentro do período configurado (config: envio_abertura_inicio/fim); sem período = fechado
 
@@ -20815,11 +21049,16 @@ function EnvioTab({ user, proximoEnvio = "", envioAberturaInicio = "", envioAber
   }
 
   useEffect(() => {
-    supabase.from("envio_solicitacoes").select(COLS_ENVIO).eq("joiner_cog", user.cog).order("created_at", { ascending: false })
-      .then(({ data }) => { if (data) setMeuEnvios(data); });
-  }, [user.cog]);
+    // pede também as colunas da lista de itens; se o banco ainda não as tiver, cai nas colunas antigas
+    supabase.from("envio_solicitacoes").select(COLS_ENVIO_LISTA).eq("joiner_cog", user.cog).order("created_at", { ascending: false })
+      .then(async ({ data, error }) => {
+        if (error) ({ data } = await supabase.from("envio_solicitacoes").select(COLS_ENVIO).eq("joiner_cog", user.cog).order("created_at", { ascending: false }));
+        if (data) setMeuEnvios(data);
+      });
+  }, [user.cog, envioSubTab]);
 
   useEffect(() => {
+    if (!ENVIO_CONFERENCIA_ATIVA) { setStorageLoadingForm(false); return; }   // sem conferência, não carrega o storage nem seleciona itens
     setStorageLoadingForm(true);
     supabase.from("joiner_storage").select("*").eq("joiner_cog", user.cog).eq("ativo", true)
       .order("created_at", { ascending: false })
@@ -20841,6 +21080,46 @@ function EnvioTab({ user, proximoEnvio = "", envioAberturaInicio = "", envioAber
   }, [user.cog]);
 
 
+
+  async function recarregarMeusEnvios() {
+    let r = await supabase.from("envio_solicitacoes").select(COLS_ENVIO_LISTA).eq("joiner_cog", user.cog).order("created_at", { ascending: false });
+    if (r.error) r = await supabase.from("envio_solicitacoes").select(COLS_ENVIO).eq("joiner_cog", user.cog).order("created_at", { ascending: false });
+    if (r.data) setMeuEnvios(r.data);
+  }
+
+  // Aprovar a lista: só vale para a versão que ela está vendo (se a GOM atualizou a lista no meio, não aprova às cegas)
+  async function aprovarLista(s) {
+    setListaAcao(p => ({ ...p, [s.id]: "aprovando" })); setListaMsg(p => ({ ...p, [s.id]: "" }));
+    const agora = new Date().toISOString();
+    const { data, error } = await supabase.from("envio_solicitacoes")
+      .update({ lista_status: "aprovada", lista_aprovada_em: agora })
+      .eq("id", s.id).eq("lista_versao", s.lista_versao ?? 0).eq("lista_status", "aguardando_aprovacao").select("id");
+    setListaAcao(p => ({ ...p, [s.id]: null }));
+    if (error) { setListaMsg(p => ({ ...p, [s.id]: "Não foi possível aprovar agora. Tente de novo em instantes." })); return; }
+    if (!data || data.length === 0) {
+      setListaMsg(p => ({ ...p, [s.id]: "A lista mudou enquanto você olhava. Atualizamos a tela — confira e aprove de novo." }));
+      await recarregarMeusEnvios(); return;
+    }
+    setMeuEnvios(prev => prev.map(x => x.id === s.id ? { ...x, lista_status: "aprovada", lista_aprovada_em: agora } : x));
+  }
+
+  async function pedirCorrecaoLista(s) {
+    const obs = (correcaoTxt[s.id] || "").trim();
+    if (obs.length < 3) { setListaMsg(p => ({ ...p, [s.id]: "Conte o que precisa ser corrigido na lista." })); return; }
+    setListaAcao(p => ({ ...p, [s.id]: "pedindo" })); setListaMsg(p => ({ ...p, [s.id]: "" }));
+    const agora = new Date().toISOString();
+    const { data, error } = await supabase.from("envio_solicitacoes")
+      .update({ lista_status: "correcao_pedida", lista_correcao_obs: obs, lista_correcao_em: agora })
+      .eq("id", s.id).eq("lista_versao", s.lista_versao ?? 0).in("lista_status", ["aguardando_aprovacao", "aprovada"]).select("id");
+    setListaAcao(p => ({ ...p, [s.id]: null }));
+    if (error) { setListaMsg(p => ({ ...p, [s.id]: "Não foi possível enviar o pedido agora. Tente de novo em instantes." })); return; }
+    if (!data || data.length === 0) {
+      setListaMsg(p => ({ ...p, [s.id]: "A lista mudou enquanto você olhava. Atualizamos a tela — confira e peça a correção de novo, se ainda precisar." }));
+      await recarregarMeusEnvios(); return;
+    }
+    setCorrecaoAberta(p => ({ ...p, [s.id]: false }));
+    setMeuEnvios(prev => prev.map(x => x.id === s.id ? { ...x, lista_status: "correcao_pedida", lista_correcao_obs: obs, lista_correcao_em: agora } : x));
+  }
 
   async function buscarCep(val) {
     const clean = val.replace(/\D/g, "");
@@ -20872,19 +21151,19 @@ function EnvioTab({ user, proximoEnvio = "", envioAberturaInicio = "", envioAber
     if (!bairro)       missing.push("bairro");
     if (!cidade)       missing.push("cidade");
     if (!estado)       missing.push("estado");
-    if (!metodo)       missing.push("método de envio");
-    if (!seguro)       missing.push("seguro");
-    if (!confirmou || !ciente1 || !ciente2 || !ciente3 || (metodo === "Jadlog" && !ciente4)) missing.push("todas as confirmações");
+    if (!(parseFloat(String(valorSeguro).replace(",", ".")) > 0)) missing.push("valor declarado da caixa (seguro)");
+    if (!confirmou || !ciente1 || !ciente2 || !ciente3) missing.push("todas as confirmações");
     if (missing.length > 0) { setErro(`Preencha: ${missing.join(", ")}.`); return; }
 
     setLoading(true);
     // uma solicitação por rodada: confere no banco antes de gravar (outra aba, duplo clique)
-    const { data: jaTem } = await supabase.from("envio_solicitacoes").select("id").eq("joiner_cog", user.cog).neq("status", "cancelado").gte("created_at", INICIO_RODADA_ENVIO).limit(1);
+    const { data: jaTem } = await supabase.from("envio_solicitacoes").select("id").eq("joiner_cog", user.cog).neq("status", "cancelado").gte("created_at", inicioRodadaISO).limit(1);
     if (jaTem && jaTem.length > 0) { setLoading(false); setMeuEnvios(prev => prev.some(e => e.id === jaTem[0].id) ? prev : [{ id: jaTem[0].id, status:"solicitação de envio", created_at: new Date().toISOString() }, ...prev]); return; }
-    const itensSel = storageDisponivel.filter(i => storageSelecionados.has(i.id))
+    // Nesta rodada o pedido nasce SEM itens: a GOM monta a lista (com os IDs da Masterlist) junto com a cotação.
+    const itensSel = ENVIO_CONFERENCIA_ATIVA ? storageDisponivel.filter(i => storageSelecionados.has(i.id))
       .flatMap(i => (i.descricao || "").split("\n").filter(Boolean).map(linha => ({
         id: i.id, ceg: "Storage GOM", nome: linha.trim(), valor: 0, taxa: 0, frete: 0
-      })));
+      }))) : [];
 
     // se é host de grupo, salva o endereço no grupo para as amigas buscarem
     if (grupoCodigo && grupoMode === "criar") {
@@ -20905,11 +21184,11 @@ function EnvioTab({ user, proximoEnvio = "", envioAberturaInicio = "", envioAber
       cidade,
       estado,
       itens:         itensSel,
-      metodo,
-      seguro,
-      valor_seguro:  seguro === "sim" ? valorSeguro : null,
+      metodo:        ENVIO_METODO_UNICO,
+      seguro:        "sim",
+      valor_seguro:  valorSeguro,
       status:        "solicitação de envio",
-      storage_selecionados: storageSelecionados.size > 0
+      storage_selecionados: ENVIO_CONFERENCIA_ATIVA && storageSelecionados.size > 0
         ? storageDisponivel.filter(i => storageSelecionados.has(i.id)).map(i => ({ id: i.id, descricao: i.descricao, foto_url: i.foto_url }))
         : null,
       ...(grupoCodigo ? { grupo_envio_codigo: grupoCodigo } : {}),
@@ -20938,7 +21217,7 @@ function EnvioTab({ user, proximoEnvio = "", envioAberturaInicio = "", envioAber
   const fld  = { marginBottom:12 };
   const stat = { fontSize:12, color:"#F5F0E8", fontFamily:"'DM Mono',monospace", padding:"9px 0", borderBottom:"1px solid rgba(245,240,232,.06)" };
 
-  const jaSolicitou = meuEnvios.some(e => e.status !== "cancelado" && (e.created_at || "") >= INICIO_RODADA_ENVIO);
+  const jaSolicitou = !!inicioRodadaISO && meuEnvios.some(e => e.status !== "cancelado" && new Date(e.created_at) >= new Date(inicioRodadaISO));
   const jaSolicitouScreen = (
     <div style={{ textAlign:"center", padding:"40px 16px" }}>
       <div style={{ fontSize:36, marginBottom:16 }}>📦</div>
@@ -20959,11 +21238,9 @@ function EnvioTab({ user, proximoEnvio = "", envioAberturaInicio = "", envioAber
       <div style={{ fontSize:36, marginBottom:16 }}>📦</div>
       <div style={{ fontSize:16, fontWeight:700, color:"#F5F0E8", fontFamily:"'DM Mono',monospace", marginBottom:14 }}>Solicitação enviada!</div>
       <div style={{ fontSize:12, color:"rgba(245,240,232,.55)", fontFamily:"'DM Mono',monospace", lineHeight:1.9, background:"var(--card-bg)", border:"1px solid rgba(245,240,232,.07)", borderRadius:10, padding:"20px 24px", textAlign:"left" }}>
-        Sua solicitação foi recebida com sucesso.<br /><br />
-        📅 Solicitações: <strong style={{ color:"#F5F0E8" }}>18 e 19 de outubro</strong><br />
-        💌 Cotações: <strong style={{ color:"#F5F0E8" }}>de 19 a 23 de outubro</strong><br />
-        📦 Envios: <strong style={{ color:"#F5F0E8" }}>em até 10 dias</strong> após a emissão da etiqueta.<br /><br />
-        A cotação estará disponível dentro do seu acesso com os valores e taxas.
+        <strong style={{ color:"#F5F0E8" }}>Solicitação recebida!</strong> Agora a GOM monta a lista dos itens da sua caixa e a cotação.<br /><br />
+        <PrazosEnvio /><br />
+        Você verá a lista, o valor da etiqueta e o prazo de pagamento em "Minhas Solicitações". Pode aprovar a lista ou pedir uma correção ali mesmo. <strong style={{ color:"#F5F0E8" }}>Ao pagar a etiqueta, o envio não poderá ser alterado.</strong>
       </div>
       <div style={{ display:"flex", gap:8, justifyContent:"center", flexWrap:"wrap", marginTop:16 }}>
         <button onClick={() => { setEnvioSubTab("solicitacoes"); }} style={{ padding:"9px 24px", background:"var(--laranja)", color:"#111", border:"none", borderRadius:6, fontSize:11, fontWeight:700, fontFamily:"'DM Mono',monospace", cursor:"pointer", letterSpacing:".05em" }}>
@@ -20984,9 +21261,11 @@ function EnvioTab({ user, proximoEnvio = "", envioAberturaInicio = "", envioAber
         <nav className="admin-sidebar">
           <div className="admin-sidebar-group">
             <div className="admin-sidebar-group-label">Envio</div>
-            <button className={`admin-sidebar-item${envioSubTab === "conferencia" ? " active" : ""}`} onClick={() => setEnvioSubTab("conferencia")}>
-              <span>◧</span>Conferência
-            </button>
+            {ENVIO_CONFERENCIA_ATIVA && (
+              <button className={`admin-sidebar-item${envioSubTab === "conferencia" ? " active" : ""}`} onClick={() => setEnvioSubTab("conferencia")}>
+                <span>◧</span>Conferência
+              </button>
+            )}
             <button className={`admin-sidebar-item${envioSubTab === "form" ? " active" : ""}`} onClick={() => setEnvioSubTab("form")}>
               <span>◫</span>Pedir Envio
             </button>
@@ -21002,7 +21281,7 @@ function EnvioTab({ user, proximoEnvio = "", envioAberturaInicio = "", envioAber
         <div className="admin-content">
 
         {/* ── CONFERÊNCIA ── */}
-        {envioSubTab === "conferencia" && (() => {
+        {ENVIO_CONFERENCIA_ATIVA && envioSubTab === "conferencia" && (() => {
           const prazoMs = ((conferenciaEfetiva?.prazo_dias) || 5) * 24 * 60 * 60 * 1000;
           const iniciado = conferenciaEfetiva ? new Date(conferenciaEfetiva.iniciada_em).getTime() : 0;
           const msRestantes = conferenciaEfetiva ? (iniciado + prazoMs - Date.now()) : 0;
@@ -21356,10 +21635,10 @@ function EnvioTab({ user, proximoEnvio = "", envioAberturaInicio = "", envioAber
         <div style={{ position:"sticky", top:0, zIndex:20, background:"rgba(13,13,13,.97)", borderBottom:"1px solid rgba(100,181,246,.3)", padding:"12px 16px", backdropFilter:"blur(12px)", marginBottom:16, display:"flex", flexWrap:"wrap", alignItems:"center", gap:10 }}>
           <div style={{ flex:1, minWidth:180 }}>
             <div style={{ fontFamily:"'DM Mono',monospace", fontSize:14, color:"#64B5F6" }}>
-              {proximoEnvio ? <>📬 O formulário abre <strong>{proximoEnvio}</strong></> : "🔒 Formulário de Outubro está fechado. Haverá envios em Novembro e Dezembro normalmente."}
+              {proximoEnvio ? <>📬 O formulário abre <strong>{proximoEnvio}</strong></> : "🔒 O formulário de envio está fechado no momento."}
             </div>
             <div style={{ fontFamily:"'DM Mono',monospace", fontSize:11, color:"rgba(245,240,232,.3)", marginTop:3 }}>
-              Prévia dos seus itens · para solicitar envio aguarde a abertura
+              Para solicitar envio, aguarde a abertura do formulário.
             </div>
           </div>
           
@@ -21564,94 +21843,31 @@ function EnvioTab({ user, proximoEnvio = "", envioAberturaInicio = "", envioAber
 
       </div>{/* fim wrapper bloqueado — parte 1 */}
 
-      {/* ITENS DA CONFERÊNCIA — sempre clicável */}
-      <div style={sec}>
-        <div style={{ fontSize:10, letterSpacing:"1.5px", color:"var(--laranja)", fontFamily:"'DM Mono',monospace", textTransform:"uppercase", marginBottom:14 }}>Itens disponíveis para envio</div>
-        <div style={{ marginBottom:14, padding:"10px 12px", borderRadius:8, background:"rgba(255,92,26,.07)", border:"1px solid rgba(255,92,26,.25)", fontSize:12, color:"rgba(245,240,232,.82)", lineHeight:1.6 }}>
-          Atenção: nem todos os itens que estão na casa da GOM aparecem nas fotos desta lista, pois o storage está desatualizado. Se você tem itens em mãos que não aparecem aqui, solicite o envio normalmente.
-        </div>
-        {storageLoadingForm ? (
-          <div style={{ fontSize:11, color:"rgba(245,240,232,.3)", fontFamily:"'DM Mono',monospace", textAlign:"center", padding:"20px 0" }}>Carregando...</div>
-        ) : storageDisponivel.length === 0 ? (
-          <div style={{ fontSize:12, color:"rgba(245,240,232,.35)", fontFamily:"'DM Mono',monospace", textAlign:"center", padding:"20px 0" }}>
-            Nenhum item no storage da GOM no momento.
-          </div>
-        ) : (
-          storageDisponivel.map(item => {
-            const sel = storageSelecionados.has(item.id);
-            const linhas = (item.descricao || "").split("\n").filter(Boolean);
-            return (
-              <div key={item.id} onClick={() => setStorageSelecionados(prev => { const s = new Set(prev); sel ? s.delete(item.id) : s.add(item.id); return s; })} style={{
-                display:"flex", alignItems:"flex-start", gap:12, padding:"10px 12px",
-                background: sel ? "rgba(186,255,57,.06)" : "rgba(245,240,232,.02)",
-                border: `1px solid ${sel ? "rgba(186,255,57,.2)" : "rgba(245,240,232,.07)"}`,
-                borderRadius:7, marginBottom:6, cursor:"pointer",
-              }}>
-                <div style={{
-                  width:18, height:18, borderRadius:4, flexShrink:0, marginTop:2,
-                  background: sel ? "#BAFF39" : "transparent",
-                  border: `2px solid ${sel ? "#BAFF39" : "rgba(245,240,232,.2)"}`,
-                  display:"flex", alignItems:"center", justifyContent:"center",
-                }}>
-                  {sel && <span style={{ fontSize:11, color:"#111", fontWeight:900 }}>✓</span>}
-                </div>
-                <div style={{ flex:1, minWidth:0 }}>
-                  {linhas.length > 0 ? linhas.map((l, i) => (
-                    <div key={i} style={{ fontSize:12, color:"#F5F0E8", fontFamily:"'DM Mono',monospace", lineHeight:1.5 }}>{l.trim()}</div>
-                  )) : (
-                    <div style={{ fontSize:12, color:"#F5F0E8", fontFamily:"'DM Mono',monospace" }}>{item.descricao || "—"}</div>
-                  )}
-                  <div style={{ fontSize:10, color:"#C9A8F0", marginTop:3, fontFamily:"'DM Mono',monospace" }}>◧ Storage GOM</div>
-                </div>
-              </div>
-            );
-          })
-        )}
-      </div>
-
-
       <div style={!efetivamenteUnlocked ? { pointerEvents:"none", opacity:0.45, userSelect:"none" } : {}}>
       {/* ENVIO */}
       <div style={sec}>
         <div style={{ fontSize:10, letterSpacing:"1.5px", color:"var(--laranja)", fontFamily:"'DM Mono',monospace", textTransform:"uppercase", marginBottom:14 }}>Método de envio</div>
-        {/* Notice 10 dias — válido para qualquer método */}
-        <div style={{ marginBottom:12, background:"rgba(100,181,246,.07)", border:"1px solid rgba(100,181,246,.22)", borderRadius:8, padding:"12px 16px", display:"flex", gap:10, alignItems:"flex-start" }}>
-          <span style={{ fontSize:14, flexShrink:0, marginTop:1 }}>ℹ︁</span>
-          <div style={{ fontSize:12, color:"rgba(245,240,232,.8)", lineHeight:1.7 }}>
-            Independente do método escolhido, após a emissão da etiqueta a GOM tem até{" "}
-            <strong style={{ color:"#64B5F6" }}>10 dias corridos</strong>{" "}
-            para realizar o envio do seu pedido.
+        {/* Aviso de dezembro: envio só por Correios + prazos + o que acontece após a cotação */}
+        <div style={{ marginBottom:12, background:"rgba(255,92,26,.07)", border:"1px solid rgba(255,92,26,.28)", borderRadius:8, padding:"12px 16px" }}>
+          <div style={{ fontSize:12, color:"var(--laranja)", fontWeight:700, lineHeight:1.7, marginBottom:10 }}>
+            Excepcionalmente em dezembro, o envio será feito APENAS por Correios, para a maior segurança.
+          </div>
+          <PrazosEnvio />
+          <div style={{ fontSize:12, color:"rgba(245,240,232,.85)", lineHeight:1.7, marginTop:10 }}>
+            Após a cotação, você receberá a relação dos itens disponíveis na GOM e o valor da etiqueta. <strong style={{ color:"#F5F0E8" }}>Ao pagar a etiqueta, o envio não poderá ser alterado.</strong>
           </div>
         </div>
 
         <div style={fld}>
           <label style={lbl}>Método de envio</label>
-          <select style={{ ...inp, cursor:"pointer" }} value={metodo} onChange={e => setMetodo(e.target.value)}>
-            <option value="">Selecione...</option>
-            <option value="Correios">Correios</option>
-            <option value="Jadlog">Jadlog</option>
-            <option value="Mini Envios">Mini Envios (somente photocards)</option>
-            <option value="Mais econômico">Método mais econômico (a critério da GOM)</option>
-          </select>
+          <div style={stat}>Correios com seguro</div>
         </div>
-
-        {/* Aviso JADLOG pick-up (condicional) */}
-        {metodo === "Jadlog" && (
-          <div style={{ marginBottom:12, background:"rgba(230,57,70,.07)", border:"1px solid rgba(230,57,70,.25)", borderRadius:8, padding:"12px 16px", display:"flex", gap:10, alignItems:"flex-start" }}>
-            <span style={{ fontSize:14, flexShrink:0, marginTop:1 }}>⚠︁</span>
-            <div style={{ fontSize:12, color:"rgba(245,240,232,.8)", lineHeight:1.7 }}>
-              Ao escolher Jadlog, a caixa é entregue em um{" "}
-              <strong style={{ color:"#E63946" }}>ponto PICK-UP</strong>,{" "}
-              que depende da retirada oficial da empresa do local. Isso pode impactar o prazo de entrega sinalizado no site.
-            </div>
-          </div>
-        )}
 
         {/* Taxas de embalagem */}
         <div style={{ marginBottom:12, background:"rgba(245,240,232,.03)", border:"1px solid rgba(245,240,232,.08)", borderRadius:8, padding:"12px 16px" }}>
           <div style={{ fontSize:10, letterSpacing:"1px", color:"rgba(245,240,232,.35)", textTransform:"uppercase", fontFamily:"'DM Mono',monospace", marginBottom:10 }}>Taxa de embalagem</div>
           <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:"6px 16px" }}>
-            {[["Mini envio","R$ 3,00"],["Caixa 1–3 kg","R$ 4,00"],["Caixa 3–7 kg","R$ 6,00"],["Caixa +7 kg","R$ 10,00"]].map(([label, val]) => (
+            {[["Caixa 1–3 kg","R$ 4,00"],["Caixa 3–7 kg","R$ 6,00"],["Caixa +7 kg","R$ 10,00"]].map(([label, val]) => (
               <div key={label} style={{ fontSize:11, fontFamily:"'DM Mono',monospace", color:"rgba(245,240,232,.55)", display:"flex", justifyContent:"space-between" }}>
                 <span>{label}</span><span style={{ color:"#F5F0E8" }}>{val}</span>
               </div>
@@ -21661,21 +21877,9 @@ function EnvioTab({ user, proximoEnvio = "", envioAberturaInicio = "", envioAber
         </div>
 
         <div style={fld}>
-          <label style={lbl}>Declaração de conteúdo</label>
-          <div style={{ display:"flex", gap:8 }}>
-            {["sim","nao"].map(v => (
-              <button key={v} onClick={() => setSeguro(v)} style={{
-                flex:1, padding:"8px 0", borderRadius:6, fontSize:12, fontFamily:"'DM Mono',monospace", cursor:"pointer",
-                background: seguro === v ? "var(--laranja)" : "transparent",
-                color:      seguro === v ? "#111" : "rgba(245,240,232,.6)",
-                border:    `1px solid ${seguro === v ? "var(--laranja)" : "rgba(245,240,232,.18)"}`,
-              }}>{v === "sim" ? "Sim" : "Não"}</button>
-            ))}
-          </div>
+          <label style={lbl}>Valor declarado da caixa (R$) — seguro obrigatório</label>
+          <input style={inp} type="number" min="0" step="0.01" value={valorSeguro} onChange={e => setValorSeguro(e.target.value)} placeholder="0,00" />
         </div>
-        {seguro === "sim" && (
-          <div style={fld}><label style={lbl}>Valor declarado da caixa (R$)</label><input style={inp} type="number" value={valorSeguro} onChange={e => setValorSeguro(e.target.value)} placeholder="0,00" /></div>
-        )}
       </div>
 
       {/* CONFIRMAÇÕES */}
@@ -21684,7 +21888,7 @@ function EnvioTab({ user, proximoEnvio = "", envioAberturaInicio = "", envioAber
         {[
           { val:confirmou, set:setConfirmou, text:"Confirmo que revisei todas as informações acima." },
           { val:ciente1,   set:setCiente1,   text:"Estou ciente de que a GOM não se responsabiliza por dados incorretos informados neste formulário." },
-          { val:ciente2,   set:setCiente2,   text:"Estou ciente que serão enviados todos os itens listados e/ou disponíveis na casa da GOM." },
+          { val:ciente2,   set:setCiente2,   text:"Estou ciente de que a GOM vai montar a lista dos itens que vão na caixa e enviá-la junto com a cotação, e de que só seguirá para postagem a lista que eu aprovar." },
           { val:ciente3,   set:setCiente3,   text:"Estou ciente de que, após o preenchimento deste formulário, não será possível incluir itens que cheguem na GOM durante o processo por questões de logística." },
         ].map(({ val, set, text }, idx) => (
           <div key={idx} onClick={() => set(v => !v)} style={{
@@ -21701,23 +21905,6 @@ function EnvioTab({ user, proximoEnvio = "", envioAberturaInicio = "", envioAber
             <div style={{ fontSize:11, color:"rgba(245,240,232,.6)", fontFamily:"'DM Mono',monospace", lineHeight:1.6 }}>{text}</div>
           </div>
         ))}
-        {metodo === "Jadlog" && (
-          <div onClick={() => setCiente4(v => !v)} style={{
-            display:"flex", alignItems:"flex-start", gap:10, marginBottom:12, cursor:"pointer",
-          }}>
-            <div style={{
-              width:18, height:18, borderRadius:4, flexShrink:0, marginTop:1,
-              background: ciente4 ? "var(--laranja)" : "transparent",
-              border: `2px solid ${ciente4 ? "var(--laranja)" : "rgba(230,57,70,.4)"}`,
-              display:"flex", alignItems:"center", justifyContent:"center",
-            }}>
-              {ciente4 && <span style={{ fontSize:11, color:"#111", fontWeight:900 }}>✓</span>}
-            </div>
-            <div style={{ fontSize:11, color:"rgba(245,240,232,.6)", fontFamily:"'DM Mono',monospace", lineHeight:1.6 }}>
-              Estou ciente de que a entrega Jadlog é realizada em um <strong style={{ color:"#F5F0E8" }}>ponto PICK-UP</strong>, sujeita à retirada oficial da empresa do local, o que pode impactar o prazo de entrega sinalizado no site.
-            </div>
-          </div>
-        )}
       </div>
 
       {erro && <div style={{ fontSize:11, color:"var(--laranja)", fontFamily:"'DM Mono',monospace", marginBottom:12, lineHeight:1.5 }}>{erro}</div>}
@@ -21751,11 +21938,11 @@ function EnvioTab({ user, proximoEnvio = "", envioAberturaInicio = "", envioAber
                 <div key={s.id} style={{ background:"var(--card-bg)", border:`1px solid ${statusBorder}`, borderRadius:10, marginBottom:8, overflow:"hidden" }}>
                   <div onClick={toggleExpand} style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"12px 16px", cursor:"pointer", gap:10 }}>
                     <div style={{ flex:1, minWidth:0 }}>
-                      <div style={{ fontSize:11, fontWeight:700, color:"#F5F0E8", fontFamily:"'DM Mono',monospace" }}>{new Date(s.created_at).toLocaleDateString("pt-BR")} · {s.itens?.length || 0} item(s)</div>
-                      <div style={{ fontSize:10, color:"rgba(245,240,232,.35)", fontFamily:"'DM Mono',monospace", marginTop:2 }}>{s.metodo || "—"}{s.grupo_envio_codigo && <span style={{ marginLeft:8, color:"#C9A8F0" }}>👥 {s.grupo_envio_codigo}</span>}</div>
+                      <div style={{ fontSize:11, fontWeight:700, color:"#F5F0E8", fontFamily:"'DM Mono',monospace" }}>{new Date(s.created_at).toLocaleDateString("pt-BR")} · {envioFluxoLista(s) && !s.lista_status ? "lista em preparo" : `${s.itens?.length || 0} item(s)`}</div>
+                      <div style={{ fontSize:10, color:"rgba(245,240,232,.35)", fontFamily:"'DM Mono',monospace", marginTop:2 }}>{s.metodo === "Correios" && s.seguro === "sim" ? "Correios com seguro" : (s.metodo || "—")}{s.grupo_envio_codigo && <span style={{ marginLeft:8, color:"#C9A8F0" }}>👥 {s.grupo_envio_codigo}</span>}</div>
                     </div>
                     <div style={{ display:"flex", alignItems:"center", gap:8, flexShrink:0 }}>
-                      <span style={{ fontSize:9, color:statusColor, border:`1px solid ${statusBorder}`, borderRadius:4, padding:"2px 8px", fontFamily:"'DM Mono',monospace", textTransform:"uppercase", whiteSpace:"nowrap" }}>{ENVIO_STATUS_LABEL[s.status] || s.status}</span>
+                      <span style={{ fontSize:9, color:statusColor, border:`1px solid ${statusBorder}`, borderRadius:4, padding:"2px 8px", fontFamily:"'DM Mono',monospace", textTransform:"uppercase", whiteSpace:"nowrap" }}>{envioRotulo(s)}</span>
                       <span style={{ fontSize:12, color:"rgba(245,240,232,.4)" }}>{expanded ? "▲" : "▼"}</span>
                     </div>
                   </div>
@@ -21778,7 +21965,97 @@ function EnvioTab({ user, proximoEnvio = "", envioAberturaInicio = "", envioAber
                       </div>
                     )}
 
-                    {s.itens?.length > 0 && (() => {
+                    {/* Fluxo de dezembro: lista de itens + etiqueta + prazos no mesmo lugar */}
+                    {envioFluxoLista(s) && s.status !== "cancelado" && (() => {
+                      const mono = "'DM Mono',monospace";
+                      const lista = s.itens || [];
+                      const emb = pf(s.cotacao_embalagem);
+                      const totalEscolhida = s.modalidade_escolhida ? (pf(s.modalidade_escolhida.valor) + emb).toFixed(2).replace(".", ",") : null;
+                      const abertaParaResposta = s.status === "pagamento em aberto";
+                      const ls = s.lista_status;
+                      const ocupado = listaAcao[s.id];
+                      const btn = (cor, bg, bd) => ({ flex: envioIsMobile ? "1 1 100%" : "0 0 auto", padding:"11px 16px", background:bg, color:cor, border:`1px solid ${bd}`, borderRadius:7, fontSize:11, fontWeight:700, fontFamily:mono, cursor:"pointer" });
+                      return (
+                        <div style={{ background:"rgba(255,92,26,.05)", border:"1px solid rgba(255,92,26,.22)", borderRadius:9, padding:"14px 16px", marginBottom:12, fontFamily:mono }}>
+                          {!ls || lista.length === 0 ? (
+                            <>
+                              <div style={{ fontSize:10, letterSpacing:"1px", color:"var(--laranja)", textTransform:"uppercase", marginBottom:8 }}>Solicitação recebida</div>
+                              <div style={{ fontSize:12, color:"rgba(245,240,232,.7)", lineHeight:1.7, marginBottom:10 }}>
+                                A GOM está montando a lista dos itens da sua caixa e a cotação. Quando estiverem prontas, você vê tudo aqui.
+                              </div>
+                              <PrazosEnvio />
+                            </>
+                          ) : (
+                            <>
+                              <div style={{ display:"flex", justifyContent:"space-between", alignItems:"baseline", gap:8, marginBottom:8, flexWrap:"wrap" }}>
+                                <div style={{ fontSize:10, letterSpacing:"1px", color:"var(--laranja)", textTransform:"uppercase" }}>Lista de itens da sua caixa{(s.lista_versao || 0) > 1 ? " · atualizada" : ""}</div>
+                                <div style={{ fontSize:10, color:"rgba(245,240,232,.4)" }}>{lista.length} item(s)</div>
+                              </div>
+                              {lista.map((it, idx) => (
+                                <div key={idx} style={{ fontSize:12, color:"rgba(245,240,232,.8)", padding:"6px 0", borderBottom:"1px solid rgba(245,240,232,.06)", lineHeight:1.5 }}>
+                                  {it.nome || it.nome_do_item || "—"} <span style={{ color:"rgba(245,240,232,.35)" }}>({it.ceg})</span>
+                                </div>
+                              ))}
+                              {s.cotacao_valor && (
+                                <div style={{ marginTop:12, background:"rgba(0,0,0,.25)", borderRadius:8, padding:"10px 12px" }}>
+                                  <div style={{ fontSize:9, letterSpacing:"1px", color:"rgba(245,240,232,.4)", textTransform:"uppercase", marginBottom:4 }}>Valor total da etiqueta</div>
+                                  <div style={{ fontSize:18, fontWeight:900, color:"#F5F0E8" }}>
+                                    {totalEscolhida ? `R$ ${totalEscolhida}` : `a partir de R$ ${s.cotacao_valor}`}
+                                  </div>
+                                  {!totalEscolhida && <div style={{ fontSize:10, color:"rgba(245,240,232,.4)", marginTop:2 }}>escolha a modalidade (PAC ou SEDEX) mais abaixo</div>}
+                                  {s.cotacao_valor_anterior && s.cotacao_valor_anterior !== s.cotacao_valor && (
+                                    <div style={{ fontSize:11, color:"#FFD166", marginTop:6, lineHeight:1.5 }}>Cotação atualizada: antes R$ {s.cotacao_valor_anterior}, agora a partir de R$ {s.cotacao_valor}.</div>
+                                  )}
+                                  <div style={{ fontSize:11, color:"rgba(245,240,232,.7)", marginTop:8, lineHeight:1.6 }}>
+                                    💳 Pagamento da etiqueta até <strong style={{ color:"#F5F0E8" }}>{ENVIO_RODADA.pagamentoAte}</strong> · 📦 Postagem até <strong style={{ color:"#F5F0E8" }}>{ENVIO_RODADA.postagemAte}</strong>
+                                  </div>
+                                </div>
+                              )}
+
+                              {ls === "aprovada" && (
+                                <div style={{ marginTop:12, fontSize:12, color:"#BAFF39", lineHeight:1.6 }}>
+                                  ✓ Lista aprovada{s.lista_aprovada_em ? ` em ${new Date(s.lista_aprovada_em).toLocaleDateString("pt-BR")}` : ""}.
+                                  {abertaParaResposta && !s.comprovante_url && !s.tem_comprovante ? " Falta pagar a etiqueta e anexar o comprovante." : ""}
+                                </div>
+                              )}
+                              {ls === "correcao_pedida" && (
+                                <div style={{ marginTop:12, background:"rgba(255,209,102,.07)", border:"1px solid rgba(255,209,102,.3)", borderRadius:8, padding:"10px 12px", fontSize:12, color:"rgba(245,240,232,.8)", lineHeight:1.6 }}>
+                                  <strong style={{ color:"#FFD166" }}>Correção pedida.</strong> Aguardando a GOM atualizar a lista. Você poderá aprovar a nova lista e pagar a etiqueta depois — o valor pode mudar, então espere antes de pagar.
+                                  {s.lista_correcao_obs && <div style={{ marginTop:6, color:"rgba(245,240,232,.55)" }}>Seu pedido: “{s.lista_correcao_obs}”</div>}
+                                </div>
+                              )}
+
+                              {abertaParaResposta && ["aguardando_aprovacao", "aprovada"].includes(ls) && (
+                                <div style={{ marginTop:12 }}>
+                                  {!correcaoAberta[s.id] ? (
+                                    <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
+                                      {ls === "aguardando_aprovacao" && (
+                                        <button disabled={!!ocupado} onClick={() => aprovarLista(s)} style={btn("#111", "#BAFF39", "#BAFF39")}>{ocupado === "aprovando" ? "Aprovando..." : "✓ Aprovar lista"}</button>
+                                      )}
+                                      <button disabled={!!ocupado} onClick={() => { setCorrecaoAberta(p => ({ ...p, [s.id]: true })); setListaMsg(p => ({ ...p, [s.id]: "" })); }} style={btn("#FFD166", "transparent", "rgba(255,209,102,.4)")}>✎ Pedir correção</button>
+                                    </div>
+                                  ) : (
+                                    <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+                                      <label style={{ fontSize:10, color:"rgba(245,240,232,.5)", letterSpacing:"0.8px", textTransform:"uppercase" }}>O que precisa mudar na lista?</label>
+                                      <textarea value={correcaoTxt[s.id] || ""} onChange={e => setCorrecaoTxt(p => ({ ...p, [s.id]: e.target.value }))} rows={3}
+                                        placeholder="Ex.: falta o photobook do Felix; o pôster não é meu..."
+                                        style={{ width:"100%", background:"#0d0d0d", border:"1px solid rgba(245,240,232,.18)", borderRadius:6, padding:"9px 12px", color:"#F5F0E8", fontSize:12, fontFamily:mono, outline:"none", boxSizing:"border-box", resize:"vertical" }} />
+                                      <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
+                                        <button disabled={!!ocupado} onClick={() => pedirCorrecaoLista(s)} style={btn("#111", "#FFD166", "#FFD166")}>{ocupado === "pedindo" ? "Enviando..." : "Enviar pedido de correção →"}</button>
+                                        <button disabled={!!ocupado} onClick={() => setCorrecaoAberta(p => ({ ...p, [s.id]: false }))} style={btn("rgba(245,240,232,.5)", "transparent", "rgba(245,240,232,.18)")}>Cancelar</button>
+                                      </div>
+                                    </div>
+                                  )}
+                                  {listaMsg[s.id] && <div style={{ marginTop:8, fontSize:11, color:"var(--laranja)", lineHeight:1.5 }}>{listaMsg[s.id]}</div>}
+                                </div>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      );
+                    })()}
+
+                    {!envioFluxoLista(s) && s.itens?.length > 0 && (() => {
                       const totalCaixa = s.itens.reduce((a, it) => a + pf(it.valor) + pf(it.taxa) + pf(it.frete), 0);
                       return (
                         <div style={{ marginBottom:10 }}>
@@ -21795,9 +22072,9 @@ function EnvioTab({ user, proximoEnvio = "", envioAberturaInicio = "", envioAber
                       );
                     })()}
                     <div style={{ fontSize:11, color:"rgba(245,240,232,.4)", fontFamily:"'DM Mono',monospace", marginBottom: s.cotacao_valor ? 10 : 0 }}>
-                      Método: {s.metodo} · Val. declarado: {s.seguro === "sim" ? `R$ ${s.valor_seguro}` : "—"}
+                      Método: {s.metodo === "Correios" && s.seguro === "sim" ? "Correios com seguro" : s.metodo} · Val. declarado: {s.seguro === "sim" ? `R$ ${s.valor_seguro}` : "—"}
                     </div>
-                    {s.cotacao_valor && (() => {
+                    {s.cotacao_valor && !(envioFluxoLista(s) && s.lista_status === "correcao_pedida") && (() => {
                       const opcoes = s.cotacao_opcoes || [];
                       const emb    = pf(s.cotacao_embalagem);
                       const formaCor = { "PAC":"#003DA5","SEDEX":"#E87722","Correios":"#003DA5","Jadlog":"#E63946","JADLOG":"#E63946","Mini Envios":"#6B7280","Busca":"#6B7280" };
@@ -21817,6 +22094,7 @@ function EnvioTab({ user, proximoEnvio = "", envioAberturaInicio = "", envioAber
                                         const totalPix = (pf(s.modalidade_escolhida.valor)+emb).toFixed(2).replace(".",",");
                                     return (
                                       <>
+                                        {!(envioFluxoLista(s) && envioPagamentoEncerrado() && !(s.comprovante_url || s.tem_comprovante)) && (
                                         <div style={{ background:"rgba(186,255,57,.05)", border:"1px solid rgba(186,255,57,.18)", borderRadius:8, padding:"12px 14px", marginTop:8 }}>
                                           <div style={{ fontSize:9, color:"#BAFF39", letterSpacing:"1px", marginBottom:8 }}>CHAVE PIX — MERCADO PAGO</div>
                                           <div style={{ fontSize:10, color:"rgba(245,240,232,.5)", marginBottom:6 }}>Fernanda Gomes Medeiros · R$ {totalPix}</div>
@@ -21825,11 +22103,16 @@ function EnvioTab({ user, proximoEnvio = "", envioAberturaInicio = "", envioAber
                                             <button onClick={() => { navigator.clipboard.writeText(PIX_KEY); }} style={{ flexShrink:0, padding:"7px 12px", background:"rgba(186,255,57,.14)", color:"#BAFF39", border:"1px solid rgba(186,255,57,.3)", borderRadius:5, fontSize:10, fontWeight:700, cursor:"pointer" }}>Copiar</button>
                                           </div>
                                         </div>
+                                        )}
                                         {/* Upload comprovante */}
                                         {(s.comprovante_url || s.tem_comprovante) ? (
                                           <div style={{ marginTop:8, display:"flex", alignItems:"center", gap:8, background:"rgba(186,255,57,.05)", border:"1px solid rgba(186,255,57,.18)", borderRadius:7, padding:"10px 12px" }}>
                                             <span style={{ fontSize:11, color:"#BAFF39", fontFamily:"'DM Mono',monospace" }}>✓ Comprovante enviado</span>
                                             {s.comprovante_url && <a href={s.comprovante_url} onClick={e => abrirComprovante(e, s.comprovante_url)} target="_blank" rel="noopener noreferrer" style={{ fontSize:10, color:"rgba(245,240,232,.4)", fontFamily:"'DM Mono',monospace", textDecoration:"underline" }}>ver →</a>}
+                                          </div>
+                                        ) : (envioFluxoLista(s) && envioPagamentoEncerrado()) ? (
+                                          <div style={{ marginTop:8, background:"rgba(255,92,26,.07)", border:"1px solid rgba(255,92,26,.28)", borderRadius:7, padding:"10px 12px", fontSize:11, color:"rgba(245,240,232,.75)", fontFamily:"'DM Mono',monospace", lineHeight:1.6 }}>
+                                            O prazo para pagar a etiqueta e anexar o comprovante terminou em {ENVIO_RODADA.pagamentoAte}. Fale com a GOM.
                                           </div>
                                         ) : (() => {
                                           const cf = comprovFiles[s.id];
@@ -21918,6 +22201,12 @@ function EnvioTab({ user, proximoEnvio = "", envioAberturaInicio = "", envioAber
                     })()}
 
                     {/* Rastreio */}
+                    {s.status === "enviado" && s.foto_caixa_url && (
+                      <div style={{ background:"rgba(186,255,57,.05)", border:"1px solid rgba(186,255,57,.18)", borderRadius:8, padding:"12px 14px", marginTop:10 }}>
+                        <div style={{ fontSize:9, color:"#BAFF39", fontFamily:"'DM Mono',monospace", letterSpacing:"1px", textTransform:"uppercase", marginBottom:8 }}>Foto da sua caixa</div>
+                        <a href={s.foto_caixa_url} target="_blank" rel="noopener noreferrer"><img src={s.foto_caixa_url} alt="Foto da caixa postada" style={{ width:"100%", maxHeight:360, objectFit:"contain", borderRadius:6, background:"#000", display:"block" }} /></a>
+                      </div>
+                    )}
                     {s.status === "enviado" && s.rastreio_codigo && (
                       <div style={{ background:"rgba(186,255,57,.05)", border:"1px solid rgba(186,255,57,.18)", borderRadius:8, padding:"12px 14px", marginTop:10 }}>
                         <div style={{ fontSize:9, color:"#BAFF39", fontFamily:"'DM Mono',monospace", letterSpacing:"1px", textTransform:"uppercase", marginBottom:8 }}>Código de rastreio</div>
