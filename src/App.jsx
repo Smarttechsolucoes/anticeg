@@ -18086,6 +18086,21 @@ const REGRAS_ANTIRESGATE = [
   "Aceito cartão com juros.",
   "Repasse dos itens apenas após pagamento.",
 ];
+// Na página /antiresgate, unidades IGUAIS (mesma CEG, nome, valor, frete, taxa e observação) viram um cartão só, com "N disponíveis".
+// A claim continua sendo de UMA unidade (uma linha da masterlist): se a unidade escolhida acabou de sair, tenta a próxima do mesmo cartão. Para voltar a mostrar uma por uma: false.
+const ANTIRESGATE_AGRUPAR = true;
+function agruparUnidades(lista) {
+  const mapa = new Map();
+  for (const i of lista) {
+    const k = JSON.stringify([i.ceg, i.nome_do_item, Number(i.valor_item || 0), Number(i.frete_inter || 0), Number(i.taxa_rf || 0), i.info_adicionais || ""]);
+    if (!mapa.has(k)) mapa.set(k, []);
+    mapa.get(k).push(i);
+  }
+  return [...mapa.values()].map(us => {
+    const o = us.slice().sort((a, b) => a.id - b.id);
+    return { ...o[0], _unidades: o, _qtd: o.length, _maxId: o[o.length - 1].id };
+  });
+}
 function erroDaClaimAntiresgate(error) {
   const t = `${error?.code || ""} ${error?.message || ""}`;
   if (/ANTIRESGATE_BLOQUEADA/.test(t)) return { sumiu: false, msg: "Sua conta está bloqueada por pagamentos em atraso. Regularize para fazer claims." };
@@ -18262,43 +18277,66 @@ function DisponiveisTab({ user, soAntiresgate = false, ehAdmin = false }) {
 
   // ANTIRESGATE: a trava é do banco (uma claim ativa por item + o gatilho confere se o item ainda está no ANTIRESGATE); a masterlist não é tocada pela tela
   async function darClaimResgate(item) {
+    const unidades = item._unidades?.length ? item._unidades : [item];
     setClaiming(item.id); setClaimErro(null);
-    const { error } = await supabase.from("claims").insert([{
-      joiner_cog: user.cog,
-      joiner_nome: user.nome || user.cog,
-      joiner_email: user.email || null,
-      masterlist_id: item.id,
-      ceg: item.ceg,
-      nome_do_item: item.nome_do_item,
-      valor: precoFinal(item),
-      vencimento: claimVenc || null,
-      status: "pendente",
-      origem: ORIGEM_ANTIRESGATE,
-    }]).select("id");
-    if (!error) {
-      setResgate(prev => prev ? { ...prev, itens: prev.itens.filter(i => i.id !== item.id) } : prev);
+    let enviada = null, erroFinal = null; const sairam = [];
+    for (const u of unidades) {
+      const { error } = await supabase.from("claims").insert([{
+        joiner_cog: user.cog,
+        joiner_nome: user.nome || user.cog,
+        joiner_email: user.email || null,
+        masterlist_id: u.id,
+        ceg: u.ceg,
+        nome_do_item: u.nome_do_item,
+        valor: precoFinal(u),
+        vencimento: claimVenc || null,
+        status: "pendente",
+        origem: ORIGEM_ANTIRESGATE,
+      }]).select("id");
+      if (!error) { enviada = u; break; }
+      erroFinal = erroDaClaimAntiresgate(error);
+      if (!erroFinal.sumiu) break;      // erro de verdade (conta bloqueada, rede...): para aqui, sem tentar as outras
+      sairam.push(u.id);                // essa unidade acabou de sair: tenta a próxima do mesmo cartão
+    }
+    if (enviada || sairam.length) setResgate(prev => prev ? { ...prev, itens: prev.itens.filter(i => i.id !== enviada?.id && !sairam.includes(i.id)) } : prev);
+    if (enviada) {
       setClaimOk(item);
       setTimeout(() => setClaimOk(null), 4000);
       carregarMeusClaims();
     } else {
-      const e = erroDaClaimAntiresgate(error);
-      if (e.sumiu) setResgate(prev => prev ? { ...prev, itens: prev.itens.filter(i => i.id !== item.id) } : prev);
-      setClaimErro(e.msg);
+      setClaimErro(unidades.length > 1 && erroFinal?.sumiu ? "Alguém chegou primeiro: as unidades deste item acabaram de ser resgatadas (ou saíram do ANTIRESGATE). Atualize a página para ver os disponíveis." : erroFinal.msg);
     }
     setClaiming(null);
     setConfirmando(null);
   }
 
   // Administração: tirar da lista NÃO apaga nada da masterlist nem da planilha; só marca o item como oculto (oculto_joiner), e dá para devolver.
-  async function tirarDaLista(item) {
+  async function tirarDaLista(item, soUma = false) {
     if (!ehAdmin) return;
-    if (!window.confirm(`Tirar "${item.nome_do_item}" (${item.ceg}) da lista do ANTIRESGATE?\n\nEle some da página para todas as joiners. Nada é apagado da masterlist nem da planilha, e você pode devolver o item depois, na seção "Tirados da lista" no fim desta página.`)) return;
+    const todas = item._unidades?.length ? item._unidades : [item];
+    const unidades = soUma ? [todas[0]] : todas;
+    const n = unidades.length;
+    const alvo = n > 1 ? `as ${n} unidades de "${item.nome_do_item}"` : `"${item.nome_do_item}"`;
+    if (!window.confirm(`Tirar ${alvo} (${item.ceg}) da lista do ANTIRESGATE?\n\n${n > 1 ? "Elas somem" : "Ele some"} da página para todas as joiners. Nada é apagado da masterlist nem da planilha, e você pode devolver ${n > 1 ? "cada unidade" : "o item"} depois, na seção "Tirados da lista" no fim desta página.`)) return;
     setClaimErro(null); setAvisoAdmin(null);
-    const { error } = await supabase.rpc("antiresgate_tirar", { p_id: item.id, p_tirar: true });
-    if (error) { setClaimErro("Não consegui tirar da lista: " + msgErroTirar(error) + ". Nada foi alterado."); return; }
-    setResgate(prev => prev ? { ...prev, itens: prev.itens.filter(i => i.id !== item.id) } : prev);
-    setTirados(prev => [...(prev || []), { id: item.id, ceg: item.ceg, nome_do_item: item.nome_do_item, valor_item: item.valor_item, frete_inter: item.frete_inter, taxa_rf: item.taxa_rf }]);
-    setAvisoAdmin(`"${item.nome_do_item}" saiu da lista. Para devolver, abra "Tirados da lista" no fim da página.`);
+    const tiradas = []; let erro = null;
+    for (const u of unidades) {
+      const { error } = await supabase.rpc("antiresgate_tirar", { p_id: u.id, p_tirar: true });
+      if (error) { erro = error; break; }
+      tiradas.push(u);
+    }
+    if (tiradas.length) {
+      const ids = tiradas.map(u => u.id);
+      setResgate(prev => prev ? { ...prev, itens: prev.itens.filter(i => !ids.includes(i.id)) } : prev);
+      setTirados(prev => [...(prev || []), ...tiradas.map(u => ({ id: u.id, ceg: u.ceg, nome_do_item: u.nome_do_item, valor_item: u.valor_item, frete_inter: u.frete_inter, taxa_rf: u.taxa_rf }))]);
+    }
+    if (erro) {
+      setClaimErro(tiradas.length
+        ? `Tirei ${tiradas.length} de ${n} unidades; parei porque deu erro: ${msgErroTirar(erro)}. As outras continuam na lista.`
+        : "Não consegui tirar da lista: " + msgErroTirar(erro) + ". Nada foi alterado.");
+      return;
+    }
+    setAvisoAdmin(n > 1 ? `${n} unidades de "${item.nome_do_item}" saíram da lista. Para devolver, abra "Tirados da lista" no fim da página.` : `"${item.nome_do_item}" saiu da lista. Para devolver, abra "Tirados da lista" no fim da página.`);
   }
   async function devolverALista(item) {
     if (!ehAdmin) return;
@@ -18379,14 +18417,16 @@ function DisponiveisTab({ user, soAntiresgate = false, ehAdmin = false }) {
   const cegs = listaAtual ? [...new Set(listaAtual.map(i => i.ceg))].sort() : [];
   const membros = listaAtual ? [...new Set(listaAtual.map(i => extrairMembro(i.nome_do_item)).filter(Boolean))].sort() : [];
   const categorias = listaAtual ? [...new Set(listaAtual.map(i => extrairCategoria(i.nome_do_item)))].sort() : [];
-  const itensFiltrados = listaAtual ? listaAtual.filter(i => {
+  const unidadesFiltradas = listaAtual ? listaAtual.filter(i => {
     if (filtroCeg && i.ceg !== filtroCeg) return false;
     if (filtroMembro && extrairMembro(i.nome_do_item) !== filtroMembro) return false;
     if (filtroCategoria && extrairCategoria(i.nome_do_item) !== filtroCategoria) return false;
     return true;
-  }).slice().sort((a, b) => {
+  }) : null;
+  // cada cartão = um item (ou, na página /antiresgate, um grupo de unidades iguais: item._unidades / item._qtd)
+  const itensFiltrados = unidadesFiltradas ? (soAntiresgate && ANTIRESGATE_AGRUPAR ? agruparUnidades(unidadesFiltradas) : unidadesFiltradas.slice()).sort((a, b) => {
     if (ordenacao === "menor-preco") return precoFinal(a) - precoFinal(b);
-    return b.id - a.id; // novidade: id maior = mais recente
+    return (b._maxId ?? b.id) - (a._maxId ?? a.id); // novidade: id maior = mais recente
   }) : null;
 
   const claimsAtivos    = meusClaims.filter(c => c.status !== "rejeitado");
@@ -18634,6 +18674,7 @@ function DisponiveisTab({ user, soAntiresgate = false, ehAdmin = false }) {
                     : <span style={{ fontFamily:"'DM Mono',monospace", fontSize:9, color:"rgba(245,240,232,.15)", letterSpacing:".5px" }}>sem foto</span>
                   }
                   {foto && <div style={{ position:"absolute", bottom:6, right:6, background:"rgba(0,0,0,.45)", borderRadius:5, padding:"2px 6px", fontSize:9, fontFamily:"'DM Mono',monospace", color:"rgba(245,240,232,.5)", pointerEvents:"none" }}>🔍</div>}
+                  {item._qtd > 1 && <div data-testid="antiresgate-qtd" style={{ position:"absolute", top:6, left:6, background:"rgba(0,0,0,.7)", border:"1px solid rgba(245,240,232,.25)", borderRadius:6, padding:"3px 8px", fontSize:10, fontWeight:700, fontFamily:"'DM Mono',monospace", color:"var(--offwhite)", pointerEvents:"none" }}>{item._qtd} disponíveis</div>}
                 </div>
                 {/* info */}
                 <div style={{ padding:"10px 12px", display:"flex", flexDirection:"column", flex:1 }}>
@@ -18658,10 +18699,23 @@ function DisponiveisTab({ user, soAntiresgate = false, ehAdmin = false }) {
                     Dar claim →
                   </button>
                   {soAntiresgate && ehAdmin && (
+                    item._qtd > 1 ? (
+                      <div style={{ marginTop:8, display:"flex", flexDirection:"column", gap:2 }}>
+                        <button data-testid="antiresgate-tirar-uma" onClick={() => tirarDaLista(item, true)}
+                          style={{ background:"none", border:"none", color:"rgba(255,107,107,.65)", fontSize:10, fontFamily:"'DM Mono',monospace", cursor:"pointer", padding:"2px 0", textAlign:"left" }}>
+                          🗑 tirar 1 unidade
+                        </button>
+                        <button data-testid="antiresgate-tirar" onClick={() => tirarDaLista(item)}
+                          style={{ background:"none", border:"none", color:"rgba(255,107,107,.65)", fontSize:10, fontFamily:"'DM Mono',monospace", cursor:"pointer", padding:"2px 0", textAlign:"left" }}>
+                          🗑 tirar as {item._qtd}
+                        </button>
+                      </div>
+                    ) : (
                     <button data-testid="antiresgate-tirar" onClick={() => tirarDaLista(item)}
                       style={{ marginTop:8, background:"none", border:"none", color:"rgba(255,107,107,.65)", fontSize:10, fontFamily:"'DM Mono',monospace", cursor:"pointer", padding:"2px 0", textAlign:"left" }}>
                       🗑 tirar da lista
                     </button>
+                    )
                   )}
                 </div>
               </div>
@@ -18786,6 +18840,7 @@ function DisponiveisTab({ user, soAntiresgate = false, ehAdmin = false }) {
                   )}
                   <div style={{ fontFamily:"'DM Mono',monospace", fontSize:9, color:"var(--lilas)", letterSpacing:"2px", textTransform:"uppercase", marginBottom:6 }}>{item.ceg}</div>
                   <div style={{ fontFamily:"'Bebas Neue',sans-serif", fontSize:22, color:"var(--offwhite)", letterSpacing:.5, lineHeight:1.2, marginBottom:8 }}>{item.nome_do_item}</div>
+                  {item._qtd > 1 && <div data-testid="antiresgate-confirmacao-qtd" style={{ fontFamily:"'DM Mono',monospace", fontSize:10, color:"rgba(245,240,232,.5)", marginBottom:8 }}>{item._qtd} unidades disponíveis · seu claim é de 1 unidade</div>}
                   {val > 0 && comDesconto(item)
                     ? <div data-testid="antiresgate-confirmacao-preco">
                         <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap", marginBottom:2 }}>
