@@ -18091,7 +18091,8 @@ function erroDaClaimAntiresgate(error) {
 }
 
 // soAntiresgate = página avulsa /antiresgate (fora da Lojinha): só a vitrine do ANTIRESGATE, sem subabas, sem mexer no endereço.
-function DisponiveisTab({ user, soAntiresgate = false }) {
+// ehAdmin (só na página /antiresgate): a administração pode TIRAR um item da lista (oculto_joiner = true, reversível) e devolvê-lo depois.
+function DisponiveisTab({ user, soAntiresgate = false, ehAdmin = false }) {
   const [itens, setItens] = useState(null);
   const [fotos, setFotos] = useState({});
   const [filtroCeg, setFiltroCeg] = useState(null);
@@ -18111,6 +18112,9 @@ function DisponiveisTab({ user, soAntiresgate = false }) {
   const [ordenacao, setOrdenacao] = useState("novidade");
   const [fotoAmpliada, setFotoAmpliada] = useState(null);
   const [resgate, setResgate] = useState(null); // null = carregando · { ativo:false } = sem a função no banco · { ativo:true, itens }
+  const [tirados, setTirados] = useState(null);     // só administração: itens "disponível" tirados da lista (null = carregando)
+  const [mostrarTirados, setMostrarTirados] = useState(false);
+  const [avisoAdmin, setAvisoAdmin] = useState(null);
 
   const SKZ_MEMBROS = ["Changbin","Bang Chan","Lee Know","Hyunjin","Seungmin","Jeongin","Jisung","Minho","Felix","Chan","Han","I.N"];
   function extrairMembro(nome) {
@@ -18191,6 +18195,12 @@ function DisponiveisTab({ user, soAntiresgate = false }) {
         carregarFotos(lista);
       });
     }
+    if (soAntiresgate && ehAdmin) {
+      supabase.from("masterlist").select("id, ceg, nome_do_item, valor_item, frete_inter, taxa_rf")
+        .or("nome.ilike.disponivel,nome.ilike.disponível").eq("oculto_joiner", true).neq("ceg", "CLAIM")
+        .order("ceg").order("nome_do_item")
+        .then(({ data, error }) => setTirados(error ? [] : (data || [])));
+    }
     carregarMeusClaims();
     claimsVendidos().then(data => setVendidos(data || []));
   }
@@ -18257,6 +18267,27 @@ function DisponiveisTab({ user, soAntiresgate = false }) {
     }
     setClaiming(null);
     setConfirmando(null);
+  }
+
+  // Administração: tirar da lista NÃO apaga nada da masterlist nem da planilha; só marca o item como oculto (oculto_joiner), e dá para devolver.
+  async function tirarDaLista(item) {
+    if (!ehAdmin) return;
+    if (!window.confirm(`Tirar "${item.nome_do_item}" (${item.ceg}) da lista do ANTIRESGATE?\n\nEle some da página para todas as joiners. Nada é apagado da masterlist nem da planilha, e você pode devolver o item depois, na seção "Tirados da lista" no fim desta página.`)) return;
+    setClaimErro(null); setAvisoAdmin(null);
+    const { data, error } = await supabase.from("masterlist").update({ oculto_joiner: true }).eq("id", item.id).select("id");
+    if (error || !data?.length) { setClaimErro("Não consegui tirar da lista: " + (error?.message || "sem permissão ou item não encontrado") + ". Nada foi alterado."); return; }
+    setResgate(prev => prev ? { ...prev, itens: prev.itens.filter(i => i.id !== item.id) } : prev);
+    setTirados(prev => [...(prev || []), { id: item.id, ceg: item.ceg, nome_do_item: item.nome_do_item, valor_item: item.valor_item, frete_inter: item.frete_inter, taxa_rf: item.taxa_rf }]);
+    setAvisoAdmin(`"${item.nome_do_item}" saiu da lista. Para devolver, abra "Tirados da lista" no fim da página.`);
+  }
+  async function devolverALista(item) {
+    if (!ehAdmin) return;
+    setClaimErro(null); setAvisoAdmin(null);
+    const { data, error } = await supabase.from("masterlist").update({ oculto_joiner: false }).eq("id", item.id).select("id");
+    if (error || !data?.length) { setClaimErro("Não consegui devolver à lista: " + (error?.message || "sem permissão ou item não encontrado") + ". Nada foi alterado."); return; }
+    setTirados(prev => (prev || []).filter(i => i.id !== item.id));
+    setAvisoAdmin(`"${item.nome_do_item}" voltou a ficar visível. Se ele tiver pagamento marcado ou claim ativa, continua fora da lista por regra do banco.`);
+    carregarItens();
   }
 
   async function darClaim(item) {
@@ -18573,10 +18604,49 @@ function DisponiveisTab({ user, soAntiresgate = false }) {
                     style={{ width:"100%", background:"rgba(255,180,0,.12)", border:"1px solid rgba(255,180,0,.4)", color:"#ffb400", borderRadius:8, padding:"8px 0", fontSize:11, fontFamily:"'DM Mono',monospace", fontWeight:700, cursor:"pointer", letterSpacing:".3px" }}>
                     Dar claim →
                   </button>
+                  {soAntiresgate && ehAdmin && (
+                    <button data-testid="antiresgate-tirar" onClick={() => tirarDaLista(item)}
+                      style={{ marginTop:8, background:"none", border:"none", color:"rgba(255,107,107,.65)", fontSize:10, fontFamily:"'DM Mono',monospace", cursor:"pointer", padding:"2px 0", textAlign:"left" }}>
+                      🗑 tirar da lista
+                    </button>
+                  )}
                 </div>
               </div>
             );
           })}
+        </div>
+      )}
+
+      {soAntiresgate && ehAdmin && avisoAdmin && (
+        <div data-testid="antiresgate-aviso-admin" style={{ background:"rgba(186,255,57,.08)", border:"1px solid rgba(186,255,57,.3)", borderRadius:10, padding:"12px 16px", marginBottom:16, fontFamily:"'DM Mono',monospace", fontSize:12, color:"var(--verde)" }}>
+          {avisoAdmin}
+        </div>
+      )}
+      {soAntiresgate && ehAdmin && (
+        <div data-testid="antiresgate-tirados" style={{ marginTop:8, marginBottom:32, borderTop:"1px solid rgba(245,240,232,.07)", paddingTop:14 }}>
+          <button data-testid="antiresgate-tirados-toggle" onClick={() => setMostrarTirados(v => !v)}
+            style={{ background:"none", border:"none", color:"rgba(245,240,232,.5)", fontFamily:"'DM Mono',monospace", fontSize:11, letterSpacing:"1px", cursor:"pointer", padding:0 }}>
+            {mostrarTirados ? "▾" : "▸"} Tirados da lista ({tirados === null ? "…" : tirados.length})
+          </button>
+          <div style={{ fontFamily:"'DM Mono',monospace", fontSize:9, color:"rgba(245,240,232,.3)", marginTop:4 }}>só a administração vê esta parte</div>
+          {mostrarTirados && (
+            <div style={{ marginTop:12, display:"flex", flexDirection:"column", gap:8 }}>
+              {tirados === null && <div style={{ fontFamily:"'DM Mono',monospace", fontSize:11, color:"rgba(245,240,232,.3)" }}>carregando...</div>}
+              {tirados !== null && tirados.length === 0 && <div style={{ fontFamily:"'DM Mono',monospace", fontSize:11, color:"rgba(245,240,232,.35)" }}>Nenhum item tirado da lista.</div>}
+              {(tirados || []).map(i => (
+                <div key={i.id} data-testid="antiresgate-tirado" style={{ background:"var(--card-bg)", border:"1px solid rgba(245,240,232,.07)", borderRadius:10, padding:"10px 12px", display:"flex", alignItems:"center", gap:10 }}>
+                  <div style={{ flex:1, minWidth:0 }}>
+                    <div style={{ fontFamily:"'DM Mono',monospace", fontSize:10, color:"var(--lilas)" }}>{i.ceg}</div>
+                    <div style={{ fontSize:12, fontWeight:700, color:"var(--offwhite)", lineHeight:1.3 }}>{i.nome_do_item}</div>
+                  </div>
+                  <button data-testid="antiresgate-devolver" onClick={() => devolverALista(i)}
+                    style={{ flexShrink:0, background:"rgba(186,255,57,.08)", border:"1px solid rgba(186,255,57,.3)", color:"var(--verde)", borderRadius:6, padding:"5px 10px", fontSize:10, fontFamily:"'DM Mono',monospace", cursor:"pointer", whiteSpace:"nowrap" }}>
+                    ↩ voltar para a lista
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -18748,7 +18818,7 @@ function AntiresgatePage({ user, cabecalho }) {
     <>
       {cabecalho}
       <div style={{ minHeight:"100vh", background:"#131310", color:"var(--offwhite)" }}>
-        {logada ? <DisponiveisTab user={user} soAntiresgate /> : (
+        {logada ? <DisponiveisTab user={user} soAntiresgate ehAdmin={isAdminUser(user)} /> : (
           <div data-testid="antiresgate-entrar" className="main" style={{ textAlign:"center", padding:"64px 16px", fontFamily:"'DM Mono',monospace", fontSize:12, color:"rgba(245,240,232,.6)", lineHeight:1.7 }}>
             Entre na sua conta para ver os itens do ANTIRESGATE.
             <div style={{ marginTop:16 }}><a href="/" style={{ color:"var(--laranja)" }}>Ir para a entrada do site →</a></div>
