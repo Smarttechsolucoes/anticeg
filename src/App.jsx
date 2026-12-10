@@ -18090,7 +18090,8 @@ function erroDaClaimAntiresgate(error) {
   return { sumiu: false, msg: "Erro ao enviar claim. Tente novamente." };
 }
 
-function DisponiveisTab({ user }) {
+// soAntiresgate = página avulsa /antiresgate (fora da Lojinha): só a vitrine do ANTIRESGATE, sem subabas, sem mexer no endereço.
+function DisponiveisTab({ user, soAntiresgate = false }) {
   const [itens, setItens] = useState(null);
   const [fotos, setFotos] = useState({});
   const [filtroCeg, setFiltroCeg] = useState(null);
@@ -18102,7 +18103,7 @@ function DisponiveisTab({ user }) {
   const [claimWaLink, setClaimWaLink] = useState(null);
   const [meusClaims, setMeusClaims] = useState([]);
   const [vendidos, setVendidos] = useState([]);
-  const [subTab, setSubTab] = useState(() => parseDisponiveisUrl().subTab);
+  const [subTab, setSubTab] = useState(() => soAntiresgate ? "antiresgate" : parseDisponiveisUrl().subTab);
   const [handleJoiner, setHandleJoiner] = useState(() => parseDisponiveisUrl().handle);
   const [filtroMembro, setFiltroMembro] = useState(null);
   const [filtroCategoria, setFiltroCategoria] = useState(null);
@@ -18163,9 +18164,9 @@ function DisponiveisTab({ user }) {
   }
 
   function carregarMeusClaims() {
-    supabase.from("claims").select("id, ceg, nome_do_item, valor, status, vencimento, created_at")
+    supabase.from("claims").select(soAntiresgate ? "id, ceg, nome_do_item, valor, status, vencimento, created_at, origem" : "id, ceg, nome_do_item, valor, status, vencimento, created_at")
       .eq("joiner_cog", user.cog).order("created_at", { ascending: false })
-      .then(({ data }) => setMeusClaims(data || []));
+      .then(({ data }) => setMeusClaims(soAntiresgate ? (data || []).filter(c => c.origem === ORIGEM_ANTIRESGATE) : (data || [])));
   }
 
   function carregarItens() {
@@ -18181,6 +18182,8 @@ function DisponiveisTab({ user }) {
           setItens(lista);
           carregarFotos(lista);
         });
+    }
+    if (LOJINHA_VITRINE_ATIVA || soAntiresgate) {
       supabase.rpc("antiresgate_itens").then(({ data, error }) => {
         if (error) { setResgate({ ativo: false, itens: [] }); return; }
         const lista = (data || []).map(i => ({ ...i, _origem: ORIGEM_ANTIRESGATE }));
@@ -18204,6 +18207,7 @@ function DisponiveisTab({ user }) {
   }
 
   useEffect(() => {
+    if (soAntiresgate) return undefined;
     const onPop = () => {
       if (window.location.pathname.split("/").filter(Boolean)[0] !== "disponiveis") return;
       const p = parseDisponiveisUrl();
@@ -18212,13 +18216,13 @@ function DisponiveisTab({ user }) {
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
-  }, []);
+  }, [soAntiresgate]);
 
   useEffect(() => {
-    if (LOJINHA_VITRINE_ATIVA) return;
+    if (LOJINHA_VITRINE_ATIVA || soAntiresgate) return;
     const partes = window.location.pathname.split("/").filter(Boolean);
     if (partes[0] === "disponiveis" && partes[1] !== "antijoiner" && partes[1] !== "historico") history.replaceState(null, "", "/disponiveis/antijoiner");
-  }, []);
+  }, [soAntiresgate]);
 
   useEffect(() => {
     const onVisible = () => { if (document.visibilityState === "visible") carregarItens(); };
@@ -18306,7 +18310,7 @@ function DisponiveisTab({ user }) {
 
   const total = (item) => Number(item.valor_item||0) + Number(item.frete_inter||0) + Number(item.taxa_rf||0);
   // sem a função do ANTIRESGATE no banco, o endereço /disponiveis/antiresgate cai na vitrine da ANTICEG
-  const sub = subTab === "antiresgate" && resgate && !resgate.ativo ? "loja" : subTab;
+  const sub = soAntiresgate ? "antiresgate" : subTab === "antiresgate" && resgate && !resgate.ativo ? "loja" : subTab;
   const vitrine = sub === "loja" || sub === "antiresgate";
   const listaAtual = sub === "antiresgate" ? (resgate ? resgate.itens : null) : itens;
   const cegs = listaAtual ? [...new Set(listaAtual.map(i => i.ceg))].sort() : [];
@@ -18327,14 +18331,22 @@ function DisponiveisTab({ user }) {
 
   return (
     <div className="main" style={{ paddingBottom: 100 }}>
+      {soAntiresgate ? (
+        <div data-testid="antiresgate-cabecalho" style={{ marginBottom: 16 }}>
+          <div style={{ fontFamily:"'DM Mono',monospace", fontSize:9, letterSpacing:"4px", color:"rgba(245,240,232,.3)", marginBottom:8 }}>ANTICEG ☆ DISPONÍVEIS</div>
+          <h2 style={{ fontFamily:"'Bebas Neue',sans-serif", fontSize:28, color:"var(--offwhite)", letterSpacing:1, margin:"0 0 4px" }}>⟲ ANTIRESGATE</h2>
+        </div>
+      ) : (
       <div style={{ marginBottom: 16 }}>
         <h2 style={{ fontFamily:"'Bebas Neue',sans-serif", fontSize:22, color:"var(--offwhite)", letterSpacing:1, margin:"0 0 4px" }}>Lojinha</h2>
         <div style={{ fontSize:11, color:"rgba(245,240,232,.38)", fontFamily:"'DM Mono',monospace" }}>
           Itens extras de sets fechados, tem de tudo!
         </div>
       </div>
+      )}
 
       {/* sub-tabs */}
+      {!soAntiresgate && (
       <div style={{ display:"flex", flexWrap:"wrap", gap:4, marginBottom:20, borderBottom:"1px solid rgba(245,240,232,.07)", paddingBottom:12 }}>
         {[
           ...(LOJINHA_VITRINE_ATIVA ? [{ id:"loja", label:"◱ ANTICEG" }] : []),
@@ -18354,11 +18366,14 @@ function DisponiveisTab({ user }) {
           </button>
         ))}
       </div>
+      )}
 
       {sub === "antiresgate" && resgate?.ativo && (
         <div data-testid="antiresgate-regras" style={{ marginBottom:20 }}>
           <div style={{ fontSize:12, color:"rgba(245,240,232,.6)", lineHeight:1.6, marginBottom:14 }}>
-            Itens disponíveis que ficaram <strong style={{ color:"var(--offwhite)" }}>fora da vitrine da ANTICEG</strong>. Viu algum que é a sua cara? Dá claim e resgata!
+            {soAntiresgate
+              ? <>Itens <strong style={{ color:"var(--offwhite)" }}>disponíveis</strong> que ainda não têm dono. Viu algum que é a sua cara? Dá claim e resgata!</>
+              : <>Itens disponíveis que ficaram <strong style={{ color:"var(--offwhite)" }}>fora da vitrine da ANTICEG</strong>. Viu algum que é a sua cara? Dá claim e resgata!</>}
           </div>
           <div style={{ marginBottom:12, background:"rgba(245,240,232,.03)", border:"1px solid rgba(245,240,232,.08)", borderRadius:10, padding:"14px 16px" }}>
             <div style={{ fontFamily:"'DM Mono',monospace", fontSize:9, letterSpacing:"2px", color:"rgba(245,240,232,.3)", marginBottom:10 }}>LEIA ANTES DE FAZER CLAIM</div>
@@ -18722,6 +18737,25 @@ function DisponiveisTab({ user }) {
         );
       })()}
     </div>
+  );
+}
+
+// /antiresgate — página AVULSA (fora da Lojinha): claim dos itens "disponível" sem dono e sem pagamento. Mesma lógica do ANTIRESGATE de 07/12
+// (função antiresgate_itens, claim com origem 'antiresgate', trava e conta bloqueada no banco). Abre só para conta ativada (ExigeContaAtiva, no roteamento).
+function AntiresgatePage({ user, cabecalho }) {
+  const logada = !!user?.cog && !user?.guest;
+  return (
+    <>
+      {cabecalho}
+      <div style={{ minHeight:"100vh", background:"#131310", color:"var(--offwhite)" }}>
+        {logada ? <DisponiveisTab user={user} soAntiresgate /> : (
+          <div data-testid="antiresgate-entrar" className="main" style={{ textAlign:"center", padding:"64px 16px", fontFamily:"'DM Mono',monospace", fontSize:12, color:"rgba(245,240,232,.6)", lineHeight:1.7 }}>
+            Entre na sua conta para ver os itens do ANTIRESGATE.
+            <div style={{ marginTop:16 }}><a href="/" style={{ color:"var(--laranja)" }}>Ir para a entrada do site →</a></div>
+          </div>
+        )}
+      </div>
+    </>
   );
 }
 
@@ -29188,6 +29222,7 @@ function AppPrincipal() {
   if (window.location.pathname === "/skzoo-bubble") return <ExigeContaAtiva><SmolMerchFormPage pixKey={PIX_KEY} cfg={SKZOO_BUBBLE_CFG} produtos={SKZOO_BUBBLE_PRODUTOS} fotoDe={fotoBubble} /></ExigeContaAtiva>;
   if (window.location.pathname === "/weverse-black-friday") return <ExigeContaAtiva><SmolMerchFormPage pixKey={PIX_KEY} cfg={WBF_CFG} produtos={WBF_PRODUTOS} fotoDe={fotoWbf} /></ExigeContaAtiva>;
   if (window.location.pathname === "/promo-50-murcekaly") return <ExigeContaAtiva><SmolMerchFormPage pixKey={PIX_KEY} cfg={PROMO_50_MURCEKALY_CFG} produtos={PROMO_50_MURCEKALY_PRODUTOS} fotoDe={fotoP50} /></ExigeContaAtiva>;
+  if (ehCaminho(window.location.pathname, "/antiresgate")) return <ExigeContaAtiva><AntiresgatePage user={user} cabecalho={<CabecalhoSite usuario={user} ehAdmin={isAdminUser(user)} onlineUsers={onlineUsers} onSair={handleLogout} />} /></ExigeContaAtiva>;
   if (window.location.pathname === "/promo-makestar") return <ExigeContaAtiva><PromoMakestarFormPage pixKey={PIX_KEY} /></ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, "/na-coreia/personal-shop")) return <ExigeContaAtiva><PersonalShopFormPage cabecalho={<CabecalhoSite usuario={user} ehAdmin={isAdminUser(user)} onlineUsers={onlineUsers} onSair={handleLogout} />} /></ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, "/na-coreia/winter-village-offline")) return <ExigeContaAtiva><SmolMerchFormPage pixKey={PIX_KEY} cfg={WINTER_VILLAGE_CFG} produtos={WINTER_VILLAGE_PRODUTOS} fotoDe={fotoWv} /></ExigeContaAtiva>;
