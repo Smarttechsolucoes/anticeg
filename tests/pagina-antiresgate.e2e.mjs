@@ -178,6 +178,16 @@ const corpoDe = page => page.locator("body").innerText();
   await ctx.close();
 }
 
+// ── 2b) endereço em MAIÚSCULAS (link colado assim no grupo) abre igual ─────────────────────────────────────────────────
+for (const caminho of ["/ANTIRESGATE", "/Antiresgate/"]) {
+  const { ctx, page, erros } = await nova();
+  await page.goto(`http://localhost:${PORTA}${caminho}`, { waitUntil: "networkidle" });
+  await page.getByTestId("antiresgate-regras").waitFor({ timeout: 10000 }).catch(() => {});
+  ok((await nomesNaGrade(page)).length === 4 && await page.getByTestId("antiresgate-cabecalho").count() === 1, `${caminho} abre a mesma página do ANTIRESGATE`);
+  ok(erros.length === 0, "sem erro de script");
+  await ctx.close();
+}
+
 // ── 3) conta sem vínculo/ativação: não vê itens nem consegue claim ───────────────────────────────────────────────────
 {
   const { ctx, page, reg } = await nova({ semConta: true });

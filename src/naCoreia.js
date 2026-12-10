@@ -28,8 +28,8 @@ export const NA_COREIA_ITENS = [
 
 export const linkCompleto = caminho => SITE_BASE + caminho;
 
-/** O endereço do navegador é este caminho? Ignora a barra do fim (/na-coreia/ = /na-coreia). */
-export const ehCaminho = (pathname, alvo) => String(pathname || "").replace(/\/+$/, "") === alvo;
+/** O endereço do navegador é este caminho? Ignora a barra do fim (/na-coreia/ = /na-coreia) e maiúsculas/minúsculas (/ANTIRESGATE = /antiresgate). */
+export const ehCaminho = (pathname, alvo) => String(pathname || "").replace(/\/+$/, "").toLowerCase() === String(alvo || "").toLowerCase();
 
 const dm = d => d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" });
 
