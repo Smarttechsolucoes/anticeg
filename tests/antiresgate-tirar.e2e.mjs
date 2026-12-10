@@ -32,7 +32,7 @@ const browser = await chromium.launch();
 // cen: { admin, negar: 'erro' (somente a administração) | 'naoexiste' | 'semsql' (função ainda não aplicada no banco) }
 async function nova(cen = {}) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "dark" });
-  await ctx.clock.setFixedTime(new Date("2026-12-10T22:35:00Z")); // depois da ordem dos claims (10/12 19h10–19h30): todos os botões liberados
+  await ctx.clock.setFixedTime(new Date("2026-12-10T22:50:00Z")); // depois da ordem dos claims (10/12 19h10–19h30): todos os botões liberados
   const uid = cen.admin ? "00000000-0000-0000-0000-0000000000aa" : "00000000-0000-0000-0000-000000000007";
   const email = cen.admin ? DONA.email : ANA.email;
   await ctx.addInitScript(([u, ref, s]) => {

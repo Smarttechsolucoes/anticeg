@@ -83,6 +83,7 @@ test("Na Coreia: endereços, barra no fim e situação de cada item (em breve / 
   assert.equal(CAMINHO_NA_COREIA, "/na-coreia");
   assert.ok(ehCaminho("/na-coreia", "/na-coreia") && ehCaminho("/na-coreia/", "/na-coreia") && ehCaminho("/na-coreia/personal-shop/", "/na-coreia/personal-shop"));
   assert.ok(!ehCaminho("/na-coreia/personal-shop", "/na-coreia") && !ehCaminho("/na-coreiax", "/na-coreia") && !ehCaminho("/", "/na-coreia"));
+  assert.ok(ehCaminho("/ANTIRESGATE", "/antiresgate") && ehCaminho("/Antiresgate/", "/antiresgate") && ehCaminho("/Na-Coreia/Personal-Shop/", "/na-coreia/personal-shop") && !ehCaminho("/ANTIRESGATEX", "/antiresgate"), "maiúsculas/minúsculas no endereço não importam");
   assert.equal(linkCompleto("/na-coreia/personal-shop"), "https://anticeg.vercel.app/na-coreia/personal-shop");
   const ps = NA_COREIA_ITENS.find(i => i.id === "personal-shop");
   assert.equal(ps.caminho, "/na-coreia/personal-shop"); assert.equal(ps.abaAdmin, "coreia-personal-shop");

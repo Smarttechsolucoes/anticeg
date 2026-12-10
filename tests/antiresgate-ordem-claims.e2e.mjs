@@ -1,5 +1,5 @@
 // Teste de navegador: ORDEM DOS CLAIMS na página /antiresgate (10/12/2026, Brasília): a lista aparece inteira para todas, mas o botão "Dar claim" de cada grupo só libera no horário:
-// Changbin 19h10 · Seungmin 19h15 · I.N 19h20 · demais membros 19h25 · itens/merchs/cacarecos 19h30 (= 22h10…22h30 UTC). API SIMULADA (Playwright): NÃO toca no Supabase real.
+// Changbin 19h30 · Seungmin 19h30 · I.N 19h30 · demais membros 19h40 · itens/merchs/cacarecos 19h45 (= 22h30…22h45 UTC). API SIMULADA (Playwright): NÃO toca no Supabase real.
 // Uso: node tests/antiresgate-ordem-claims.e2e.mjs [pasta-para-fotos]
 import { chromium } from "playwright";
 import { createServer } from "vite";
@@ -101,9 +101,9 @@ const libera = (e, ...nomes) => nomes.every(n => e[n]) && Object.keys(e).filter(
   ok((await nomesNaGrade(page)).length === 7, "às 19h00 a lista aparece inteira (7 itens)");
   ok(libera(await estado(page)), "nenhum botão 'Dar claim' liberado");
   const txt = async n => (await botaoDe(page, n).getByTestId("antiresgate-claim-travado").innerText()).trim();
-  ok(/19h10/.test(await txt("Changbin")) && /19h15/.test(await txt("Seungmin")) && /19h20/.test(await txt("I.N PHOTOCARD")) && /19h25/.test(await txt("Felix")) && /19h25/.test(await txt("Hyunjin")) && /19h30/.test(await txt("KEYRING")) && /19h30/.test(await txt("OT8 SET")), "cada cartão mostra a hora do seu grupo (Changbin 19h10, Seungmin 19h15, I.N 19h20, demais 19h25, itens 19h30)");
+  ok(/19h30/.test(await txt("Changbin")) && /19h30/.test(await txt("Seungmin")) && /19h30/.test(await txt("I.N PHOTOCARD")) && /19h40/.test(await txt("Felix")) && /19h40/.test(await txt("Hyunjin")) && /19h45/.test(await txt("KEYRING")) && /19h45/.test(await txt("OT8 SET")), "cada cartão mostra a hora do seu grupo (Changbin, Seungmin e I.N 19h30; demais 19h40; itens 19h45)");
   const ordem = await page.getByTestId("antiresgate-ordem").innerText();
-  ok(/ORDEM DOS CLAIMS/.test(ordem) && await page.getByTestId("antiresgate-ordem-linha").count() === 5 && /Changbin: 19h10/.test(ordem) && /Itens\/Merchs\/Cacarecos: 19h30/.test(ordem), "o quadro 'ORDEM DOS CLAIMS' mostra os 5 horários");
+  ok(/ORDEM DOS CLAIMS/.test(ordem) && await page.getByTestId("antiresgate-ordem-linha").count() === 5 && /Changbin: 19h30/.test(ordem) && /Itens\/Merchs\/Cacarecos: 19h45/.test(ordem), "o quadro 'ORDEM DOS CLAIMS' mostra os 5 horários");
   if (FOTOS) { await page.screenshot({ path: `${FOTOS}/antiresgate-ordem-antes.png` }); }
   ok(erros.length === 0, "sem erro de script" + (erros.length ? ": " + erros.join(" | ") : ""));
   await ctx.close();
@@ -111,11 +111,10 @@ const libera = (e, ...nomes) => nomes.every(n => e[n]) && Object.keys(e).filter(
 
 // ── 2) cada horário libera só o seu grupo (e os anteriores continuam liberados) ──────────────────────────────────────────
 for (const [agora, rot, esperado] of [
-  ["2026-12-10T22:10:00Z", "19h10", ["Changbin"]],
-  ["2026-12-10T22:12:00Z", "19h12", ["Changbin"]],
-  ["2026-12-10T22:15:00Z", "19h15", ["Changbin", "Seungmin"]],
-  ["2026-12-10T22:20:00Z", "19h20", ["Changbin", "Seungmin", "IN"]],
-  ["2026-12-10T22:25:00Z", "19h25", ["Changbin", "Seungmin", "IN", "Felix", "Hyunjin"]],
+  ["2026-12-10T22:29:59Z", "19h29m59s", []],
+  ["2026-12-10T22:30:00Z", "19h30", ["Changbin", "Seungmin", "IN"]],
+  ["2026-12-10T22:35:00Z", "19h35", ["Changbin", "Seungmin", "IN"]],
+  ["2026-12-10T22:40:00Z", "19h40", ["Changbin", "Seungmin", "IN", "Felix", "Hyunjin"]],
 ]) {
   const { ctx, page } = await nova({ agora });
   await abrir(page);
@@ -126,26 +125,26 @@ for (const [agora, rot, esperado] of [
 
 // ── 3) depois das 19h30: tudo liberado, sem cadeado e sem o quadro da ordem ────────────────────────────────────────────
 {
-  const { ctx, page } = await nova({ agora: "2026-12-10T22:30:00Z" });
+  const { ctx, page } = await nova({ agora: "2026-12-10T22:45:00Z" });
   await abrir(page);
   const e = await estado(page);
-  ok(Object.values(e).every(Boolean) && await page.getByTestId("antiresgate-claim-travado").count() === 0, "às 19h30 todos os botões estão liberados, sem cadeado");
-  ok(await page.getByTestId("antiresgate-ordem").count() === 0 || /liberado/.test(await page.getByTestId("antiresgate-ordem").innerText()), "(às 19h30 em ponto o quadro ainda mostra tudo como liberado)");
+  ok(Object.values(e).every(Boolean) && await page.getByTestId("antiresgate-claim-travado").count() === 0, "às 19h45 todos os botões estão liberados, sem cadeado");
+  ok(await page.getByTestId("antiresgate-ordem").count() === 0 || /liberado/.test(await page.getByTestId("antiresgate-ordem").innerText()), "(às 19h45 em ponto o quadro ainda mostra tudo como liberado)");
   await ctx.close();
 }
 {
-  const { ctx, page } = await nova({ agora: "2026-12-10T22:31:00Z" });
+  const { ctx, page } = await nova({ agora: "2026-12-10T22:46:00Z" });
   await abrir(page);
-  ok(await page.getByTestId("antiresgate-ordem").count() === 0 && await page.getByTestId("antiresgate-claim-travado").count() === 0, "depois das 19h30 o quadro da ordem some");
+  ok(await page.getByTestId("antiresgate-ordem").count() === 0 && await page.getByTestId("antiresgate-claim-travado").count() === 0, "depois das 19h45 o quadro da ordem some");
   await ctx.close();
 }
 
 // ── 4) claim travado não passa nem pela foto ampliada, nem se o botão for forçado ─────────────────────────────────────────
 {
-  const { ctx, page, reg } = await nova({ agora: "2026-12-10T22:12:00Z" });
+  const { ctx, page, reg } = await nova({ agora: "2026-12-10T22:32:00Z" });
   await abrir(page);
-  await botaoDe(page, "Seungmin").locator("div[style*='zoom-in']").click(); await page.waitForTimeout(200);
-  ok(await page.getByTestId("antiresgate-claim-travado-ampliada").count() === 1 && /19h15/.test(await page.getByTestId("antiresgate-claim-travado-ampliada").innerText()), "na foto ampliada o botão do Seungmin também está travado (19h15)");
+  await botaoDe(page, "Felix").locator("div[style*='zoom-in']").click(); await page.waitForTimeout(200);
+  ok(await page.getByTestId("antiresgate-claim-travado-ampliada").count() === 1 && /19h40/.test(await page.getByTestId("antiresgate-claim-travado-ampliada").innerText()), "na foto ampliada o botão do Felix também está travado (19h40)");
   await page.keyboard.press("Escape"); await page.mouse.click(5, 5); await page.waitForTimeout(150);
   ok(reg.claims.length === 0, "nenhuma claim foi enviada ao banco");
   await ctx.close();
@@ -153,19 +152,19 @@ for (const [agora, rot, esperado] of [
 
 // ── 5) o relógio anda: às 19h09m58s travado; poucos segundos depois (19h10) o Changbin libera sem recarregar ──────────────
 {
-  const { ctx, page } = await nova({ agora: "2026-12-10T22:09:58Z", tique: true });
-  await page.clock.install({ time: new Date("2026-12-10T22:09:58Z") });
+  const { ctx, page } = await nova({ agora: "2026-12-10T22:29:58Z", tique: true });
+  await page.clock.install({ time: new Date("2026-12-10T22:29:58Z") });
   await page.goto(`http://localhost:${PORTA}/antiresgate`, { waitUntil: "networkidle" });
   await page.getByTestId("antiresgate-regras").waitFor({ timeout: 10000 }).catch(() => {});
-  ok(await travado(page, "Changbin"), "às 19h09m58s o Changbin ainda está travado");
+  ok(await travado(page, "Changbin"), "às 19h29m58s o Changbin ainda está travado");
   await page.clock.runFor(4000); await page.waitForTimeout(300);
-  ok(await liberado(page, "Changbin") && await travado(page, "Seungmin"), "4 segundos depois (19h10) o Changbin libera sozinho, sem recarregar; o Seungmin segue travado");
+  ok(await liberado(page, "Changbin") && await travado(page, "Felix"), "4 segundos depois (19h30) o Changbin libera sozinho, sem recarregar; o Felix (19h40) segue travado");
   await ctx.close();
 }
 
 // ── 6) liberado: a claim vai normalmente ──────────────────────────────────────────────────────────────────────────────
 {
-  const { ctx, page, reg } = await nova({ agora: "2026-12-10T22:11:00Z" });
+  const { ctx, page, reg } = await nova({ agora: "2026-12-10T22:31:00Z" });
   await abrir(page);
   await botaoDe(page, "Changbin").getByRole("button", { name: "Dar claim →" }).click();
   await page.getByRole("button", { name: "✓ Confirmar claim" }).click(); await page.waitForTimeout(400);

@@ -18083,11 +18083,11 @@ const DESCONTO_ANTIRESGATE = 20;
 // Ordem dos claims na página /antiresgate (10/12/2026, horário de Brasília = UTC-3): a lista aparece para todas, mas o botão "Dar claim" de cada grupo só libera no horário.
 // Passado o último horário, nada mais é travado nem mostrado. É uma trava da TELA (não do banco): o grupo é decidido pelo membro no nome do item, igual aos filtros da página.
 const ANTIRESGATE_ORDEM_CLAIMS = [
-  { g: "Changbin", rotulo: "Changbin", hora: "19h10", em: Date.UTC(2026, 11, 10, 22, 10) },
-  { g: "Seungmin", rotulo: "Seungmin", hora: "19h15", em: Date.UTC(2026, 11, 10, 22, 15) },
-  { g: "I.N", rotulo: "I.N", hora: "19h20", em: Date.UTC(2026, 11, 10, 22, 20) },
-  { g: "demais", rotulo: "Demais membros", hora: "19h25", em: Date.UTC(2026, 11, 10, 22, 25) },
-  { g: "itens", rotulo: "Itens/Merchs/Cacarecos", hora: "19h30", em: Date.UTC(2026, 11, 10, 22, 30) },
+  { g: "Changbin", rotulo: "Changbin", hora: "19h30", em: Date.UTC(2026, 11, 10, 22, 30) },
+  { g: "Seungmin", rotulo: "Seungmin", hora: "19h30", em: Date.UTC(2026, 11, 10, 22, 30) },
+  { g: "I.N", rotulo: "I.N", hora: "19h30", em: Date.UTC(2026, 11, 10, 22, 30) },
+  { g: "demais", rotulo: "Demais membros", hora: "19h40", em: Date.UTC(2026, 11, 10, 22, 40) },
+  { g: "itens", rotulo: "Itens/Merchs/Cacarecos", hora: "19h45", em: Date.UTC(2026, 11, 10, 22, 45) },
 ];
 const ANTIRESGATE_ORDEM_FIM = Math.max(...ANTIRESGATE_ORDEM_CLAIMS.map(o => o.em));
 const MEMBROS_ORDEM_CLAIMS = ["Changbin","Bang Chan","Lee Know","Hyunjin","Seungmin","Jeongin","Jisung","Minho","Felix","Chan","Han","I.N"]; // mesma lista e mesma ordem do filtro de membro da página

@@ -38,7 +38,7 @@ const browser = await chromium.launch();
 // cen: { semSql, semConta, respostas: [ 'ok' | 'conflito' | 'bloqueada' ] }
 async function nova(cen = {}) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "dark" });
-  await ctx.clock.setFixedTime(new Date("2026-12-10T22:35:00Z")); // depois da ordem dos claims (10/12 19h10–19h30): todos os botões liberados
+  await ctx.clock.setFixedTime(new Date("2026-12-10T22:50:00Z")); // depois da ordem dos claims (10/12 19h10–19h30): todos os botões liberados
   const uid = "00000000-0000-0000-0000-000000000007", email = ANA.email;
   await ctx.addInitScript(([u, ref, s]) => {
     localStorage.setItem("anticeg_user_v2", JSON.stringify(u));
@@ -174,6 +174,16 @@ const corpoDe = page => page.locator("body").innerText();
   await page.goto(`http://localhost:${PORTA}/antiresgate/`, { waitUntil: "networkidle" });
   await page.getByTestId("antiresgate-regras").waitFor({ timeout: 10000 }).catch(() => {});
   ok((await nomesNaGrade(page)).length === 4, "/antiresgate/ (com barra no fim) abre a mesma página");
+  ok(erros.length === 0, "sem erro de script");
+  await ctx.close();
+}
+
+// ── 2b) endereço em MAIÚSCULAS (link colado assim no grupo) abre igual ─────────────────────────────────────────────────
+for (const caminho of ["/ANTIRESGATE", "/Antiresgate/"]) {
+  const { ctx, page, erros } = await nova();
+  await page.goto(`http://localhost:${PORTA}${caminho}`, { waitUntil: "networkidle" });
+  await page.getByTestId("antiresgate-regras").waitFor({ timeout: 10000 }).catch(() => {});
+  ok((await nomesNaGrade(page)).length === 4 && await page.getByTestId("antiresgate-cabecalho").count() === 1, `${caminho} abre a mesma página do ANTIRESGATE`);
   ok(erros.length === 0, "sem erro de script");
   await ctx.close();
 }
