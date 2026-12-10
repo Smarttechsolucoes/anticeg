@@ -18092,6 +18092,13 @@ function erroDaClaimAntiresgate(error) {
 
 // soAntiresgate = página avulsa /antiresgate (fora da Lojinha): só a vitrine do ANTIRESGATE, sem subabas, sem mexer no endereço.
 // ehAdmin (só na página /antiresgate): a administração pode TIRAR um item da lista (oculto_joiner = true, reversível) e devolvê-lo depois.
+// Tirar/devolver itens da lista passa por funções do banco (supabase/sql/antiresgate_tirar_da_lista.sql): a conta logada, mesmo a da administradora, não grava masterlist.oculto_joiner direto.
+function msgErroTirar(error) {
+  const t = `${error?.code || ""} ${error?.message || ""}`;
+  if (/PGRST202|could not find the function/i.test(t)) return "falta aplicar o SQL antiresgate_tirar_da_lista.sql no Supabase";
+  return error?.message || "erro desconhecido";
+}
+
 function DisponiveisTab({ user, soAntiresgate = false, ehAdmin = false }) {
   const [itens, setItens] = useState(null);
   const [fotos, setFotos] = useState({});
@@ -18115,6 +18122,7 @@ function DisponiveisTab({ user, soAntiresgate = false, ehAdmin = false }) {
   const [tirados, setTirados] = useState(null);     // só administração: itens "disponível" tirados da lista (null = carregando)
   const [mostrarTirados, setMostrarTirados] = useState(false);
   const [avisoAdmin, setAvisoAdmin] = useState(null);
+  const [tiradosErro, setTiradosErro] = useState(null);
 
   const SKZ_MEMBROS = ["Changbin","Bang Chan","Lee Know","Hyunjin","Seungmin","Jeongin","Jisung","Minho","Felix","Chan","Han","I.N"];
   function extrairMembro(nome) {
@@ -18196,10 +18204,10 @@ function DisponiveisTab({ user, soAntiresgate = false, ehAdmin = false }) {
       });
     }
     if (soAntiresgate && ehAdmin) {
-      supabase.from("masterlist").select("id, ceg, nome_do_item, valor_item, frete_inter, taxa_rf")
-        .or("nome.ilike.disponivel,nome.ilike.disponível").eq("oculto_joiner", true).neq("ceg", "CLAIM")
-        .order("ceg").order("nome_do_item")
-        .then(({ data, error }) => setTirados(error ? [] : (data || [])));
+      supabase.rpc("antiresgate_tirados").then(({ data, error }) => {
+        setTiradosErro(error ? msgErroTirar(error) : null);
+        setTirados(error ? [] : (data || []));
+      });
     }
     carregarMeusClaims();
     claimsVendidos().then(data => setVendidos(data || []));
@@ -18274,8 +18282,8 @@ function DisponiveisTab({ user, soAntiresgate = false, ehAdmin = false }) {
     if (!ehAdmin) return;
     if (!window.confirm(`Tirar "${item.nome_do_item}" (${item.ceg}) da lista do ANTIRESGATE?\n\nEle some da página para todas as joiners. Nada é apagado da masterlist nem da planilha, e você pode devolver o item depois, na seção "Tirados da lista" no fim desta página.`)) return;
     setClaimErro(null); setAvisoAdmin(null);
-    const { data, error } = await supabase.from("masterlist").update({ oculto_joiner: true }).eq("id", item.id).select("id");
-    if (error || !data?.length) { setClaimErro("Não consegui tirar da lista: " + (error?.message || "sem permissão ou item não encontrado") + ". Nada foi alterado."); return; }
+    const { error } = await supabase.rpc("antiresgate_tirar", { p_id: item.id, p_tirar: true });
+    if (error) { setClaimErro("Não consegui tirar da lista: " + msgErroTirar(error) + ". Nada foi alterado."); return; }
     setResgate(prev => prev ? { ...prev, itens: prev.itens.filter(i => i.id !== item.id) } : prev);
     setTirados(prev => [...(prev || []), { id: item.id, ceg: item.ceg, nome_do_item: item.nome_do_item, valor_item: item.valor_item, frete_inter: item.frete_inter, taxa_rf: item.taxa_rf }]);
     setAvisoAdmin(`"${item.nome_do_item}" saiu da lista. Para devolver, abra "Tirados da lista" no fim da página.`);
@@ -18283,8 +18291,8 @@ function DisponiveisTab({ user, soAntiresgate = false, ehAdmin = false }) {
   async function devolverALista(item) {
     if (!ehAdmin) return;
     setClaimErro(null); setAvisoAdmin(null);
-    const { data, error } = await supabase.from("masterlist").update({ oculto_joiner: false }).eq("id", item.id).select("id");
-    if (error || !data?.length) { setClaimErro("Não consegui devolver à lista: " + (error?.message || "sem permissão ou item não encontrado") + ". Nada foi alterado."); return; }
+    const { error } = await supabase.rpc("antiresgate_tirar", { p_id: item.id, p_tirar: false });
+    if (error) { setClaimErro("Não consegui devolver à lista: " + msgErroTirar(error) + ". Nada foi alterado."); return; }
     setTirados(prev => (prev || []).filter(i => i.id !== item.id));
     setAvisoAdmin(`"${item.nome_do_item}" voltou a ficar visível. Se ele tiver pagamento marcado ou claim ativa, continua fora da lista por regra do banco.`);
     carregarItens();
@@ -18631,8 +18639,9 @@ function DisponiveisTab({ user, soAntiresgate = false, ehAdmin = false }) {
           <div style={{ fontFamily:"'DM Mono',monospace", fontSize:9, color:"rgba(245,240,232,.3)", marginTop:4 }}>só a administração vê esta parte</div>
           {mostrarTirados && (
             <div style={{ marginTop:12, display:"flex", flexDirection:"column", gap:8 }}>
+              {tiradosErro && <div data-testid="antiresgate-tirados-erro" style={{ fontFamily:"'DM Mono',monospace", fontSize:11, color:"var(--laranja)", lineHeight:1.6 }}>Não consegui carregar a lista de tirados: {tiradosErro}.</div>}
               {tirados === null && <div style={{ fontFamily:"'DM Mono',monospace", fontSize:11, color:"rgba(245,240,232,.3)" }}>carregando...</div>}
-              {tirados !== null && tirados.length === 0 && <div style={{ fontFamily:"'DM Mono',monospace", fontSize:11, color:"rgba(245,240,232,.35)" }}>Nenhum item tirado da lista.</div>}
+              {tirados !== null && tirados.length === 0 && !tiradosErro && <div style={{ fontFamily:"'DM Mono',monospace", fontSize:11, color:"rgba(245,240,232,.35)" }}>Nenhum item tirado da lista.</div>}
               {(tirados || []).map(i => (
                 <div key={i.id} data-testid="antiresgate-tirado" style={{ background:"var(--card-bg)", border:"1px solid rgba(245,240,232,.07)", borderRadius:10, padding:"10px 12px", display:"flex", alignItems:"center", gap:10 }}>
                   <div style={{ flex:1, minWidth:0 }}>
