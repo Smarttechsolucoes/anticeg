@@ -38,6 +38,7 @@ const browser = await chromium.launch();
 // cen: { semSql, semConta, respostas: [ 'ok' | 'conflito' | 'bloqueada' ] }
 async function nova(cen = {}) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "dark" });
+  await ctx.clock.setFixedTime(new Date("2026-12-10T22:35:00Z")); // depois da ordem dos claims (10/12 19h10–19h30): todos os botões liberados
   const uid = "00000000-0000-0000-0000-000000000007", email = ANA.email;
   await ctx.addInitScript(([u, ref, s]) => {
     localStorage.setItem("anticeg_user_v2", JSON.stringify(u));

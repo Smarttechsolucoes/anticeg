@@ -18079,6 +18079,24 @@ const ORIGEM_ANTIRESGATE = "antiresgate";
 // Desconto do ANTIRESGATE (pedido dela, 10/12/2026): 20% sobre o VALOR DO ITEM; frete e taxa RF continuam cheios. Hoje é só de EXIBIÇÃO na página: o valor gravado na claim
 // (gatilho do banco) e o preço na masterlist/planilha continuam cheios até que o desconto seja aplicado lá também.
 const DESCONTO_ANTIRESGATE = 20;
+
+// Ordem dos claims na página /antiresgate (10/12/2026, horário de Brasília = UTC-3): a lista aparece para todas, mas o botão "Dar claim" de cada grupo só libera no horário.
+// Passado o último horário, nada mais é travado nem mostrado. É uma trava da TELA (não do banco): o grupo é decidido pelo membro no nome do item, igual aos filtros da página.
+const ANTIRESGATE_ORDEM_CLAIMS = [
+  { g: "Changbin", rotulo: "Changbin", hora: "19h10", em: Date.UTC(2026, 11, 10, 22, 10) },
+  { g: "Seungmin", rotulo: "Seungmin", hora: "19h15", em: Date.UTC(2026, 11, 10, 22, 15) },
+  { g: "I.N", rotulo: "I.N", hora: "19h20", em: Date.UTC(2026, 11, 10, 22, 20) },
+  { g: "demais", rotulo: "Demais membros", hora: "19h25", em: Date.UTC(2026, 11, 10, 22, 25) },
+  { g: "itens", rotulo: "Itens/Merchs/Cacarecos", hora: "19h30", em: Date.UTC(2026, 11, 10, 22, 30) },
+];
+const ANTIRESGATE_ORDEM_FIM = Math.max(...ANTIRESGATE_ORDEM_CLAIMS.map(o => o.em));
+const MEMBROS_ORDEM_CLAIMS = ["Changbin","Bang Chan","Lee Know","Hyunjin","Seungmin","Jeongin","Jisung","Minho","Felix","Chan","Han","I.N"]; // mesma lista e mesma ordem do filtro de membro da página
+function liberacaoDoItem(nome) {
+  const lc = String(nome || "").toLowerCase();
+  const m = MEMBROS_ORDEM_CLAIMS.find(x => lc.includes(x.toLowerCase()));
+  const g = !m ? "itens" : (m === "Changbin" || m === "Seungmin" || m === "Jeongin" || m === "I.N") ? (m === "Jeongin" ? "I.N" : m) : "demais";
+  return ANTIRESGATE_ORDEM_CLAIMS.find(o => o.g === g);
+}
 const AVISO_CLAIM_COMPRA = "Ao marcar sua claim você está ciente da compra do item, erros de marcação não serão aceitos. Caso aconteça, você pode pagar o item e realizar o repasse dentro da comunidade antigom.";
 const REGRAS_ANTIRESGATE = [
   "A claim fica em análise até a aprovação da admin.",
@@ -18124,6 +18142,7 @@ const ANTIRESGATE_SO_COM_FOTO = true;
 function DisponiveisTab({ user, soAntiresgate = false, ehAdmin = false }) {
   const [itens, setItens] = useState(null);
   const [fotos, setFotos] = useState({});
+  const [agora, setAgora] = useState(() => Date.now()); // relógio da ordem dos claims (só anda enquanto houver horário por vir)
   const [fotosProntas, setFotosProntas] = useState(false); // as fotos da lista já foram consultadas (a página só filtra por foto depois disso)
   const [fotosSemConsulta, setFotosSemConsulta] = useState(false); // a consulta das fotos falhou: a lista aparece inteira em vez de ficar vazia por engano
   const [verSemFoto, setVerSemFoto] = useState(false);     // só administração: mostrar também os itens que estão fora da lista por não terem foto
@@ -18270,6 +18289,12 @@ function DisponiveisTab({ user, soAntiresgate = false, ehAdmin = false }) {
   }, [soAntiresgate]);
 
   useEffect(() => {
+    if (!soAntiresgate || Date.now() >= ANTIRESGATE_ORDEM_FIM) return undefined;
+    const t = setInterval(() => { const n = Date.now(); setAgora(n); if (n >= ANTIRESGATE_ORDEM_FIM) clearInterval(t); }, 1000);
+    return () => clearInterval(t);
+  }, [soAntiresgate]);
+
+  useEffect(() => {
     const onVisible = () => { if (document.visibilityState === "visible") carregarItens(); };
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
@@ -18277,6 +18302,8 @@ function DisponiveisTab({ user, soAntiresgate = false, ehAdmin = false }) {
 
   // ANTIRESGATE: a trava é do banco (uma claim ativa por item + o gatilho confere se o item ainda está no ANTIRESGATE); a masterlist não é tocada pela tela
   async function darClaimResgate(item) {
+    const trava = liberacaoDoItem(item.nome_do_item);
+    if (trava && new Date().getTime() < trava.em) { setClaimErro(`Os claims de ${trava.rotulo} abrem às ${trava.hora}.`); setConfirmando(null); return; }
     const unidades = item._unidades?.length ? item._unidades : [item];
     setClaiming(item.id); setClaimErro(null);
     let enviada = null, erroFinal = null; const sairam = [];
@@ -18386,7 +18413,10 @@ function DisponiveisTab({ user, soAntiresgate = false, ehAdmin = false }) {
     setConfirmando(null);
   }
 
+  // item do ANTIRESGATE cujo horário de claim ainda não chegou (null = liberado)
+  const travadaAte = (item) => { if (item._origem !== ORIGEM_ANTIRESGATE) return null; const o = liberacaoDoItem(item.nome_do_item); return o && agora < o.em ? o : null; };
   function abrirConfirmacao(item) {
+    if (travadaAte(item)) return;
     const hoje = new Date();
     const max = new Date(hoje);
     max.setDate(max.getDate() + 20);
@@ -18442,6 +18472,17 @@ function DisponiveisTab({ user, soAntiresgate = false, ehAdmin = false }) {
             <strong>★ {DESCONTO_ANTIRESGATE}% DE DESCONTO EM TODOS OS ITENS</strong>
             <div style={{ fontSize:10, color:"rgba(245,240,232,.5)", marginTop:2 }}>O desconto vale sobre o valor do item; frete e taxa, quando houver, são à parte.</div>
           </div>
+          {agora < ANTIRESGATE_ORDEM_FIM && (
+            <div data-testid="antiresgate-ordem" style={{ marginTop:10, background:"rgba(201,168,240,.07)", border:"1px solid rgba(201,168,240,.3)", borderRadius:10, padding:"12px 16px", fontFamily:"'DM Mono',monospace", fontSize:11, lineHeight:1.7, color:"rgba(245,240,232,.7)" }}>
+              <strong style={{ color:"var(--lilas)" }}>ORDEM DOS CLAIMS</strong>
+              <div style={{ fontSize:10, color:"rgba(245,240,232,.45)", marginBottom:4 }}>Você já pode ver todos os itens; o botão de claim de cada grupo libera no horário.</div>
+              {ANTIRESGATE_ORDEM_CLAIMS.map(o => (
+                <div key={o.g} data-testid="antiresgate-ordem-linha" style={{ color: agora >= o.em ? "var(--verde)" : "rgba(245,240,232,.7)" }}>
+                  <span style={{ marginRight:6 }}>{agora >= o.em ? "✓" : "☆"}</span>{o.rotulo}: {o.hora}{agora >= o.em ? " (liberado)" : ""}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       ) : (
       <div style={{ marginBottom: 16 }}>
@@ -18694,10 +18735,17 @@ function DisponiveisTab({ user, soAntiresgate = false, ehAdmin = false }) {
                   ) : (
                     <div style={{ fontSize:14, fontWeight:900, color:"var(--laranja)", fontFamily:"'DM Mono',monospace", marginBottom:10 }}>R${fmtBRL(val)}</div>
                   ))}
+                  {travadaAte(item) ? (
+                    <button data-testid="antiresgate-claim-travado" disabled
+                      style={{ width:"100%", background:"rgba(245,240,232,.04)", border:"1px solid rgba(245,240,232,.12)", color:"rgba(245,240,232,.4)", borderRadius:8, padding:"8px 0", fontSize:11, fontFamily:"'DM Mono',monospace", fontWeight:700, cursor:"not-allowed", letterSpacing:".3px" }}>
+                      🔒 libera às {travadaAte(item).hora}
+                    </button>
+                  ) : (
                   <button onClick={() => abrirConfirmacao(item)}
                     style={{ width:"100%", background:"rgba(255,180,0,.12)", border:"1px solid rgba(255,180,0,.4)", color:"#ffb400", borderRadius:8, padding:"8px 0", fontSize:11, fontFamily:"'DM Mono',monospace", fontWeight:700, cursor:"pointer", letterSpacing:".3px" }}>
                     Dar claim →
                   </button>
+                  )}
                   {soAntiresgate && ehAdmin && (
                     item._qtd > 1 ? (
                       <div style={{ marginTop:8, display:"flex", flexDirection:"column", gap:2 }}>
@@ -18801,10 +18849,17 @@ function DisponiveisTab({ user, soAntiresgate = false, ehAdmin = false }) {
                       <span style={{ fontFamily:"'DM Mono',monospace", fontSize:15, color:"var(--laranja)", fontWeight:700 }}>R${fmtBRL(precoFinal(fotoAmpliada.item))}</span>
                     </span>
                   : <span style={{ fontFamily:"'DM Mono',monospace", fontSize:15, color:"var(--laranja)", fontWeight:700 }}>R${fmtBRL(total(fotoAmpliada.item))}</span>)}
+                {travadaAte(fotoAmpliada.item) ? (
+                  <button disabled data-testid="antiresgate-claim-travado-ampliada"
+                    style={{ background:"rgba(245,240,232,.04)", border:"1px solid rgba(245,240,232,.12)", color:"rgba(245,240,232,.4)", borderRadius:8, padding:"8px 18px", fontSize:11, fontFamily:"'DM Mono',monospace", fontWeight:700, cursor:"not-allowed" }}>
+                    🔒 libera às {travadaAte(fotoAmpliada.item).hora}
+                  </button>
+                ) : (
                 <button onClick={() => { setFotoAmpliada(null); abrirConfirmacao(fotoAmpliada.item); }}
                   style={{ background:"rgba(255,180,0,.12)", border:"1px solid rgba(255,180,0,.4)", color:"#ffb400", borderRadius:8, padding:"8px 18px", fontSize:11, fontFamily:"'DM Mono',monospace", fontWeight:700, cursor:"pointer" }}>
                   Dar claim →
                 </button>
+                )}
               </div>
             </div>
             <button onClick={() => setFotoAmpliada(null)} style={{ alignSelf:"center", background:"none", border:"1px solid rgba(245,240,232,.15)", color:"rgba(245,240,232,.4)", borderRadius:8, padding:"6px 20px", fontSize:10, fontFamily:"'DM Mono',monospace", cursor:"pointer" }}>fechar</button>
