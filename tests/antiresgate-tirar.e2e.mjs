@@ -1,4 +1,5 @@
-// Teste de navegador: a administração pode TIRAR itens da lista da página /antiresgate (e devolver). API SIMULADA (Playwright): NÃO toca no Supabase real.
+// Teste de navegador: a administração pode TIRAR itens da lista da página /antiresgate (e devolver), pelas funções do banco antiresgate_tirar / antiresgate_tirados
+// (supabase/sql/antiresgate_tirar_da_lista.sql; a conta logada não grava oculto_joiner direto). API SIMULADA (Playwright): NÃO toca no Supabase real.
 // Uso: node tests/antiresgate-tirar.e2e.mjs [pasta-para-fotos]
 import { chromium } from "playwright";
 import { createServer } from "vite";
@@ -26,7 +27,7 @@ const servidor = await createServer({ server: { port: PORTA, strictPort: true },
 await servidor.listen();
 const browser = await chromium.launch();
 
-// cen: { admin, negar: 'vazio' | 'erro' (o banco recusa a mudança) }
+// cen: { admin, negar: 'erro' (somente a administração) | 'naoexiste' | 'semsql' (função ainda não aplicada no banco) }
 async function nova(cen = {}) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "dark" });
   const uid = cen.admin ? "00000000-0000-0000-0000-0000000000aa" : "00000000-0000-0000-0000-000000000007";
@@ -38,7 +39,7 @@ async function nova(cen = {}) {
     localStorage.setItem(`sb-${ref}-auth-token`, JSON.stringify(s));
   }, [cen.admin ? DONA : ANA, REF, sessaoDe(uid, email)]);
   const ocultos = new Set();                       // ids que o "banco" está escondendo (oculto_joiner = true)
-  const reg = { patches: [], deletes: [], rpc: [] };
+  const reg = { patches: [], deletes: [], rpc: [], chamadas: [] };   // chamadas = antiresgate_tirar { n, corpo }
   await ctx.route("**/*", async route => {
     const req = route.request(), u = req.url(), m = req.method();
     if (u.startsWith(`http://localhost:${PORTA}`)) return route.continue();
@@ -50,6 +51,18 @@ async function nova(cen = {}) {
     if (rpc) {
       const n = rpc[1]; reg.rpc.push(n);
       if (n === "antiresgate_itens") return json(200, TODOS.filter(i => !ocultos.has(i.id)));
+      if (n === "antiresgate_tirados") {
+        if (cen.negar === "semsql") return json(404, { code: "PGRST202", message: "Could not find the function public.antiresgate_tirados without parameters in the schema cache" });
+        return json(200, TODOS.filter(i => ocultos.has(i.id)));
+      }
+      if (n === "antiresgate_tirar") {
+        const corpo = JSON.parse(req.postData() || "{}"); reg.chamadas.push({ n, corpo });
+        if (cen.negar === "erro") return json(403, { code: "42501", message: "somente a administração" });
+        if (cen.negar === "naoexiste") return json(400, { code: "P0002", message: "item não encontrado ou não é um item \"disponível\"" });
+        if (cen.negar === "semsql") return json(404, { code: "PGRST202", message: "Could not find the function public.antiresgate_tirar(p_id, p_tirar) in the schema cache" });
+        if (corpo.p_tirar) ocultos.add(Number(corpo.p_id)); else ocultos.delete(Number(corpo.p_id));
+        return json(200, true);
+      }
       if (n === "is_admin") return json(200, !!cen.admin);
       if (n === "meu_estado_conta") return json(200, cen.admin
         ? { vinculada: true, concluido: true, joiner_id: 1, cog: DONA.cog, nome_site: "Dona", arroba: DONA.twitter, email_mascarado: "d***@exemplo.com" }
@@ -62,19 +75,9 @@ async function nova(cen = {}) {
     if (m === "DELETE") { reg.deletes.push({ tabela, busca }); return json(200, []); }
     if (m === "PATCH") {
       const corpo = JSON.parse(req.postData() || "{}"); reg.patches.push({ tabela, busca, corpo });
-      if (tabela === "masterlist" && "oculto_joiner" in corpo) {
-        if (cen.negar === "erro") return json(403, { code: "42501", message: "new row violates row-level security policy for table \"masterlist\"" });
-        if (cen.negar === "vazio") return json(200, []);                  // RLS silenciosa: nenhuma linha atingida
-        const id = Number((/id=eq\.(\d+)/.exec(busca) || [])[1]);
-        if (corpo.oculto_joiner) ocultos.add(id); else ocultos.delete(id);
-        return json(200, [{ id }]);
-      }
       return json(200, [{ id: 1 }]);
     }
-    if (tabela === "masterlist") {
-      if (/oculto_joiner=eq\.true/.test(busca)) return json(200, TODOS.filter(i => ocultos.has(i.id)), { "content-range": "*/0" });
-      return json(200, [], { "content-range": "*/0" });
-    }
+    if (tabela === "masterlist") return json(200, [], { "content-range": "*/0" });
     if (tabela === "joiners") return json(200, objeto ? { bloqueado: false } : [], { "content-range": "*/0" });
     return json(200, objeto ? {} : [], { "content-range": "*/0" });
   });
@@ -101,15 +104,15 @@ const abrir = async page => { await page.goto(`http://localhost:${PORTA}/antires
   decidir(false);
   await cartao(page, "HAN PHOTOCARD RESGATE").getByTestId("antiresgate-tirar").click(); await page.waitForTimeout(300);
   const dTirar = dialogos.filter(t => /Tirar "/.test(t));
-  ok(dTirar.length === 1 && /Tirar "HAN PHOTOCARD RESGATE"/.test(dTirar[0]) && /Nada é apagado da masterlist nem da planilha/.test(dTirar[0]) && reg.patches.filter(x => x.tabela === "masterlist").length === 0, "pede confirmação (e explica que nada é apagado); cancelando, nada é gravado");
+  ok(dTirar.length === 1 && /Tirar "HAN PHOTOCARD RESGATE"/.test(dTirar[0]) && /Nada é apagado da masterlist nem da planilha/.test(dTirar[0]) && reg.chamadas.length === 0, "pede confirmação (e explica que nada é apagado); cancelando, nada é gravado");
   ok((await nomesNaGrade(page)).length === 3, "cancelando, o item continua na lista");
 
   // confirmar
   decidir(true);
   await cartao(page, "HAN PHOTOCARD RESGATE").getByTestId("antiresgate-tirar").click(); await page.waitForTimeout(400);
-  const p = reg.patches.at(-1);
-  ok(p && p.tabela === "masterlist" && /id=eq\.22/.test(p.busca) && Object.keys(p.corpo).join() === "oculto_joiner" && p.corpo.oculto_joiner === true, "confirmando: só grava oculto_joiner = true no item certo (id 22), nenhum outro campo");
-  ok(reg.deletes.length === 0, "nenhuma linha é APAGADA (só ocultada)");
+  const c1 = reg.chamadas.at(-1);
+  ok(reg.chamadas.length === 1 && c1.corpo.p_id === 22 && c1.corpo.p_tirar === true && Object.keys(c1.corpo).sort().join() === "p_id,p_tirar", "confirmando: chama a função do banco antiresgate_tirar só com o item certo (id 22) e tirar = true");
+  ok(reg.deletes.length === 0 && reg.patches.filter(x => x.tabela === "masterlist").length === 0, "nenhuma linha é APAGADA nem alterada direto pela página (só a função do banco)");
   nomes = await nomesNaGrade(page);
   ok(nomes.length === 2 && !nomes.some(n => /HAN/.test(n)), "o item sai da lista na hora");
   ok(/saiu da lista/.test(await page.getByTestId("antiresgate-aviso-admin").innerText()), "aviso de que saiu e onde devolver");
@@ -122,8 +125,8 @@ const abrir = async page => { await page.goto(`http://localhost:${PORTA}/antires
   ok(await page.getByTestId("antiresgate-tirado").count() === 1 && /HAN PHOTOCARD RESGATE/.test(await page.getByTestId("antiresgate-tirado").innerText()), "abrindo 'Tirados da lista' aparece o item tirado");
   if (FOTOS) await page.screenshot({ path: `${FOTOS}/antiresgate-tirar-tirados.png`, fullPage: true });
   await page.getByTestId("antiresgate-devolver").click(); await page.waitForTimeout(500);
-  const d = reg.patches.at(-1);
-  ok(d && /id=eq\.22/.test(d.busca) && Object.keys(d.corpo).join() === "oculto_joiner" && d.corpo.oculto_joiner === false, "devolver grava só oculto_joiner = false no mesmo item");
+  const c2 = reg.chamadas.at(-1);
+  ok(reg.chamadas.length === 2 && c2.corpo.p_id === 22 && c2.corpo.p_tirar === false, "devolver chama a mesma função com tirar = false no mesmo item");
   nomes = await nomesNaGrade(page);
   ok(nomes.length === 3 && nomes.some(n => /HAN/.test(n)), "o item volta para a lista");
   ok(/voltou a ficar visível/.test(await page.getByTestId("antiresgate-aviso-admin").innerText()) && /Tirados da lista \(0\)/.test(await page.getByTestId("antiresgate-tirados-toggle").innerText()), "aviso de que voltou e 'Tirados da lista' volta a 0");
@@ -142,12 +145,18 @@ const abrir = async page => { await page.goto(`http://localhost:${PORTA}/antires
 }
 
 // ── 3) o banco recusa (sem permissão): nada muda e a mensagem aparece ────────────────────────────────────────────────
-for (const modo of ["vazio", "erro"]) {
+const rotuloModo = { erro: "função recusa: somente a administração", naoexiste: "função recusa: item não encontrado/não é disponível", semsql: "função ainda não aplicada no banco" };
+const esperado = { erro: /somente a administração/, naoexiste: /item não encontrado/, semsql: /falta aplicar o SQL antiresgate_tirar_da_lista\.sql/ };
+for (const modo of ["erro", "naoexiste", "semsql"]) {
   const { ctx, page, erros } = await nova({ admin: true, negar: modo });
   await abrir(page);
   await cartao(page, "HAN PHOTOCARD RESGATE").getByTestId("antiresgate-tirar").click(); await page.waitForTimeout(400);
   const corpo = await page.locator("body").innerText();
-  ok(/Não consegui tirar da lista/.test(corpo) && /Nada foi alterado/.test(corpo) && (await nomesNaGrade(page)).length === 3 && /Tirados da lista \(0\)/.test(await page.getByTestId("antiresgate-tirados-toggle").innerText()), `banco recusa (${modo === "vazio" ? "0 linhas atingidas" : "erro de permissão"}): mensagem clara, o item continua na lista`);
+  ok(/Não consegui tirar da lista/.test(corpo) && esperado[modo].test(corpo) && /Nada foi alterado/.test(corpo) && (await nomesNaGrade(page)).length === 3 && /Tirados da lista \(0\)/.test(await page.getByTestId("antiresgate-tirados-toggle").innerText()), `${rotuloModo[modo]}: mensagem clara, o item continua na lista`);
+  if (modo === "semsql") {
+    await page.getByTestId("antiresgate-tirados-toggle").click();
+    ok(/Não consegui carregar a lista de tirados/.test(await page.getByTestId("antiresgate-tirados-erro").innerText()), "sem a função: a seção 'Tirados' avisa que não conseguiu carregar (em vez de mostrar 'nenhum')");
+  }
   ok(erros.length === 0, "sem erro de script");
   await ctx.close();
 }
