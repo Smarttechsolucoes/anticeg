@@ -18076,6 +18076,9 @@ function parseDisponiveisUrl() {
 // ANTIRESGATE: os itens "Disponível" que estão FORA da vitrine da ANTICEG (sem pagamento, sem claim ativa, não ocultados) vêm de uma função do banco
 // (supabase/sql/antiresgate.sql), que também valida a claim e copia o valor da masterlist. Sem a função (SQL ainda não aplicado ou desfeito) a subaba não aparece.
 const ORIGEM_ANTIRESGATE = "antiresgate";
+// Desconto do ANTIRESGATE (pedido dela, 10/12/2026): 20% sobre o VALOR DO ITEM; frete e taxa RF continuam cheios. Hoje é só de EXIBIÇÃO na página: o valor gravado na claim
+// (gatilho do banco) e o preço na masterlist/planilha continuam cheios até que o desconto seja aplicado lá também.
+const DESCONTO_ANTIRESGATE = 20;
 const AVISO_CLAIM_COMPRA = "Ao marcar sua claim você está ciente da compra do item, erros de marcação não serão aceitos. Caso aconteça, você pode pagar o item e realizar o repasse dentro da comunidade antigom.";
 const REGRAS_ANTIRESGATE = [
   "A claim fica em análise até a aprovação da admin.",
@@ -18240,7 +18243,7 @@ function DisponiveisTab({ user, soAntiresgate = false }) {
       masterlist_id: item.id,
       ceg: item.ceg,
       nome_do_item: item.nome_do_item,
-      valor: total(item),
+      valor: precoFinal(item),
       vencimento: claimVenc || null,
       status: "pendente",
       origem: ORIGEM_ANTIRESGATE,
@@ -18309,6 +18312,12 @@ function DisponiveisTab({ user, soAntiresgate = false }) {
   }
 
   const total = (item) => Number(item.valor_item||0) + Number(item.frete_inter||0) + Number(item.taxa_rf||0);
+  const comDesconto = (item) => item._origem === ORIGEM_ANTIRESGATE && Number(item.valor_item||0) > 0;
+  const descontoDe = (item) => comDesconto(item) ? Math.round(Number(item.valor_item) * DESCONTO_ANTIRESGATE) / 100 : 0;
+  const precoFinal = (item) => Math.round((total(item) - descontoDe(item)) * 100) / 100;
+  const seloDesconto = (extra = {}) => (
+    <span data-testid="antiresgate-selo-desconto" style={{ fontFamily:"'DM Mono',monospace", fontSize:9, fontWeight:700, letterSpacing:"1px", color:"#111", background:"var(--verde)", borderRadius:4, padding:"2px 6px", whiteSpace:"nowrap", ...extra }}>{DESCONTO_ANTIRESGATE}% OFF</span>
+  );
   // sem a função do ANTIRESGATE no banco, o endereço /disponiveis/antiresgate cai na vitrine da ANTICEG
   const sub = soAntiresgate ? "antiresgate" : subTab === "antiresgate" && resgate && !resgate.ativo ? "loja" : subTab;
   const vitrine = sub === "loja" || sub === "antiresgate";
@@ -18322,7 +18331,7 @@ function DisponiveisTab({ user, soAntiresgate = false }) {
     if (filtroCategoria && extrairCategoria(i.nome_do_item) !== filtroCategoria) return false;
     return true;
   }).slice().sort((a, b) => {
-    if (ordenacao === "menor-preco") return total(a) - total(b);
+    if (ordenacao === "menor-preco") return precoFinal(a) - precoFinal(b);
     return b.id - a.id; // novidade: id maior = mais recente
   }) : null;
 
@@ -18334,7 +18343,11 @@ function DisponiveisTab({ user, soAntiresgate = false }) {
       {soAntiresgate ? (
         <div data-testid="antiresgate-cabecalho" style={{ marginBottom: 16 }}>
           <div style={{ fontFamily:"'DM Mono',monospace", fontSize:9, letterSpacing:"4px", color:"rgba(245,240,232,.3)", marginBottom:8 }}>ANTICEG ☆ DISPONÍVEIS</div>
-          <h2 style={{ fontFamily:"'Bebas Neue',sans-serif", fontSize:28, color:"var(--offwhite)", letterSpacing:1, margin:"0 0 4px" }}>⟲ ANTIRESGATE</h2>
+          <h2 style={{ fontFamily:"'Bebas Neue',sans-serif", fontSize:28, color:"var(--offwhite)", letterSpacing:1, margin:"0 0 10px" }}>⟲ ANTIRESGATE</h2>
+          <div data-testid="antiresgate-desconto-aviso" style={{ background:"rgba(186,255,57,.08)", border:"1px solid rgba(186,255,57,.35)", borderRadius:10, padding:"12px 16px", fontFamily:"'DM Mono',monospace", fontSize:12, lineHeight:1.6, color:"var(--verde)" }}>
+            <strong>★ {DESCONTO_ANTIRESGATE}% DE DESCONTO EM TODOS OS ITENS</strong>
+            <div style={{ fontSize:10, color:"rgba(245,240,232,.5)", marginTop:2 }}>O desconto vale sobre o valor do item; frete e taxa, quando houver, são à parte.</div>
+          </div>
         </div>
       ) : (
       <div style={{ marginBottom: 16 }}>
@@ -18566,9 +18579,17 @@ function DisponiveisTab({ user, soAntiresgate = false }) {
                   {item.info_adicionais && (
                     <div style={{ fontSize:10, color:"rgba(245,240,232,.4)", marginBottom:6, lineHeight:1.45, display:"-webkit-box", WebkitLineClamp:2, WebkitBoxOrient:"vertical", overflow:"hidden" }}>{item.info_adicionais}</div>
                   )}
-                  {val > 0 && (
+                  {val > 0 && (comDesconto(item) ? (
+                    <div data-testid="antiresgate-preco" style={{ marginBottom:10 }}>
+                      <div style={{ display:"flex", alignItems:"center", gap:6, flexWrap:"wrap", marginBottom:2 }}>
+                        <span data-testid="antiresgate-preco-cheio" style={{ fontSize:10, fontFamily:"'DM Mono',monospace", color:"rgba(245,240,232,.4)", textDecoration:"line-through" }}>R${fmtBRL(val)}</span>
+                        {seloDesconto()}
+                      </div>
+                      <div data-testid="antiresgate-preco-novo" style={{ fontSize:14, fontWeight:900, color:"var(--laranja)", fontFamily:"'DM Mono',monospace" }}>R${fmtBRL(precoFinal(item))}</div>
+                    </div>
+                  ) : (
                     <div style={{ fontSize:14, fontWeight:900, color:"var(--laranja)", fontFamily:"'DM Mono',monospace", marginBottom:10 }}>R${fmtBRL(val)}</div>
-                  )}
+                  ))}
                   <button onClick={() => abrirConfirmacao(item)}
                     style={{ width:"100%", background:"rgba(255,180,0,.12)", border:"1px solid rgba(255,180,0,.4)", color:"#ffb400", borderRadius:8, padding:"8px 0", fontSize:11, fontFamily:"'DM Mono',monospace", fontWeight:700, cursor:"pointer", letterSpacing:".3px" }}>
                     Dar claim →
@@ -18616,7 +18637,13 @@ function DisponiveisTab({ user, soAntiresgate = false }) {
               <div style={{ fontFamily:"'Bebas Neue',sans-serif", fontSize:10, color:"var(--lilas)", letterSpacing:"1.5px", marginBottom:4 }}>{fotoAmpliada.item.ceg}</div>
               <div style={{ fontSize:14, fontWeight:700, color:"var(--offwhite)", marginBottom:8 }}>{fotoAmpliada.item.nome_do_item}</div>
               <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center" }}>
-                {total(fotoAmpliada.item) > 0 && <span style={{ fontFamily:"'DM Mono',monospace", fontSize:15, color:"var(--laranja)", fontWeight:700 }}>R${fmtBRL(total(fotoAmpliada.item))}</span>}
+                {total(fotoAmpliada.item) > 0 && (comDesconto(fotoAmpliada.item)
+                  ? <span style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
+                      <span style={{ fontFamily:"'DM Mono',monospace", fontSize:11, color:"rgba(245,240,232,.4)", textDecoration:"line-through" }}>R${fmtBRL(total(fotoAmpliada.item))}</span>
+                      {seloDesconto()}
+                      <span style={{ fontFamily:"'DM Mono',monospace", fontSize:15, color:"var(--laranja)", fontWeight:700 }}>R${fmtBRL(precoFinal(fotoAmpliada.item))}</span>
+                    </span>
+                  : <span style={{ fontFamily:"'DM Mono',monospace", fontSize:15, color:"var(--laranja)", fontWeight:700 }}>R${fmtBRL(total(fotoAmpliada.item))}</span>)}
                 <button onClick={() => { setFotoAmpliada(null); abrirConfirmacao(fotoAmpliada.item); }}
                   style={{ background:"rgba(255,180,0,.12)", border:"1px solid rgba(255,180,0,.4)", color:"#ffb400", borderRadius:8, padding:"8px 18px", fontSize:11, fontFamily:"'DM Mono',monospace", fontWeight:700, cursor:"pointer" }}>
                   Dar claim →
@@ -18656,7 +18683,18 @@ function DisponiveisTab({ user, soAntiresgate = false }) {
                   )}
                   <div style={{ fontFamily:"'DM Mono',monospace", fontSize:9, color:"var(--lilas)", letterSpacing:"2px", textTransform:"uppercase", marginBottom:6 }}>{item.ceg}</div>
                   <div style={{ fontFamily:"'Bebas Neue',sans-serif", fontSize:22, color:"var(--offwhite)", letterSpacing:.5, lineHeight:1.2, marginBottom:8 }}>{item.nome_do_item}</div>
-                  {val > 0
+                  {val > 0 && comDesconto(item)
+                    ? <div data-testid="antiresgate-confirmacao-preco">
+                        <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap", marginBottom:2 }}>
+                          <span style={{ fontFamily:"'DM Mono',monospace", fontSize:11, color:"rgba(245,240,232,.4)", textDecoration:"line-through" }}>R${fmtBRL(val)}</span>
+                          {seloDesconto()}
+                        </div>
+                        <div style={{ fontFamily:"'DM Mono',monospace", fontSize:16, fontWeight:700, color:"var(--laranja)" }}>R${fmtBRL(precoFinal(item))}</div>
+                        <div style={{ fontFamily:"'DM Mono',monospace", fontSize:10, color:"rgba(245,240,232,.4)", marginTop:4, lineHeight:1.5 }}>
+                          {DESCONTO_ANTIRESGATE}% de desconto no valor do item (R${fmtBRL(item.valor_item)} → R${fmtBRL(Number(item.valor_item) - descontoDe(item))}){(Number(item.frete_inter) > 0 || Number(item.taxa_rf) > 0) ? "; frete e taxa sem desconto" : ""}
+                        </div>
+                      </div>
+                    : val > 0
                     ? <div style={{ fontFamily:"'DM Mono',monospace", fontSize:16, fontWeight:700, color:"var(--laranja)" }}>R${fmtBRL(val)}</div>
                     : <div style={{ fontFamily:"'DM Mono',monospace", fontSize:11, color:"rgba(245,240,232,.3)" }}>valor a definir</div>
                   }
