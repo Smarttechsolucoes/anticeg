@@ -18080,6 +18080,8 @@ const ORIGEM_ANTIRESGATE = "antiresgate";
 // exatamente o da planilha/masterlist (o sync traz o valor), sem tirar mais nada por cima, e o valor da claim é o mesmo que a joiner viu. Para voltar a descontar na tela
 // (ex.: 20) basta trocar este número: aviso no alto, preço cheio riscado, etiqueta "N% OFF" e total com desconto voltam sozinhos.
 const DESCONTO_ANTIRESGATE = 0;
+// Desconto que JÁ está embutido nos valores da planilha (ela confirmou em 11/12/2026: 20% no valor do item; frete e taxa à parte). Serve só para o AVISO no alto da página: não entra em conta nenhuma.
+const DESCONTO_NA_PLANILHA_ANTIRESGATE = 20;
 
 // Ordem dos claims na página /antiresgate (10/12/2026, horário de Brasília = UTC-3): a lista aparece para todas, mas o botão "Dar claim" de cada grupo só libera no horário.
 // Passado o último horário, nada mais é travado nem mostrado. É uma trava da TELA (não do banco): o grupo é decidido pelo membro no nome do item, igual aos filtros da página.
@@ -18469,10 +18471,15 @@ function DisponiveisTab({ user, soAntiresgate = false, ehAdmin = false }) {
         <div data-testid="antiresgate-cabecalho" style={{ marginBottom: 16 }}>
           <div style={{ fontFamily:"'DM Mono',monospace", fontSize:9, letterSpacing:"4px", color:"rgba(245,240,232,.3)", marginBottom:8 }}>ANTICEG ☆ DISPONÍVEIS</div>
           <h2 style={{ fontFamily:"'Bebas Neue',sans-serif", fontSize:28, color:"var(--offwhite)", letterSpacing:1, margin:"0 0 10px" }}>⟲ ANTIRESGATE</h2>
-          {DESCONTO_ANTIRESGATE > 0 && (
+          {(DESCONTO_ANTIRESGATE > 0 || DESCONTO_NA_PLANILHA_ANTIRESGATE > 0) && (
             <div data-testid="antiresgate-desconto-aviso" style={{ background:"rgba(186,255,57,.08)", border:"1px solid rgba(186,255,57,.35)", borderRadius:10, padding:"12px 16px", fontFamily:"'DM Mono',monospace", fontSize:12, lineHeight:1.6, color:"var(--verde)" }}>
-              <strong>★ {DESCONTO_ANTIRESGATE}% DE DESCONTO EM TODOS OS ITENS</strong>
-              <div style={{ fontSize:10, color:"rgba(245,240,232,.5)", marginTop:2 }}>O desconto vale sobre o valor do item; frete e taxa, quando houver, são à parte.</div>
+              {DESCONTO_ANTIRESGATE > 0 ? (<>
+                <strong>★ {DESCONTO_ANTIRESGATE}% DE DESCONTO EM TODOS OS ITENS</strong>
+                <div style={{ fontSize:10, color:"rgba(245,240,232,.5)", marginTop:2 }}>O desconto vale sobre o valor do item; frete e taxa, quando houver, são à parte.</div>
+              </>) : (<>
+                <strong>★ {DESCONTO_NA_PLANILHA_ANTIRESGATE}% DE DESCONTO JÁ APLICADO EM TODOS OS ITENS</strong>
+                <div style={{ fontSize:10, color:"rgba(245,240,232,.5)", marginTop:2 }}>Os valores abaixo já estão com o desconto no item; frete e taxa, quando houver, são à parte.</div>
+              </>)}
             </div>
           )}
           {agora < ANTIRESGATE_ORDEM_FIM && (

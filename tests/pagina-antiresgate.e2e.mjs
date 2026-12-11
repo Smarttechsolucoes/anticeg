@@ -110,8 +110,9 @@ const corpoDe = page => page.locator("body").innerText();
   let nomes = await nomesNaGrade(page);
   ok(nomes.join("|") === "ITEM SO COM FRETE|SKZOO KEYRING RESGATE|HAN PHOTOCARD RESGATE|FELIX PHOTOCARD RESGATE", `grade com os 4 itens do ANTIRESGATE, mais novos primeiro (${nomes.join(" | ")})`);
 
-  // desconto automático DESLIGADO (11/12): a página mostra exatamente o valor da planilha (item + frete + taxa), sem aviso, sem etiqueta e sem preço riscado
-  ok(await page.getByTestId("antiresgate-desconto-aviso").count() === 0 && !/DESCONTO EM TODOS OS ITENS/.test(await corpoDe(page)), "sem aviso de desconto no alto");
+  // desconto automático DESLIGADO (11/12): a página mostra exatamente o valor da planilha (item + frete + taxa), com o aviso 'já aplicado', sem etiqueta e sem preço riscado
+  const aviso = await page.getByTestId("antiresgate-desconto-aviso").innerText();
+  ok(/20% DE DESCONTO JÁ APLICADO EM TODOS OS ITENS/.test(aviso) && /já estão com o desconto/.test(aviso) && /frete e taxa/.test(aviso), "aviso no alto: 20% de desconto JÁ APLICADO nos valores (frete e taxa à parte)");
   ok(await page.getByTestId("antiresgate-selo-desconto").count() === 0 && await page.getByTestId("antiresgate-preco-cheio").count() === 0 && await page.getByTestId("antiresgate-preco-novo").count() === 0, "sem etiqueta '% OFF', sem preço riscado e sem 'preço novo' em nenhum cartão");
   const felix = cartao(page, "FELIX PHOTOCARD RESGATE");
   ok(/47,00/.test(await felix.innerText()) && !/39,00/.test(await felix.innerText()), "FELIX: R$ 47,00 (40 + 5 + 2 da planilha, nada descontado)");
