@@ -110,16 +110,15 @@ const corpoDe = page => page.locator("body").innerText();
   let nomes = await nomesNaGrade(page);
   ok(nomes.join("|") === "ITEM SO COM FRETE|SKZOO KEYRING RESGATE|HAN PHOTOCARD RESGATE|FELIX PHOTOCARD RESGATE", `grade com os 4 itens do ANTIRESGATE, mais novos primeiro (${nomes.join(" | ")})`);
 
-  // desconto de 20% (só exibição): aviso no alto, preço cheio riscado, etiqueta e preço novo
+  // desconto automático DESLIGADO (11/12): a página mostra exatamente o valor da planilha (item + frete + taxa), com o aviso 'já aplicado', sem etiqueta e sem preço riscado
   const aviso = await page.getByTestId("antiresgate-desconto-aviso").innerText();
-  ok(/20% DE DESCONTO EM TODOS OS ITENS/.test(aviso) && /frete e taxa/.test(aviso), "aviso no alto: 20% de desconto em todos os itens (frete e taxa à parte)");
+  ok(/20% DE DESCONTO JÁ APLICADO EM TODOS OS ITENS/.test(aviso) && /já estão com o desconto/.test(aviso) && /frete e taxa/.test(aviso), "aviso no alto: 20% de desconto JÁ APLICADO nos valores (frete e taxa à parte)");
+  ok(await page.getByTestId("antiresgate-selo-desconto").count() === 0 && await page.getByTestId("antiresgate-preco-cheio").count() === 0 && await page.getByTestId("antiresgate-preco-novo").count() === 0, "sem etiqueta '% OFF', sem preço riscado e sem 'preço novo' em nenhum cartão");
   const felix = cartao(page, "FELIX PHOTOCARD RESGATE");
-  ok(/47,00/.test(await felix.getByTestId("antiresgate-preco-cheio").innerText()) && await felix.getByTestId("antiresgate-preco-cheio").evaluate(e => getComputedStyle(e).textDecorationLine) === "line-through", "FELIX: preço cheio (R$ 47,00 = 40 + 5 + 2) aparece riscado");
-  ok(/20% OFF/.test(await felix.getByTestId("antiresgate-selo-desconto").innerText()), "FELIX: etiqueta 20% OFF");
-  ok(/39,00/.test(await felix.getByTestId("antiresgate-preco-novo").innerText()), "FELIX: preço novo R$ 39,00 (item 40 − 20% = 32, + frete 5 + taxa 2)");
-  ok(/24,00/.test(await cartao(page, "HAN PHOTOCARD RESGATE").getByTestId("antiresgate-preco-novo").innerText()) && /20,00/.test(await cartao(page, "SKZOO KEYRING RESGATE").getByTestId("antiresgate-preco-novo").innerText()), "HAN (30 → 24,00) e SKZOO (25 → 20,00) com o preço novo");
+  ok(/47,00/.test(await felix.innerText()) && !/39,00/.test(await felix.innerText()), "FELIX: R$ 47,00 (40 + 5 + 2 da planilha, nada descontado)");
+  ok(/30,00/.test(await cartao(page, "HAN PHOTOCARD RESGATE").innerText()) && /25,00/.test(await cartao(page, "SKZOO KEYRING RESGATE").innerText()), "HAN (R$ 30,00) e SKZOO (R$ 25,00) com o valor da planilha");
   const semValor = cartao(page, "ITEM SO COM FRETE");
-  ok(await semValor.getByTestId("antiresgate-selo-desconto").count() === 0 && /6,00/.test(await semValor.innerText()), "item sem valor de item (só frete): sem etiqueta e sem preço riscado, mostra R$ 6,00");
+  ok(/6,00/.test(await semValor.innerText()), "item sem valor de item (só frete): mostra R$ 6,00");
   ok(!/ITEM DA VITRINE UM/.test(await corpoDe(page)) && !reg.masterlistBuscas.some(b => /na_loja=eq\.true/.test(b)), "a vitrine da ANTICEG não é buscada nem aparece");
   ok(new URL(page.url()).pathname === "/antiresgate", "o endereço continua /antiresgate");
   const meus = await corpoDe(page);
@@ -134,22 +133,22 @@ const corpoDe = page => page.locator("body").innerText();
   ok(nomes.length === 3 && nomes.every(n => /HAN|SKZOO|FRETE/.test(n)), "filtro de CEG funciona (CEG B → 3 itens)");
   await page.getByRole("button", { name: "Todas", exact: true }).click();
 
-  // ordenar por preço usa o preço já com desconto
+  // ordenar por preço usa o valor da planilha
   await page.getByRole("button", { name: "↑ preço" }).click();
   nomes = await nomesNaGrade(page);
-  ok(nomes.join("|") === "ITEM SO COM FRETE|SKZOO KEYRING RESGATE|HAN PHOTOCARD RESGATE|FELIX PHOTOCARD RESGATE", `ordenar por preço (com desconto): 6 → 20 → 24 → 39 (${nomes.join(" | ")})`);
+  ok(nomes.join("|") === "ITEM SO COM FRETE|SKZOO KEYRING RESGATE|HAN PHOTOCARD RESGATE|FELIX PHOTOCARD RESGATE", `ordenar por preço: 6 → 25 → 30 → 47 (${nomes.join(" | ")})`);
   await page.getByRole("button", { name: "↓ novidade" }).click();
 
   // claim que dá certo
   await cartao(page, "FELIX PHOTOCARD RESGATE").getByRole("button", { name: "Dar claim →" }).click();
   ok(await page.getByTestId("antiresgate-selo").count() === 1 && /ciente da compra do item/.test(await page.getByTestId("antiresgate-aviso-compra").innerText()), "a confirmação mostra o selo ANTIRESGATE e o aviso de compra");
   const conf = await page.getByTestId("antiresgate-confirmacao-preco").innerText();
-  ok(/47,00/.test(conf) && /20% OFF/.test(conf) && /39,00/.test(conf), "a confirmação mostra o total JÁ com desconto (R$ 39,00), com o cheio riscado (R$ 47,00) e a etiqueta");
-  ok(/R\$40,00 → R\$32,00/.test(conf) && /frete e taxa sem desconto/.test(conf), "a confirmação explica: 20% no valor do item (40 → 32) e frete/taxa sem desconto");
+  ok(/47,00/.test(conf) && !/OFF/.test(conf) && !/39,00/.test(conf), "a confirmação mostra o total da planilha (R$ 47,00), sem etiqueta de desconto");
+  ok(!/desconto/i.test(conf) && await page.getByTestId("antiresgate-selo-desconto").count() === 0, "a confirmação não fala de desconto");
   if (FOTOS) await page.screenshot({ path: `${FOTOS}/pagina-antiresgate-confirmar.png` });
   await page.getByRole("button", { name: "✓ Confirmar claim" }).click(); await page.waitForTimeout(400);
   const p1 = reg.posts.at(-1);
-  ok(p1 && p1.origem === "antiresgate" && p1.masterlist_id === 21 && p1.joiner_cog === "ana" && p1.status === "pendente" && Number(p1.valor) === 39 && /^\d{4}-\d{2}-\d{2}$/.test(p1.vencimento || ""), "a claim vai para claims com origem 'antiresgate', o item, a joiner, 'pendente', o valor e o vencimento");
+  ok(p1 && p1.origem === "antiresgate" && p1.masterlist_id === 21 && p1.joiner_cog === "ana" && p1.status === "pendente" && Number(p1.valor) === 47 && /^\d{4}-\d{2}-\d{2}$/.test(p1.vencimento || ""), "a claim vai para claims com origem 'antiresgate', o item, a joiner, 'pendente', o valor e o vencimento");
   ok(!reg.patches.some(p => p.tabela === "masterlist"), "a claim NÃO mexe na masterlist (quem trava é o banco)");
   corpo = await corpoDe(page);
   ok(/Pedido enviado!/.test(corpo) && !(await nomesNaGrade(page)).some(n => /FELIX/.test(n)), "aviso de pedido enviado e o item sai da grade");
