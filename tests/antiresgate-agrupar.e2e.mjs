@@ -1,5 +1,5 @@
 // Teste de navegador: na página /antiresgate, unidades IGUAIS viram um cartão só ("N disponíveis"); a claim é de UMA unidade e, se ela acabou de sair, tenta a próxima do grupo.
-// Cobre também a administração (tirar 1 unidade / tirar todas, inclusive falha no meio) e os preços com 20% de desconto. API SIMULADA (Playwright): NÃO toca no Supabase real.
+// Cobre também a administração (tirar 1 unidade / tirar todas, inclusive falha no meio) e os preços exatamente como na planilha (desconto automático desligado). API SIMULADA (Playwright): NÃO toca no Supabase real.
 // Uso: node tests/antiresgate-agrupar.e2e.mjs [pasta-para-fotos]
 import { chromium } from "playwright";
 import { createServer } from "vite";
@@ -117,8 +117,8 @@ const gravouAlgoAlemDe = reg => reg.patches.filter(x => x.tabela !== "joiners").
   ok(await qtdDe(cartao(page, "HAN PHOTOCARD")) === null, "item único não mostra selo de quantidade");
   ok(/2 disponíveis/.test(await qtdDe(cartao(page, "KNAPSACK"))), "KNAPSACK (2 iguais, com frete e taxa) mostra '2 disponíveis'");
   const corpo = await corpoDe(page);
-  ok(/R\$\s*95,00/.test(corpo) && /R\$\s*40,00/.test(corpo) && /R\$\s*48,00/.test(corpo) && /R\$\s*24,00/.test(corpo), "preços já com 20% de desconto só no valor do item: KNAPSACK 100+10+5 → R$95,00; chaveiros 50 → R$40,00 e 60 → R$48,00; HAN 30 → R$24,00");
-  ok(/R\$\s*115,00/.test(corpo), "o preço cheio (riscado) do KNAPSACK, R$115,00, continua aparecendo");
+  ok(/R\$\s*115,00/.test(corpo) && /R\$\s*50,00/.test(corpo) && /R\$\s*60,00/.test(corpo) && /R\$\s*30,00/.test(corpo), "preços exatamente como na planilha (sem desconto automático): KNAPSACK 100+10+5 → R$115,00; chaveiros R$50,00 e R$60,00; HAN R$30,00");
+  ok(!/R\$\s*95,00/.test(corpo) && !/R\$\s*40,00/.test(corpo) && !/R\$\s*48,00/.test(corpo) && !/R\$\s*24,00/.test(corpo) && !/% OFF/.test(corpo), "nenhum preço com 20% a menos e nenhuma etiqueta '% OFF'");
   ok(await semRolagemLateral(page), "no celular (390px) sem rolagem lateral");
   if (FOTOS) { await cartoes(page).first().scrollIntoViewIfNeeded(); await page.evaluate(() => window.scrollBy(0, -90)); await page.screenshot({ path: `${FOTOS}/antiresgate-agrupado.png` }); }
   ok(erros.length === 0, "sem erro de script" + (erros.length ? ": " + erros.join(" | ") : ""));
@@ -135,7 +135,7 @@ const gravouAlgoAlemDe = reg => reg.patches.filter(x => x.tabela !== "joiners").
   if (FOTOS) await page.screenshot({ path: `${FOTOS}/antiresgate-agrupado-confirmar.png` });
   await page.getByRole("button", { name: "✓ Confirmar claim" }).click(); await page.waitForTimeout(400);
   ok(reg.claims.length === 1 && reg.claims[0].masterlist_id === 31 && reg.claims[0].origem === "antiresgate" && reg.claims[0].status === "pendente" && reg.claims[0].joiner_cog === "ana", "uma única claim, da unidade de menor id (31), origem 'antiresgate', pendente, em nome dela");
-  ok(Number(reg.claims[0].valor) === 40, `valor enviado = R$40,00 (50 com 20% de desconto) (${reg.claims[0].valor})`);
+  ok(Number(reg.claims[0].valor) === 50, `valor enviado = R$50,00 (o valor da planilha, sem desconto) (${reg.claims[0].valor})`);
   ok(/Pedido enviado!/.test(await corpoDe(page)), "aviso de pedido enviado");
   ok(/2 disponíveis/.test(await qtdDe(cartao(page, "SKZOO KEYRING", "2 disponíveis"))), "o cartão passa a mostrar '2 disponíveis'");
   ok(!/Alguém chegou primeiro|Erro ao enviar/.test(await corpoDe(page)), "nenhuma mensagem de erro na página");

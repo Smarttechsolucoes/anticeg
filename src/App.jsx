@@ -18076,9 +18076,10 @@ function parseDisponiveisUrl() {
 // ANTIRESGATE: os itens "Disponível" que estão FORA da vitrine da ANTICEG (sem pagamento, sem claim ativa, não ocultados) vêm de uma função do banco
 // (supabase/sql/antiresgate.sql), que também valida a claim e copia o valor da masterlist. Sem a função (SQL ainda não aplicado ou desfeito) a subaba não aparece.
 const ORIGEM_ANTIRESGATE = "antiresgate";
-// Desconto do ANTIRESGATE (pedido dela, 10/12/2026): 20% sobre o VALOR DO ITEM; frete e taxa RF continuam cheios. Hoje é só de EXIBIÇÃO na página: o valor gravado na claim
-// (gatilho do banco) e o preço na masterlist/planilha continuam cheios até que o desconto seja aplicado lá também.
-const DESCONTO_ANTIRESGATE = 20;
+// Desconto AUTOMÁTICO do ANTIRESGATE (em %, sobre o VALOR DO ITEM; frete e taxa RF nunca descontam). DESLIGADO (0) desde 11/12/2026, a pedido dela: o preço do item passa a ser
+// exatamente o da planilha/masterlist (o sync traz o valor), sem tirar mais nada por cima, e o valor da claim é o mesmo que a joiner viu. Para voltar a descontar na tela
+// (ex.: 20) basta trocar este número: aviso no alto, preço cheio riscado, etiqueta "N% OFF" e total com desconto voltam sozinhos.
+const DESCONTO_ANTIRESGATE = 0;
 
 // Ordem dos claims na página /antiresgate (10/12/2026, horário de Brasília = UTC-3): a lista aparece para todas, mas o botão "Dar claim" de cada grupo só libera no horário.
 // Passado o último horário, nada mais é travado nem mostrado. É uma trava da TELA (não do banco): o grupo é decidido pelo membro no nome do item, igual aos filtros da página.
@@ -18428,7 +18429,7 @@ function DisponiveisTab({ user, soAntiresgate = false, ehAdmin = false }) {
   }
 
   const total = (item) => Number(item.valor_item||0) + Number(item.frete_inter||0) + Number(item.taxa_rf||0);
-  const comDesconto = (item) => item._origem === ORIGEM_ANTIRESGATE && Number(item.valor_item||0) > 0;
+  const comDesconto = (item) => DESCONTO_ANTIRESGATE > 0 && item._origem === ORIGEM_ANTIRESGATE && Number(item.valor_item||0) > 0;
   const descontoDe = (item) => comDesconto(item) ? Math.round(Number(item.valor_item) * DESCONTO_ANTIRESGATE) / 100 : 0;
   const precoFinal = (item) => Math.round((total(item) - descontoDe(item)) * 100) / 100;
   const seloDesconto = (extra = {}) => (
@@ -18468,10 +18469,12 @@ function DisponiveisTab({ user, soAntiresgate = false, ehAdmin = false }) {
         <div data-testid="antiresgate-cabecalho" style={{ marginBottom: 16 }}>
           <div style={{ fontFamily:"'DM Mono',monospace", fontSize:9, letterSpacing:"4px", color:"rgba(245,240,232,.3)", marginBottom:8 }}>ANTICEG ☆ DISPONÍVEIS</div>
           <h2 style={{ fontFamily:"'Bebas Neue',sans-serif", fontSize:28, color:"var(--offwhite)", letterSpacing:1, margin:"0 0 10px" }}>⟲ ANTIRESGATE</h2>
-          <div data-testid="antiresgate-desconto-aviso" style={{ background:"rgba(186,255,57,.08)", border:"1px solid rgba(186,255,57,.35)", borderRadius:10, padding:"12px 16px", fontFamily:"'DM Mono',monospace", fontSize:12, lineHeight:1.6, color:"var(--verde)" }}>
-            <strong>★ {DESCONTO_ANTIRESGATE}% DE DESCONTO EM TODOS OS ITENS</strong>
-            <div style={{ fontSize:10, color:"rgba(245,240,232,.5)", marginTop:2 }}>O desconto vale sobre o valor do item; frete e taxa, quando houver, são à parte.</div>
-          </div>
+          {DESCONTO_ANTIRESGATE > 0 && (
+            <div data-testid="antiresgate-desconto-aviso" style={{ background:"rgba(186,255,57,.08)", border:"1px solid rgba(186,255,57,.35)", borderRadius:10, padding:"12px 16px", fontFamily:"'DM Mono',monospace", fontSize:12, lineHeight:1.6, color:"var(--verde)" }}>
+              <strong>★ {DESCONTO_ANTIRESGATE}% DE DESCONTO EM TODOS OS ITENS</strong>
+              <div style={{ fontSize:10, color:"rgba(245,240,232,.5)", marginTop:2 }}>O desconto vale sobre o valor do item; frete e taxa, quando houver, são à parte.</div>
+            </div>
+          )}
           {agora < ANTIRESGATE_ORDEM_FIM && (
             <div data-testid="antiresgate-ordem" style={{ marginTop:10, background:"rgba(201,168,240,.07)", border:"1px solid rgba(201,168,240,.3)", borderRadius:10, padding:"12px 16px", fontFamily:"'DM Mono',monospace", fontSize:11, lineHeight:1.7, color:"rgba(245,240,232,.7)" }}>
               <strong style={{ color:"var(--lilas)" }}>ORDEM DOS CLAIMS</strong>
@@ -18908,7 +18911,7 @@ function DisponiveisTab({ user, soAntiresgate = false, ehAdmin = false }) {
                         </div>
                       </div>
                     : val > 0
-                    ? <div style={{ fontFamily:"'DM Mono',monospace", fontSize:16, fontWeight:700, color:"var(--laranja)" }}>R${fmtBRL(val)}</div>
+                    ? <div data-testid="antiresgate-confirmacao-preco" style={{ fontFamily:"'DM Mono',monospace", fontSize:16, fontWeight:700, color:"var(--laranja)" }}>R${fmtBRL(val)}</div>
                     : <div style={{ fontFamily:"'DM Mono',monospace", fontSize:11, color:"rgba(245,240,232,.3)" }}>valor a definir</div>
                   }
                 </div>
