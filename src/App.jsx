@@ -37,7 +37,7 @@ import { smolmerchLinhas, SMOLMERCH_OPCOES, SMOLMERCH_CFG } from "./smolmerchDad
 import { PHOTOCARD_PRODUTOS, PHOTOCARD_PRODUTOS_ABERTOS, PHOTOCARD_CFG, fotoPc } from "./photocardDados.js";
 import { lerPlanilha } from "./csvSimples.js";
 import AvisoPendenciasSite from "./AvisoPendenciasSite.jsx";
-import { diasAtraso, diasCobradosMulta, multaDoItem, isentoMulta, vencimentoDaMulta, diasParaVencer, temDescontoMulta, MULTA_DESCONTO } from "./multa.js";
+import { diasAtraso, diasCobradosMulta, multaDoItem, isentoMulta, vencimentoDaMulta, diasParaVencer, temDescontoMulta, MULTA_DESCONTO, dataDeMulta } from "./multa.js";
 import { casadorDeDemandas, estadoDosPagamentos } from "./demandaItem.js";
 import { BottomNav, CabecalhoSite } from "./NavegacaoSite.jsx";
 import { JoinerAtivacaoGate, AreaProtegida, ExigeContaAtiva, RecuperacaoSenhaGate, DefinirSenhaPorCodigo, TrocarSenhaJoiner, AvisoAjudaPerfil, AtivacaoPorEmail } from "./JoinerAuth.jsx";
@@ -698,7 +698,8 @@ function ValCell({ val, status, vencimento, emAnalise, confirmado, cog, id }) {
   if (!Number(val)) return <span className="zero-val">—</span>;
   const pendente = isPendente(status) && !confirmado;
   const dias = pendente && !emAnalise ? diasAtraso(vencimento) : 0;
-  const diasMulta = pendente && !emAnalise ? diasCobradosMulta(vencimentoDaMulta({ id }, vencimento)) : 0;   // sem os dias pausados da migração (14–20/11/2026)
+  const agoraMulta = dataDeMulta(cog);   // multa congelada (src/multa.js): os dias e o "−50%" mostrados são os do último dia contado
+  const diasMulta = pendente && !emAnalise ? diasCobradosMulta(vencimentoDaMulta({ id }, vencimento), agoraMulta) : 0;   // sem os dias pausados da migração (14–20/11/2026)
   const multa = diasMulta ? multaDoItem({ id, cog }, vencimento) : 0;
   const numStyle = emAnalise && pendente
     ? { color: "#A78BFA", fontFamily: "'DM Mono',monospace", fontSize: 12, fontWeight: 700 }
@@ -721,7 +722,7 @@ function ValCell({ val, status, vencimento, emAnalise, confirmado, cog, id }) {
       })()}
       {diasMulta > 0 && multa > 0 && (
         <span style={{ fontSize: 9, fontWeight: 700, color: "#ff6b6b", background: "rgba(255,107,107,.12)", border: "1px solid rgba(255,107,107,.3)", borderRadius: 4, padding: "1px 5px", letterSpacing: ".05em", whiteSpace: "nowrap" }}>
-          ⚠ multa R${fmtBRL(multa)} ({diasMulta}d{temDescontoMulta(vencimento) ? " · −50%" : ""})
+          ⚠ multa R${fmtBRL(multa)} ({diasMulta}d{temDescontoMulta(vencimento, agoraMulta) ? " · −50%" : ""})
         </span>
       )}
     </div>

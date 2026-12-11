@@ -202,3 +202,41 @@ test("cobrança que o formulário escondia: sem a multa acumulada; só soma depo
   assert.equal(vencimentoDaMulta(linha, "2026-11-10T00:00:00"), "2026-12-10");
   assert.equal(COBRANCAS_ESCONDIDAS.size, 6);
 });
+
+// ── MULTA CONGELADA (11/12/2026): @_doolsunet fica com a multa do dia 10/12, inclusive com os 50% de desconto ─────────────────────────────────────────────
+test("congelada: depois de 10/12 a multa da _doolsunet NÃO cresce e mantém o desconto de 50% daquele dia", async () => {
+  const { multaDoItem, multaCheiaDoItem } = await import("../src/multa.js");
+  const item = { id: 5039, cog: "_doolsunet" }, venc = "2026-10-05";           // 66 dias até 10/12, menos 7 de pausa (08–14/11) = 59 × R$3
+  const em10 = new Date("2026-12-10T18:00:00Z");
+  assert.equal(multaCheiaDoItem(item, venc, em10), 177);
+  assert.equal(multaDoItem(item, venc, em10), 88.5);                              // 50% valia até 10/12
+  for (const dia of ["2026-12-11T15:00:00Z", "2026-12-11T02:59:00Z", "2026-12-25T15:00:00Z", "2027-03-01T15:00:00Z"]) {
+    assert.equal(multaDoItem(item, venc, new Date(dia)), 88.5, "multa em " + dia);
+    assert.equal(multaCheiaDoItem(item, venc, new Date(dia)), 177, "multa cheia em " + dia);
+  }
+});
+
+test("congelada: o @ vale em maiúsculas; outras pessoas continuam normais (cheia, sem desconto, crescendo)", async () => {
+  const { multaDoItem } = await import("../src/multa.js");
+  const venc = "2026-10-05", em11 = new Date("2026-12-11T15:00:00Z");
+  assert.equal(multaDoItem({ id: 1, cog: "_DoolSunet" }, venc, em11), 88.5);
+  assert.equal(multaDoItem({ id: 1, cog: "outra_pessoa" }, venc, em11), 180);   // 60 dias cobrados × R$3, sem desconto
+  assert.equal(multaDoItem({ id: 1, cog: "outra_pessoa" }, venc, new Date("2026-12-10T18:00:00Z")), 88.5);
+});
+
+test("congelada: até 10/12 (e antes) não muda nada; a multa só deixa de crescer depois", async () => {
+  const { multaDoItem, dataDeMulta, congeladaEm } = await import("../src/multa.js");
+  const item = { id: 5039, cog: "_doolsunet" }, venc = "2026-10-05";
+  assert.equal(multaDoItem(item, venc, new Date("2026-12-09T15:00:00Z")), multaAtraso(venc, new Date("2026-12-09T15:00:00Z")));
+  assert.equal(multaDoItem(item, venc, new Date("2026-12-10T15:00:00Z")), multaAtraso(venc, new Date("2026-12-10T15:00:00Z")));
+  const agora = new Date("2026-12-09T15:00:00Z");
+  assert.equal(dataDeMulta("_doolsunet", agora), agora);                         // antes do congelamento devolve o próprio instante
+  assert.equal(dataDeMulta("qualquer", new Date("2027-01-01T15:00:00Z")).toISOString(), "2027-01-01T15:00:00.000Z");
+  assert.equal(congeladaEm("_doolsunet"), "2026-12-10"); assert.equal(congeladaEm("outra"), null); assert.equal(congeladaEm(null), null);
+});
+
+test("congelada: vencimento depois de 10/12 não gera multa nenhuma; atraso REAL (diasAtraso) segue contando", async () => {
+  const { multaDoItem } = await import("../src/multa.js");
+  assert.equal(multaDoItem({ id: 2, cog: "_doolsunet" }, "2026-12-20", new Date("2027-01-10T15:00:00Z")), 0);
+  assert.ok(diasAtraso("2026-10-05", new Date("2026-12-20T15:00:00Z")) > 66);
+});

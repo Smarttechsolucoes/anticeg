@@ -106,6 +106,7 @@ export function JanelaAvisoPendencias({ linhas, prazo, vista = "lista", onVista,
   if (!t.quantidade && vista !== "enviado") return null;
   const hoje = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo" }).format(agora || new Date());
   const comDesconto = t.multaCheia > t.multa;
+  const congelada = (linhas.find(l => l.congeladaEm) || {}).congeladaEm || null;   // multa congelada numa data (src/multa.js)
   return (
     <div className="avp-fundo" onClick={vista === "reportar" ? undefined : onFechar}>   {/* no formulário, um toque fora não apaga o que foi preenchido */}
       <div className="avp-janela" role="dialog" aria-modal="true" aria-labelledby="avp-titulo" tabIndex={-1} ref={caixa} onClick={e => e.stopPropagation()}>
@@ -142,8 +143,9 @@ export function JanelaAvisoPendencias({ linhas, prazo, vista = "lista", onVista,
             <strong>{dataBR(prazo)}</strong>
             <em>{textoFaltam(prazo, agora)}</em>
           </div>
-          {comDesconto && (
-            <p className="avp-desconto"><strong>50% de desconto na multa</strong> para pagamentos até {dataBR(MULTA_DESCONTO.ate)}. Você economiza {brl(t.multaCheia - t.multa)}.</p>
+          {comDesconto && (congelada
+            ? <p className="avp-desconto"><strong>Multa congelada em {dataBR(congelada)}</strong>, já com os 50% de desconto. Você economiza {brl(t.multaCheia - t.multa)}.</p>
+            : <p className="avp-desconto"><strong>50% de desconto na multa</strong> para pagamentos até {dataBR(MULTA_DESCONTO.ate)}. Você economiza {brl(t.multaCheia - t.multa)}.</p>
           )}
 
           <ul className="avp-lista">

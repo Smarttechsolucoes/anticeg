@@ -67,13 +67,24 @@ export const MULTA_RECOMECA_EM = "2026-12-10";
 export const COBRANCAS_ESCONDIDAS = new Set(["3391|2026-10-15", "4361|2026-11-10", "9702|2026-10-31", "9703|2026-10-31", "18381|2026-11-25", "18486|2026-11-18"]);
 export const vencimentoDaMulta = (item, vencimento) => (item && vencimento && COBRANCAS_ESCONDIDAS.has(`${item.id}|${String(vencimento).slice(0, 10)}`) ? MULTA_RECOMECA_EM : vencimento);
 
+// MULTA CONGELADA (pedido da administradora, 11/12/2026): a multa de quem aparece aqui para de crescer na data indicada e fica no valor DAQUELE dia, inclusive com o
+// desconto de 50% que valia até 10/12 (a pessoa não conseguiu acessar o site para pagar a tempo). Chave: @ em minúsculas; valor: último dia contado ("AAAA-MM-DD", Brasília).
+// O banco tem a mesma regra no gatilho que registra multa paga: supabase/p0-02/V7_multa_congelada_aplicar.sql. Para descongelar, tirar a linha daqui e rodar o V7_..._reverter.sql.
+export const MULTA_CONGELADA = { "_doolsunet": "2026-12-10" };
+export const congeladaEm = cog => (cog && MULTA_CONGELADA[String(cog).toLowerCase()]) || null;
+// o instante que vale para a conta da multa: o próprio `agora`, ou o último dia da congelada quando `agora` já passou dele (meio-dia de Brasília)
+export function dataDeMulta(cog, agora = new Date()) {
+  const f = congeladaEm(cog);
+  return f && hojeBR(agora) > f ? new Date(f + "T15:00:00Z") : agora;
+}
+
 // multa do item de um joiner (0 para os isentos); `item` é a linha da masterlist (precisa do cog e do id)
 export function multaDoItem(item, vencimento, agora = new Date()) {
-  return isentoMulta(item && item.cog) ? 0 : multaAtraso(vencimentoDaMulta(item, vencimento), agora);
+  return isentoMulta(item && item.cog) ? 0 : multaAtraso(vencimentoDaMulta(item, vencimento), dataDeMulta(item && item.cog, agora));
 }
 
 export function multaCheiaDoItem(item, vencimento, agora = new Date()) {
-  return isentoMulta(item && item.cog) ? 0 : multaCheia(vencimentoDaMulta(item, vencimento), agora);
+  return isentoMulta(item && item.cog) ? 0 : multaCheia(vencimentoDaMulta(item, vencimento), dataDeMulta(item && item.cog, agora));
 }
 
 // dias até vencer: 0 = vence hoje, 1 = amanhã, -1 = venceu ontem

@@ -1,7 +1,7 @@
 // Aviso de pagamentos em atraso: quais pendências mostrar para a joiner logada. Funções puras (testáveis no Node).
 // A lista do que pode ser cobrado é APROVADA antes (config `aviso_pendencias`, só "id:parte", sem dado pessoal). Aqui só se tira o que deixou de estar em aberto:
 // nada fora da lista aparece, então o aviso no site mostra o mesmo que foi conferido para o e-mail.
-import { multaDoItem, multaCheiaDoItem, diasAtraso, diasParaVencer } from "./multa.js";
+import { multaDoItem, multaCheiaDoItem, diasAtraso, diasParaVencer, congeladaEm } from "./multa.js";
 import { casadorDeDemandas } from "./demandaItem.js";
 
 export const PARTES_AVISO = [
@@ -39,7 +39,7 @@ export function pendenciasDoAviso({ itens = [], demandas = [], config, agora = n
       const valor = Number(i[P.valor] || 0), venc = dataISO(i[P.venc]);
       if (i[P.pago] === true || !(valor > 0) || !venc || venc > config.ate) continue;   // pago, zerado ou prazo prorrogado
       if (demandas.some(d => d.status === "pago" && (d.itens || []).some(it => it.id === i.id && it.ceg === i.ceg && it.nome_do_item === i.nome_do_item && Number(it[P.valor] || 0) > 0))) continue;
-      linhas.push({ id: i.id, p: P.p, ceg: i.ceg, item: i.nome_do_item, parte: P.rotulo, venc, valor, multa: emAnalise.length ? 0 : multaDoItem(i, venc, agora), multaCheia: emAnalise.length ? 0 : multaCheiaDoItem(i, venc, agora), dias: diasAtraso(venc, agora) });
+      linhas.push({ id: i.id, p: P.p, ceg: i.ceg, item: i.nome_do_item, parte: P.rotulo, venc, valor, multa: emAnalise.length ? 0 : multaDoItem(i, venc, agora), multaCheia: emAnalise.length ? 0 : multaCheiaDoItem(i, venc, agora), dias: diasAtraso(venc, agora), ...(congeladaEm(i.cog) ? { congeladaEm: congeladaEm(i.cog) } : {}) });
     }
   }
   return linhas.sort((a, b) => a.venc.localeCompare(b.venc) || String(a.ceg).localeCompare(String(b.ceg)) || a.id - b.id);
