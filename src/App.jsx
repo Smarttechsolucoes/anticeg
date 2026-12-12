@@ -45,8 +45,8 @@ import { enviarComprovante as enviarArquivoSeguro, abrirComprovante, resolverCom
 import { JOINERS_AUTH_ATIVO, criarJoinerAuth, itensDoCeg, resumoDosCegs, vencimentosDosCegs, AREAS_PROTEGIDAS, buscarAcessoSimples, carregarDadosPrivados, listarJoinersPublicos, fotosDeJoiners, meusRecrutados as buscarMeusRecrutados, joinersOnline, gravarAssinaturaPush, consultarGrupoEnvio, quadroDeClaims, claimsVendidos, criarPedidoLoja, TABELA_FORMULARIO_PUBLICA } from "./joinerAuth.js";
 import { resolverRecrutador, contarRecrutados, buscarLinkComunidade } from "./recrutador.js";
 import { reduzirImagem } from "./reduzirImagem.js";
-import { FotoAnuncio, StorageMercari } from "./MercariFotos.jsx";
-import { itensAtivos, totaisCancelados, marcarItem, caminhoDaFoto, linhasDaCompra, planoDeSeparacao } from "./mercariPuro.js";
+import { FotoAnuncio, EspacoDeFoto, StorageMercari } from "./MercariFotos.jsx";
+import { itensAtivos, totaisCancelados, marcarItem, caminhoDaFoto, linhasDaCompra, planoDeSeparacao, faltaFoto, comFoto, caminhoDaFotoInterna } from "./mercariPuro.js";
 import { escolherJoiner, escaparLike } from "./escolherJoiner.js";
 import bonequinha from "./assets/bonequinha.png";
 import badgeFoxinyBronze  from "./assets/badges/foxiny_bronze.jpg.png";
@@ -6172,7 +6172,10 @@ ${compHTML}
                         </div>
                         <div style={{ display:"flex", flexDirection:"column", gap:2 }}>
                           {itens.slice(0,5).map((it,i) => (
-                            <div key={i} style={{ fontFamily:mono, fontSize:10, color:"rgba(245,240,232,.5)", textDecoration: it.cancelado ? "line-through" : "none" }}>{it.qtd||1}x {it.nome||it.name||it.item||"Item"}{it.cancelado ? " (cancelado)" : ""}</div>
+                            <div key={i} style={{ display:"flex", alignItems:"center", gap:8, fontFamily:mono, fontSize:10, color:"rgba(245,240,232,.5)" }}>
+                              {it.foto && <FotoAnuncio foto={it.foto} alt={it.nome || "item"} />}
+                              <span style={{ textDecoration: it.cancelado ? "line-through" : "none" }}>{it.qtd||1}x {it.nome||it.name||it.item||"Item"}{it.cancelado ? " (cancelado)" : ""}</span>
+                            </div>
                           ))}
                           {itens.length > 5 && <div style={{ fontFamily:mono, fontSize:9, color:"rgba(245,240,232,.3)" }}>+{itens.length-5} item{itens.length-5>1?"s":""}</div>}
                         </div>
@@ -14571,7 +14574,32 @@ function AdminMercari({ pedidos = [], onUpdate }) {
   const [carregando, setCarregando] = useState(null);
   const [tela, setTela] = useState("pedidos");
 
-  const lista = filtro === "todos" ? pedidos : pedidos.filter(p => p.status === filtro);
+  const [soSemFoto, setSoSemFoto] = useState(false);
+  const [enviandoFoto, setEnviandoFoto] = useState(null);
+  const doFiltro = filtro === "todos" ? pedidos : pedidos.filter(p => p.status === filtro);
+  const semFoto = doFiltro.filter(faltaFoto).length;
+  const lista = soSemFoto ? doFiltro.filter(faltaFoto) : doFiltro;
+  const ocupado = carregando !== null || enviandoFoto !== null;   // foto, separação e cancelamento regravam os itens: um de cada vez
+
+  async function anexarFoto(p, indice, arquivo) {
+    setEnviandoFoto(`${p.id}-${indice}`);
+    try {
+      const blob = await reduzirImagem(arquivo);
+      const path = caminhoDaFotoInterna(p.id, indice);
+      const deposito = () => clienteAdmin().storage.from("fotos-itens");
+      const { error: eEnvio } = await deposito().upload(path, blob, { contentType: "image/jpeg", upsert: false });
+      if (eEnvio) throw new Error("Não consegui enviar a foto. Nada foi alterado.");
+      const foto = deposito().getPublicUrl(path).data.publicUrl;
+      // relê o pedido antes de gravar, para não desfazer o que mudou em outra aba
+      const { data: atual, error: eLer } = await clienteAdmin().from("mercari_pedidos").select("itens").eq("id", p.id).single();
+      const itens = !eLer && atual?.itens?.[indice]?.link === p.itens[indice].link ? comFoto(atual.itens, indice, foto) : null;
+      if (!itens) throw new Error("Este pedido mudou desde que a tela abriu. Atualize a página e anexe de novo.");
+      const { data: gravado, error } = await clienteAdmin().from("mercari_pedidos").update({ itens }).eq("id", p.id).select("id");
+      if (error || !gravado?.length) throw new Error("Não consegui ligar a foto ao pedido. Tente de novo.");
+      onUpdate(prev => prev.map(x => x.id === p.id ? { ...x, itens } : x));
+    } catch (e) { alert(e.message || "Não consegui usar essa imagem."); }
+    setEnviandoFoto(null);
+  }
 
   const agrupados = lista.filter(p => p.status !== "recusado" && p.itens?.length > 1);
 
@@ -14686,8 +14714,10 @@ function AdminMercari({ pedidos = [], onUpdate }) {
         ))}
       </div>
 
+      <button className={`mc-admin-semfoto${soSemFoto ? " active" : ""}`} onClick={() => setSoSemFoto(v => !v)}>📷 {soSemFoto ? "Mostrando só sem foto" : "Só sem foto"} ({semFoto})</button>
+
       {agrupados.length > 1 && (
-        <button className="mc-admin-separar" onClick={() => separar(agrupados)} disabled={carregando !== null}>
+        <button className="mc-admin-separar" onClick={() => separar(agrupados)} disabled={ocupado}>
           {carregando === "separando" ? "separando..." : `✂ Separar os ${agrupados.length} pedidos agrupados desta lista`}
         </button>
       )}
@@ -14709,7 +14739,7 @@ function AdminMercari({ pedidos = [], onUpdate }) {
               </div>
               {Array.isArray(p.itens) && p.itens.map((it, i) => (
                 <div key={i} data-testid="mc-admin-item" className={`mc-admin-item${it.cancelado ? " cancelado" : ""}`} style={{ marginTop:i===0?6:4 }}>
-                  {it.foto && <FotoAnuncio foto={it.foto} alt={it.nome || `item ${i+1}`} />}
+                  <EspacoDeFoto foto={it.foto} alt={it.nome || `item ${i+1}`} enviando={enviandoFoto === `${p.id}-${i}`} travado={ocupado} onArquivo={arquivo => anexarFoto(p, i, arquivo)} />
                   <div style={{ flex:1, minWidth:0 }}>
                   <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
                     <span style={{ fontSize:10, color:"rgba(245,240,232,.35)", fontFamily:"'DM Mono',monospace", fontWeight:700 }}>item {i+1}</span>
@@ -14725,7 +14755,7 @@ function AdminMercari({ pedidos = [], onUpdate }) {
                     </a>
                   )}
                   {p.status !== "recusado" && p.itens.length > 1 && (
-                    <button className="mc-admin-item-acao" onClick={() => mudarItem(p, i, !it.cancelado)} disabled={carregando === p.id}>
+                    <button className="mc-admin-item-acao" onClick={() => mudarItem(p, i, !it.cancelado)} disabled={ocupado}>
                       {it.cancelado ? "↺ reativar item" : "✗ cancelar item"}
                     </button>
                   )}
@@ -14733,7 +14763,7 @@ function AdminMercari({ pedidos = [], onUpdate }) {
                 </div>
               ))}
               {p.status !== "recusado" && p.itens?.length > 1 && (
-                <button className="mc-admin-separar" onClick={() => separar([p])} disabled={carregando !== null}>✂ Separar em {p.itens.length} pedidos</button>
+                <button className="mc-admin-separar" onClick={() => separar([p])} disabled={ocupado}>✂ Separar em {p.itens.length} pedidos</button>
               )}
               {p.itens?.[0]?.compra_qtd > 1 && (
                 <div className="mc-admin-compra">↔ Pago junto: o comprovante é de {p.itens[0].compra_qtd} pedidos, R$ {pf(p.itens[0].compra_total_brl).toLocaleString("pt-BR", { minimumFractionDigits:2 })} no total</div>

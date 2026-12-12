@@ -64,6 +64,21 @@ export function planoDeSeparacao(pedido) {
   return { original: { itens: it, valor_jpy_total, valor_brl_total, status }, novos: partes.slice(1) };
 }
 
+// ── Pedidos antigos: a administradora anexa a foto depois ──
+export const faltaFoto = pedido => lista(pedido?.itens).some(i => !i.foto);
+
+// Põe a foto em UM item sem mexer em preço nem situação. null = o item não existe.
+export function comFoto(itens, indice, foto) {
+  if (!lista(itens)[indice]) return null;
+  return lista(itens).map((item, i) => (i === indice ? { ...item, foto } : item));
+}
+
+// Foto anexada pela administradora: vai para o depósito PÚBLICO de fotos de itens, porque o privado só devolve o arquivo a quem o enviou
+// e a dona do pedido não conseguiria ver. O endereço é sorteado e o site só o mostra para a dona e para a administradora.
+export function caminhoDaFotoInterna(pedidoId, indice, agora = Date.now(), sorte = Math.random().toString(36).slice(2, 10)) {
+  return `mercari-anuncios/${pedidoId}-${indice + 1}-${agora}-${sorte}.jpg`;
+}
+
 // Todas as fotos de anúncio de todos os pedidos, da mais nova para a mais antiga (tela Storage Mercari).
 export function fotosDosPedidos(pedidos) {
   const saida = [];

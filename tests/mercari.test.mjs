@@ -1,7 +1,7 @@
 // Caixinha Mercari: cancelar/reativar um item, totais e fotos. Uso: node --test tests/mercari.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { itensAtivos, totaisCancelados, marcarItem, fotosDosPedidos, filtrarFotos, caminhoDaFoto, linhasDaCompra, planoDeSeparacao } from "../src/mercariPuro.js";
+import { itensAtivos, totaisCancelados, marcarItem, fotosDosPedidos, filtrarFotos, caminhoDaFoto, linhasDaCompra, planoDeSeparacao, faltaFoto, comFoto, caminhoDaFotoInterna } from "../src/mercariPuro.js";
 
 // o exemplo do print: 5 itens, ¥15.644 = R$ 595,55
 const ITENS = [[900, 36.88], [300, 14.77], [13500, 501.68], [444, 20.08], [500, 22.14]]
@@ -67,6 +67,16 @@ test("separar um pedido agrupado: nada se perde e as colunas do banco não são 
   assert.ok(todos.every(t => t.itens[0].separado_de === 7 && t.itens[0].cancelado === undefined && t.itens[0].compra_total_brl === 595.55));
   assert.equal(Math.round(todos.reduce((s, t) => s + t.valor_brl_total, 0) * 100) / 100, 595.55);
   assert.equal(planoDeSeparacao({ id: 1, itens: [ITENS[0]] }), null);
+});
+
+test("pedido antigo: a foto entra só no item escolhido, sem mexer no resto", () => {
+  assert.equal(faltaFoto({ itens: ITENS }), true);
+  const itens = comFoto(ITENS, 1, "f");
+  assert.deepEqual(itens[1], { ...ITENS[1], foto: "f" });
+  assert.deepEqual([itens[0], itens.length, ITENS[1].foto], [ITENS[0], 5, undefined]);
+  assert.equal(comFoto(ITENS, 9, "f"), null);
+  assert.equal(faltaFoto({ itens: [{ foto: "a" }] }), false);
+  assert.equal(caminhoDaFotoInterna(41, 0, 5, "z"), "mercari-anuncios/41-1-5-z.jpg");
 });
 
 test("caminho da foto fica na pasta do próprio @", () => {

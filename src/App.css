@@ -1057,6 +1057,14 @@ td { padding:10px; vertical-align:middle; }
 .mc-admin-separar { display:block; margin:8px 0; background:rgba(100,181,246,.08); border:1px solid rgba(100,181,246,.3); border-radius:6px; color:#64B5F6; font-family:'DM Mono',monospace; font-size:11px; font-weight:700; padding:7px 14px; cursor:pointer; }
 .mc-admin-separar:disabled { opacity:.5; cursor:default; }
 .mc-admin-compra { margin-top:8px; font-family:'DM Mono',monospace; font-size:11px; color:rgba(245,240,232,.5); }
+.mc-pi-corpo .mc-thumb { width:84px; height:84px; }
+.mc-espaco { display:flex; flex-direction:column; align-items:center; gap:4px; flex-shrink:0; }
+.mc-espaco-vazio { flex-direction:column; gap:2px; border-style:dashed; border-color:rgba(245,240,232,.3); cursor:pointer; font-size:16px; text-align:center; }
+.mc-espaco-vazio small { font-family:'DM Mono',monospace; font-size:8px; line-height:1.1; }
+.mc-espaco-vazio:hover { border-color:var(--laranja); color:var(--laranja); }
+.mc-espaco-trocar { font-family:'DM Mono',monospace; font-size:9px; color:rgba(100,181,246,.8); cursor:pointer; text-decoration:underline; }
+.mc-admin-semfoto { display:inline-block; margin:0 8px 12px 0; background:transparent; border:1px solid rgba(245,240,232,.15); border-radius:6px; color:rgba(245,240,232,.55); font-family:'DM Mono',monospace; font-size:11px; font-weight:700; padding:7px 14px; cursor:pointer; }
+.mc-admin-semfoto.active { color:var(--laranja); border-color:var(--laranja); background:rgba(255,92,26,.08); }
 .mc-admin-item { display:flex; gap:10px; align-items:flex-start; background:rgba(0,0,0,.2); border:1px solid rgba(245,240,232,.06); border-radius:7px; padding:8px 12px; }
 .mc-admin-item.cancelado { border-color:rgba(255,107,107,.25); }
 .mc-admin-item.cancelado .mc-admin-nome, .mc-admin-item.cancelado .mc-admin-preco, .mc-admin-item.cancelado .mc-thumb { text-decoration:line-through; opacity:.4; }
