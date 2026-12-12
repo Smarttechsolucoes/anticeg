@@ -37,7 +37,7 @@ async function nova({ cog, url, tela = { width: 390, height: 844 }, pedidos = []
     localStorage.setItem("anticeg_session_v", "6"); localStorage.setItem("anticeg_tutorial_v1", "1"); localStorage.setItem("anticeg_push_asked", "1"); localStorage.setItem("anticeg_a2hs_asked", "1");
     localStorage.setItem(`sb-${ref}-auth-token`, JSON.stringify(s));
   }, [usuario(cog), REF, sessao()]);
-  const reg = { autorizados: [], enviados: [], inseridos: [], patches: [], falharFoto };
+  const reg = { autorizados: [], enviados: [], inseridos: [], patches: [], apagados: [], recusados: 0, falharFoto, falharUpdate: 0 };
   await ctx.route("**/*", async route => {
     const req = route.request(), u = req.url(), m = req.method();
     if (u.startsWith(`http://localhost:${PORTA}`)) return route.continue();
@@ -59,10 +59,27 @@ async function nova({ cog, url, tela = { width: 390, height: 844 }, pedidos = []
     const rpc = /\/rest\/v1\/rpc\/([a-z_]+)/.exec(u);
     if (rpc) return json(200, rpc[1] === "meu_estado_conta" ? { vinculada: true, concluido: true, joiner_id: 5, cog, nome_site: "Teste", arroba: "@" + cog, email_mascarado: "t***@exemplo.com" } : rpc[1] === "meu_cog" ? cog : rpc[1] === "is_admin" ? cog === ADMIN : null);
     if (u.includes("/rest/v1/mercari_pedidos")) {
-      const id = new URL(u).searchParams.get("id");
+      const q = new URL(u).searchParams, id = q.get("id"), contem = q.get("itens");
       const alvo = id ? pedidos.find(p => `eq.${p.id}` === id) : null;
-      if (m === "POST") { reg.inseridos.push(corpo()[0]); return json(201, []); }
-      if (m === "PATCH") { reg.patches.push(corpo()); Object.assign(alvo, corpo()); return json(200, [{ id: alvo.id }]); }
+      if (m === "POST") {
+        const linhas = [].concat(corpo());
+        // como o banco: `id` e `tem_comprovante` são gerados por ele e não aceitam valor
+        if (linhas.some(l => "id" in l || "tem_comprovante" in l)) { reg.recusados++; return json(400, { message: "cannot insert a non-DEFAULT value into column" }); }
+        reg.inseridos.push(...linhas);
+        const novos = linhas.map((l, i) => ({ created_at: "2026-12-12T06:00:00Z", ...l, id: 100 + reg.inseridos.length + i }));
+        pedidos.push(...novos);
+        return json(201, novos);
+      }
+      if (m === "PATCH") {
+        if (reg.falharUpdate > 0) { reg.falharUpdate--; return json(500, { message: "falha de teste" }); }
+        reg.patches.push(corpo()); Object.assign(alvo, corpo()); return json(200, [{ id: alvo.id }]);
+      }
+      if (m === "DELETE") {
+        const ids = /in\.\((.*)\)/.exec(id)[1].split(",").map(Number); reg.apagados.push(...ids);
+        for (const x of ids) pedidos.splice(pedidos.findIndex(p => p.id === x), 1);
+        return json(200, []);
+      }
+      if (contem) { const de = JSON.parse(contem.slice(3))[0].separado_de; return json(200, pedidos.filter(p => p.itens.some(i => i.separado_de === de))); }
       return json(200, objeto ? alvo : pedidos);
     }
     return json(200, objeto ? {} : [], { "content-range": "*/0" });
@@ -99,11 +116,13 @@ const foto = async (page, sel, i = 0, buffer = PNG, name = "anuncio.png", mimeTy
   await enviar.click(); await page.waitForTimeout(1500);
   ok(reg.inseridos.length === 0 && (await page.locator(".mc-err").innerText()).includes("foto do item 1"), "se o envio de uma foto falha, o pedido não é criado");
   await enviar.click(); await page.locator(".mc-success-card").waitFor({ timeout: 10000 });
-  const p = reg.inseridos[0];
-  ok(p && p.itens.length === 2 && p.itens.every(i => /\/mercari-comprovantes\/ana\/anuncios\/\d+-\d-[a-z0-9]+\.jpg$/.test(i.foto)), "o pedido grava a foto de cada item, na pasta da própria joiner");
+  const linhas = reg.inseridos;
+  ok(linhas.length === 2 && linhas.every(l => l.itens.length === 1), "dois links viram dois pedidos separados");
+  ok(linhas.every(l => /\/mercari-comprovantes\/ana\/anuncios\/\d+-\d-[a-z0-9]+\.jpg$/.test(l.itens[0].foto)), "cada pedido leva a foto do seu item, na pasta da própria joiner");
+  ok(linhas[0].comprovante_url === linhas[1].comprovante_url && !!linhas[0].comprovante_url && linhas[0].itens[0].compra === linhas[1].itens[0].compra && linhas[0].itens[0].compra_qtd === 2, "os dois apontam para o mesmo comprovante e sabem que foram pagos juntos");
   ok(reg.autorizados.filter(a => a.path.includes("/anuncios/")).every(a => a.bucket === "mercari-comprovantes" && a.tipo === "image/jpeg"), "a foto sobe como JPEG para o depósito privado");
   ok(reg.enviados.length === 3, "duas fotos e um comprovante enviados (" + reg.enviados.length + ")");
-  ok(p.valor_jpy_total === 1200 && p.status === "pendente", "total e situação como antes");
+  ok(linhas.map(l => l.valor_jpy_total).join() === "900,300" && linhas.every(l => l.status === "pendente"), "cada um com o seu valor, pendente");
   ok(!erros.length, "sem erro de página " + erros.join(" | "));
   await ctx.close();
 }
@@ -153,6 +172,38 @@ const foto = async (page, sel, i = 0, buffer = PNG, name = "anuncio.png", mimeTy
   await page.getByRole("button", { name: "Pedidos", exact: true }).click(); await page.waitForTimeout(500);
   for (let i = 0; i < 5; i++) { page.once("dialog", d => d.accept()); await itens.nth(i).getByRole("button", { name: /cancelar item/ }).click(); await page.waitForTimeout(700); }
   ok(pedidos[0].status === "recusado" && reg.patches.at(-1).status === "recusado", "cancelado o último item, o pedido inteiro fica recusado");
+  ok(!erros.length, "sem erro de página " + erros.join(" | "));
+  await ctx.close();
+}
+
+// ── painel: separar um pedido agrupado em um por link
+{
+  const trio = (id, status) => ({ id, joiner_cog: "ali", joiner_nome: "Ali Teste", status, created_at: `2026-12-1${id % 2}T21:15:00Z`, metodo_pagamento: "pix", id_transacao: null, comprovante_url: publico("ali_1.jpg"), tem_comprovante: true,
+    valor_jpy_total: 2923, valor_brl_total: 118.84, itens: [[1480, 58.25], [777, 32.35], [666, 28.24]].map(([valor_jpy, valor_brl], i) => ({ nome: "Photocard felix", link: `https://jp.mercari.com/item/m${id}${i}`, valor_jpy, valor_brl })) });
+  const pedidos = [trio(51, "aprovado"), trio(52, "aprovado")];
+  const { ctx, page, reg, erros } = await nova({ cog: ADMIN, url: "/admin", tela: { width: 1100, height: 850 }, pedidos });
+  await page.getByRole("button", { name: /Mercari/ }).first().click(); await page.waitForTimeout(600);
+  await page.getByRole("button", { name: /^aprovado/i }).click(); await page.waitForTimeout(700);
+  const umDeles = () => page.getByRole("button", { name: "✂ Separar em 3 pedidos" }).first();
+  page.once("dialog", d => d.dismiss());
+  await umDeles().click(); await page.waitForTimeout(500);
+  ok(reg.inseridos.length === 0 && reg.patches.length === 0, "desistir não separa nada");
+  reg.falharUpdate = 1;
+  const avisos = []; page.on("dialog", d => { avisos.push(d.message()); d.accept(); });
+  await umDeles().click(); await page.waitForTimeout(1500);
+  ok(reg.apagados.length === 2 && pedidos.length === 2 && pedidos.every(p => p.itens.length === 3), "se a gravação falha no meio, desfaz e nada duplica");
+  ok(avisos.some(a => a.includes("Não consegui separar")), "e avisa");
+  await page.getByRole("button", { name: /Separar os 2 pedidos agrupados/ }).click(); await page.waitForTimeout(2500);
+  ok(reg.recusados === 0, "não tenta copiar colunas que são do banco");
+  ok(pedidos.length === 6 && pedidos.every(p => p.itens.length === 1 && p.status === "aprovado"), "2 pedidos de 3 links viram 6 pedidos, todos ainda aprovados");
+  ok(Math.abs(pedidos.reduce((s, p) => s + p.valor_brl_total, 0) - 237.68) < 0.001, "a soma dos valores não muda");
+  ok(await page.getByTestId("mc-admin-item").count() === 6 && await page.getByRole("button", { name: /cancelar item/ }).count() === 0, "seis cartões, cada um com os botões do próprio pedido");
+  ok((await page.locator(".mc-admin-compra").first().innerText()).includes("118,84"), "mostra o total do comprovante, que foi um só");
+  if (FOTOS) await page.screenshot({ path: `${FOTOS}/5-separados.png`, fullPage: true });
+  await page.getByRole("button", { name: /Cancelar pedido/ }).first().click(); await page.waitForTimeout(900);
+  ok(pedidos.filter(p => p.status === "recusado").length === 1 && pedidos.filter(p => p.status === "aprovado").length === 5, "cancelar um não mexe nos outros");
+  await page.getByRole("button", { name: /^recusado/i }).click(); await page.waitForTimeout(500);
+  ok((await page.locator(".mc-admin-cancelado").innerText()).includes("devolução"), "o cancelado lembra da devolução");
   ok(!erros.length, "sem erro de página " + erros.join(" | "));
   await ctx.close();
 }
