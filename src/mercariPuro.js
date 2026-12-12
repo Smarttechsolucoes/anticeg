@@ -33,6 +33,37 @@ export function marcarItem(itens, indice, cancelar, quando = new Date().toISOStr
   return { itens: novos, ...somar(ativos), todosCancelados: ativos.length === 0 };
 }
 
+// ── Um pedido por link: a administradora aprova, paga, finaliza ou cancela cada um separadamente ──
+// O pagamento foi um só: cada pedido guarda no item quanto era o conjunto (compra_total_brl) para a conferência do comprovante.
+const daCompra = (item, compra, itens) => ({ ...item, compra, compra_qtd: itens.length, compra_total_brl: somar(itens).valor_brl_total });
+
+// Pedido NOVO: uma linha por item, com os campos comuns (dono, comprovante, câmbio...) repetidos.
+export function linhasDaCompra(comum, itens, compra) {
+  return lista(itens).map(item => ({ ...comum, itens: [itens.length > 1 ? daCompra(item, compra, itens) : item], ...somar([item]) }));
+}
+
+// Só estas colunas passam para os pedidos separados. `id` e `tem_comprovante` são do banco (copiar faria a gravação ser recusada).
+const COPIAR = ["joiner_cog", "joiner_nome", "joiner_whatsapp", "taxa_cambio", "comprovante_url", "metodo_pagamento", "id_transacao", "status", "created_at"];
+
+// Pedido agrupado que JÁ existe: o original fica com o 1º item e os demais viram pedidos novos. null = não há o que separar.
+export function planoDeSeparacao(pedido) {
+  const itens = lista(pedido?.itens);
+  if (itens.length < 2) return null;
+  const comum = Object.fromEntries(COPIAR.filter(k => k in pedido).map(k => [k, pedido[k]]));
+  const partes = itens.map((item, i) => {
+    const resto = { ...item };
+    delete resto.cancelado; delete resto.cancelado_em;
+    return {
+      ...comum,
+      itens: [{ ...daCompra(resto, `sep-${pedido.id}`, itens), separado_de: pedido.id, separado_item: i }],
+      ...somar([item]),
+      status: item.cancelado ? "recusado" : pedido.status,   // item que já estava cancelado nasce como pedido cancelado
+    };
+  });
+  const { itens: it, valor_jpy_total, valor_brl_total, status } = partes[0];
+  return { original: { itens: it, valor_jpy_total, valor_brl_total, status }, novos: partes.slice(1) };
+}
+
 // Todas as fotos de anúncio de todos os pedidos, da mais nova para a mais antiga (tela Storage Mercari).
 export function fotosDosPedidos(pedidos) {
   const saida = [];

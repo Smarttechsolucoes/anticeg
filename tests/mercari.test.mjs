@@ -1,7 +1,7 @@
 // Caixinha Mercari: cancelar/reativar um item, totais e fotos. Uso: node --test tests/mercari.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { itensAtivos, totaisCancelados, marcarItem, fotosDosPedidos, filtrarFotos, caminhoDaFoto } from "../src/mercariPuro.js";
+import { itensAtivos, totaisCancelados, marcarItem, fotosDosPedidos, filtrarFotos, caminhoDaFoto, linhasDaCompra, planoDeSeparacao } from "../src/mercariPuro.js";
 
 // o exemplo do print: 5 itens, ¥15.644 = R$ 595,55
 const ITENS = [[900, 36.88], [300, 14.77], [13500, 501.68], [444, 20.08], [500, 22.14]]
@@ -46,6 +46,27 @@ test("Storage Mercari: só itens com foto, mais novos primeiro, com busca e canc
   assert.deepEqual(filtrarFotos(fotos, "@ANA").map(f => f.foto), ["f1"]);
   assert.deepEqual(filtrarFotos(fotos, "felix").map(f => f.foto), ["f2"]);
   assert.equal(filtrarFotos(fotos, "").length, 2);
+});
+
+test("pedido novo: uma linha por link, com o total do conjunto guardado", () => {
+  const linhas = linhasDaCompra({ joiner_cog: "ana", status: "pendente" }, ITENS, "ana-1");
+  assert.equal(linhas.length, 5);
+  assert.ok(linhas.every(l => l.itens.length === 1 && l.joiner_cog === "ana" && l.status === "pendente"));
+  assert.deepEqual([linhas[2].valor_jpy_total, linhas[2].valor_brl_total], [13500, 501.68]);
+  assert.deepEqual([linhas[2].itens[0].compra, linhas[2].itens[0].compra_qtd, linhas[2].itens[0].compra_total_brl], ["ana-1", 5, 595.55]);
+  assert.equal(linhasDaCompra({}, [ITENS[0]], "x")[0].itens[0].compra, undefined, "um link só não precisa de marca");
+});
+
+test("separar um pedido agrupado: nada se perde e as colunas do banco não são copiadas", () => {
+  const pedido = { id: 7, tem_comprovante: true, joiner_cog: "ana", status: "aprovado", created_at: "2026-12-11T21:15:00Z", comprovante_url: "c", id_transacao: null, itens: marcarItem(ITENS, 1, true).itens };
+  const plano = planoDeSeparacao(pedido);
+  const todos = [plano.original, ...plano.novos];
+  assert.equal(todos.length, 5);
+  assert.ok(plano.novos.every(n => !("id" in n) && !("tem_comprovante" in n) && n.comprovante_url === "c" && n.created_at === pedido.created_at && n.joiner_cog === "ana"));
+  assert.deepEqual(todos.map(t => t.status), ["aprovado", "recusado", "aprovado", "aprovado", "aprovado"], "o que já estava cancelado continua cancelado");
+  assert.ok(todos.every(t => t.itens[0].separado_de === 7 && t.itens[0].cancelado === undefined && t.itens[0].compra_total_brl === 595.55));
+  assert.equal(Math.round(todos.reduce((s, t) => s + t.valor_brl_total, 0) * 100) / 100, 595.55);
+  assert.equal(planoDeSeparacao({ id: 1, itens: [ITENS[0]] }), null);
 });
 
 test("caminho da foto fica na pasta do próprio @", () => {

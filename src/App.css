@@ -1054,6 +1054,9 @@ td { padding:10px; vertical-align:middle; }
 .mc-admin-telas { display:flex; gap:6px; margin-bottom:14px; flex-wrap:wrap; }
 .mc-admin-telas button { background:transparent; border:1px solid rgba(245,240,232,.12); border-radius:6px; color:rgba(245,240,232,.45); font-family:'DM Mono',monospace; font-size:11px; font-weight:700; padding:7px 14px; cursor:pointer; }
 .mc-admin-telas button.active { color:var(--laranja); border-color:var(--laranja); background:rgba(255,92,26,.08); }
+.mc-admin-separar { display:block; margin:8px 0; background:rgba(100,181,246,.08); border:1px solid rgba(100,181,246,.3); border-radius:6px; color:#64B5F6; font-family:'DM Mono',monospace; font-size:11px; font-weight:700; padding:7px 14px; cursor:pointer; }
+.mc-admin-separar:disabled { opacity:.5; cursor:default; }
+.mc-admin-compra { margin-top:8px; font-family:'DM Mono',monospace; font-size:11px; color:rgba(245,240,232,.5); }
 .mc-admin-item { display:flex; gap:10px; align-items:flex-start; background:rgba(0,0,0,.2); border:1px solid rgba(245,240,232,.06); border-radius:7px; padding:8px 12px; }
 .mc-admin-item.cancelado { border-color:rgba(255,107,107,.25); }
 .mc-admin-item.cancelado .mc-admin-nome, .mc-admin-item.cancelado .mc-admin-preco, .mc-admin-item.cancelado .mc-thumb { text-decoration:line-through; opacity:.4; }

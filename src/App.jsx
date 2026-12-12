@@ -46,7 +46,7 @@ import { JOINERS_AUTH_ATIVO, criarJoinerAuth, itensDoCeg, resumoDosCegs, vencime
 import { resolverRecrutador, contarRecrutados, buscarLinkComunidade } from "./recrutador.js";
 import { reduzirImagem } from "./reduzirImagem.js";
 import { FotoAnuncio, StorageMercari } from "./MercariFotos.jsx";
-import { itensAtivos, totaisCancelados, marcarItem, caminhoDaFoto } from "./mercariPuro.js";
+import { itensAtivos, totaisCancelados, marcarItem, caminhoDaFoto, linhasDaCompra, planoDeSeparacao } from "./mercariPuro.js";
 import { escolherJoiner, escaparLike } from "./escolherJoiner.js";
 import bonequinha from "./assets/bonequinha.png";
 import badgeFoxinyBronze  from "./assets/badges/foxiny_bronze.jpg.png";
@@ -3984,7 +3984,7 @@ function PerfilTab({ user, onUpdate, owner = false, openPagamentosSignal = 0, in
       // login ligado: o banco entrega só o que é DESTA conta (RLS); desligado, as tabelas fechadas ao visitante (Q5b) respondem por função do servidor
       email ? (JOINERS_AUTH_ATIVO ? supabase.from("pedidos_revista").select("id,created_at,qtd_total,valor_total,status").eq("email", email).order("created_at",{ascending:false}) : meusPedidosFechados("pedidos_revista", { email }).then(data => ({ data }), () => ({ data: [] }))) : Promise.resolve({data:[]}),
       email ? (JOINERS_AUTH_ATIVO ? supabase.from("pedidos_popup").select("id,created_at,week,itens,status").eq("email", email).order("created_at",{ascending:false}) : meusPedidosFechados("pedidos_popup", { email }).then(data => ({ data }), () => ({ data: [] }))) : Promise.resolve({data:[]}),
-      cog   ? supabase.from("mercari_pedidos").select("id,created_at,valor_jpy_total,valor_brl_total,itens,status").eq("joiner_cog", cog).order("created_at",{ascending:false}).limit(20) : Promise.resolve({data:[]}),
+      cog   ? supabase.from("mercari_pedidos").select("id,created_at,valor_jpy_total,valor_brl_total,itens,status").eq("joiner_cog", cog).order("created_at",{ascending:false}).order("id").limit(200) : Promise.resolve({data:[]}),
       cog   ? (JOINERS_AUTH_ATIVO ? supabase.from("pedidos_skzoo_rio").select("id,created_at,itens,envio,pagamento,total_reais,status").eq("cog", cog).order("created_at",{ascending:false}) : meusPedidosFechados("pedidos_skzoo_rio", { cog }).then(data => ({ data }), () => ({ data: [] }))) : Promise.resolve({data:[]}),
       cog   ? supabase.from("claims").select("id,ceg,nome_do_item,valor,status,vencimento,created_at").eq("joiner_cog", cog).order("created_at",{ascending:false}).limit(30) : Promise.resolve({data:[]}),
     ]).then(([rev, pop, mer, skzoo, cls]) => {
@@ -9231,7 +9231,7 @@ function AdminTab({ owner = false, userCog = "", resetSignal = 0, calEventos, se
       .then(({ data }) => { if (data) setPagDemandas(data); });
     clienteAdmin().from("repassos").select("*").order("created_at", { ascending: false })
       .then(({ data }) => { if (data) setAdminRepassos(data || []); });
-    clienteAdmin().from("mercari_pedidos").select("*").order("created_at", { ascending: false })
+    clienteAdmin().from("mercari_pedidos").select("*").order("created_at", { ascending: false }).order("id")
       .then(({ data }) => { if (data) setMercariPedidos(data); });
     supabase.from("pedidos_revista").select("id", { count: "exact", head: true }).eq("status", "aguardando")
       .then(({ count }) => { if (count) setRevistaCount(count); });
@@ -14199,7 +14199,7 @@ function MercariTab({ user = null }) {
     const jj=j||jRef.current; if(!jj) return;
     setPedLoad(true);
     try {
-      const {data}=await supabase.from('mercari_pedidos').select(COLS_MERCARI).eq('joiner_cog',jj.cog).order('created_at',{ascending:false});
+      const {data}=await supabase.from('mercari_pedidos').select(COLS_MERCARI).eq('joiner_cog',jj.cog).order('created_at',{ascending:false}).order('id');
       setPedidos(Array.isArray(data)?data:[]);
     } catch { setPedidos([]); }
     setPedLoad(false);
@@ -14255,7 +14255,8 @@ function MercariTab({ user = null }) {
       if(!compOk){ setFormErr('Não foi possível enviar o comprovante. Tente novamente ou use "Não consigo anexar o comprovante".'); setSending(false); return; }
     }
     const j=jRef.current;
-    const {error}=await supabase.from('mercari_pedidos').insert([{joiner_cog:j.cog,joiner_nome:j.nome||j.cog,itens,valor_jpy_total:Math.round(totJ),valor_brl_total:parseFloat(totB.toFixed(2)),taxa_cambio:fxRef.current,comprovante_url:comp,metodo_pagamento:'pix',id_transacao:idPix||null,status:'pendente'}]);
+    const comum={joiner_cog:j.cog,joiner_nome:j.nome||j.cog,taxa_cambio:fxRef.current,comprovante_url:comp,metodo_pagamento:'pix',id_transacao:idPix||null,status:'pendente'};
+    const {error}=await supabase.from('mercari_pedidos').insert(linhasDaCompra(comum,itens,`${j.cog}-${Date.now()}`));
     if(error){setFormErr('Erro ao enviar. Tente novamente.');setSending(false);return;}
     const msg=encodeURIComponent(`Olá! Fiz meu pedido da Caixinha Mercari.\n\n${j.nome||j.cog} (@${j.cog})\n\n`+itens.map((it,i)=>`Item ${i+1}: ${it.nome||'—'}\n${it.link}\n¥${it.valor_jpy.toLocaleString('pt-BR')} → R$ ${fBRL(it.valor_brl)}`).join('\n\n')+`\n\nTotal: ¥${Math.round(totJ).toLocaleString('pt-BR')} · R$ ${fBRL(totB)}`+(comp?`\n\nComprovante: ${comp}`:'\n\nComprovante segue em anexo.'));
     setWaLink(`https://wa.me/${WA}?text=${msg}`);
@@ -14572,6 +14573,46 @@ function AdminMercari({ pedidos = [], onUpdate }) {
 
   const lista = filtro === "todos" ? pedidos : pedidos.filter(p => p.status === filtro);
 
+  const agrupados = lista.filter(p => p.status !== "recusado" && p.itens?.length > 1);
+
+  // Um pedido agrupado vira um por link. Os novos são gravados primeiro e só então o original encolhe: se parar no meio,
+  // nada se perde, e repetir aproveita o que já foi criado (marca separado_de) em vez de duplicar.
+  async function separarUm(id) {
+    const tabela = () => clienteAdmin().from("mercari_pedidos");
+    const { data: atual, error: eLer } = await tabela().select("*").eq("id", id).single();
+    if (eLer || !atual) return false;
+    const plano = atual.status === "recusado" ? null : planoDeSeparacao(atual);
+    if (!plano) return true;
+    const { data: feitos, error: eFeitos } = await tabela().select("id,itens").contains("itens", JSON.stringify([{ separado_de: id }]));
+    if (eFeitos) return false;
+    const jaTem = new Set((feitos || []).map(r => r.itens?.[0]?.separado_item));
+    const faltam = plano.novos.filter(n => !jaTem.has(n.itens[0].separado_item));
+    let criados = [];
+    if (faltam.length) {
+      const { data, error } = await tabela().insert(faltam).select("id");
+      if (error) return false;
+      criados = (data || []).map(r => r.id);
+    }
+    const { data: gravado, error } = await tabela().update(plano.original).eq("id", id).select("id");
+    if (error || !gravado?.length) {
+      if (criados.length) await tabela().delete().in("id", criados);
+      return false;
+    }
+    return true;
+  }
+
+  async function separar(pedidosParaSeparar) {
+    const links = pedidosParaSeparar.reduce((t, p) => t + p.itens.length, 0);
+    if (!window.confirm(`Separar ${pedidosParaSeparar.length === 1 ? "este pedido" : `estes ${pedidosParaSeparar.length} pedidos`} em ${links} pedidos, um por link?\n\nCada um fica com seus próprios botões. A joiner passa a ver os pedidos separados. Não dá para juntar de novo por aqui.`)) return;
+    setCarregando(pedidosParaSeparar.length === 1 ? pedidosParaSeparar[0].id : "separando");
+    let falharam = 0;
+    for (const p of pedidosParaSeparar) if (!(await separarUm(p.id))) falharam++;
+    const { data } = await clienteAdmin().from("mercari_pedidos").select("*").order("created_at", { ascending: false }).order("id");
+    if (data) onUpdate(data);
+    setCarregando(null);
+    if (falharam) alert(`Não consegui separar ${falharam} pedido(s). Nada se perdeu: atualize a página e tente de novo.`);
+  }
+
   // cancela (ou reativa) UM item: os outros continuam e o total do pedido passa a somar só os que ficaram
   async function mudarItem(p, indice, cancelar) {
     const item = p.itens[indice];
@@ -14645,6 +14686,12 @@ function AdminMercari({ pedidos = [], onUpdate }) {
         ))}
       </div>
 
+      {agrupados.length > 1 && (
+        <button className="mc-admin-separar" onClick={() => separar(agrupados)} disabled={carregando !== null}>
+          {carregando === "separando" ? "separando..." : `✂ Separar os ${agrupados.length} pedidos agrupados desta lista`}
+        </button>
+      )}
+
       {lista.length === 0 ? (
         <div style={{ fontSize:12, color:"rgba(245,240,232,.35)", fontFamily:"'DM Mono',monospace", padding:"20px 0" }}>
           Nenhum pedido {filtro !== "todos" ? filtro : ""}.
@@ -14677,7 +14724,7 @@ function AdminMercari({ pedidos = [], onUpdate }) {
                       {it.link}
                     </a>
                   )}
-                  {p.status !== "recusado" && (
+                  {p.status !== "recusado" && p.itens.length > 1 && (
                     <button className="mc-admin-item-acao" onClick={() => mudarItem(p, i, !it.cancelado)} disabled={carregando === p.id}>
                       {it.cancelado ? "↺ reativar item" : "✗ cancelar item"}
                     </button>
@@ -14685,6 +14732,15 @@ function AdminMercari({ pedidos = [], onUpdate }) {
                   </div>
                 </div>
               ))}
+              {p.status !== "recusado" && p.itens?.length > 1 && (
+                <button className="mc-admin-separar" onClick={() => separar([p])} disabled={carregando !== null}>✂ Separar em {p.itens.length} pedidos</button>
+              )}
+              {p.itens?.[0]?.compra_qtd > 1 && (
+                <div className="mc-admin-compra">↔ Pago junto: o comprovante é de {p.itens[0].compra_qtd} pedidos, R$ {pf(p.itens[0].compra_total_brl).toLocaleString("pt-BR", { minimumFractionDigits:2 })} no total</div>
+              )}
+              {p.status === "recusado" && (p.comprovante_url || p.id_transacao) && pf(p.valor_brl_total) > 0 && (
+                <div className="mc-admin-cancelado">Cancelado, com pagamento anexado (R$ {pf(p.valor_brl_total).toLocaleString("pt-BR", { minimumFractionDigits:2 })}): conferir a devolução</div>
+              )}
               {(() => { const c = totaisCancelados(p.itens); return c.valor_brl_total > 0 && (
                 <div className="mc-admin-cancelado">Itens cancelados: ¥{c.valor_jpy_total.toLocaleString("pt-BR")} · R$ {c.valor_brl_total.toLocaleString("pt-BR", { minimumFractionDigits:2 })}{(p.comprovante_url || p.id_transacao) ? " — já pago no pedido: conferir a devolução" : ""}</div>
               ); })()}
