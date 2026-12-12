@@ -1,0 +1,54 @@
+// Caixinha Mercari: cancelar/reativar um item, totais e fotos. Uso: node --test tests/mercari.test.mjs
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { itensAtivos, totaisCancelados, marcarItem, fotosDosPedidos, filtrarFotos, caminhoDaFoto } from "../src/mercariPuro.js";
+
+// o exemplo do print: 5 itens, ¥15.644 = R$ 595,55
+const ITENS = [[900, 36.88], [300, 14.77], [13500, 501.68], [444, 20.08], [500, 22.14]]
+  .map(([valor_jpy, valor_brl], i) => ({ nome: `item ${i + 1}`, link: `https://jp.mercari.com/item/m${i}`, valor_jpy, valor_brl }));
+
+test("cancelar um item tira só ele dos totais e mantém o resto", () => {
+  const r = marcarItem(ITENS, 2, true, "2026-12-12T00:00:00Z");
+  assert.equal(r.itens.length, 5);
+  assert.deepEqual([r.itens[2].cancelado, r.itens[2].cancelado_em], [true, "2026-12-12T00:00:00Z"]);
+  assert.deepEqual([r.valor_jpy_total, r.valor_brl_total, r.todosCancelados], [2144, 93.87, false]);
+  assert.deepEqual(totaisCancelados(r.itens), { valor_jpy_total: 13500, valor_brl_total: 501.68 });
+  assert.equal(ITENS[2].cancelado, undefined, "não altera a lista original");
+});
+
+test("reativar volta ao total do pedido e não deixa sobra de campo", () => {
+  const r = marcarItem(marcarItem(ITENS, 2, true).itens, 2, false);
+  assert.deepEqual([r.valor_jpy_total, r.valor_brl_total], [15644, 595.55]);
+  assert.deepEqual(r.itens[2], ITENS[2]);
+});
+
+test("último item: avisa que o pedido inteiro ficou cancelado", () => {
+  const r = marcarItem([ITENS[0]], 0, true);
+  assert.deepEqual([r.todosCancelados, r.valor_jpy_total, r.valor_brl_total], [true, 0, 0]);
+});
+
+test("índice inexistente ou item já no estado pedido: nada a fazer", () => {
+  assert.equal(marcarItem(ITENS, 9, true), null);
+  assert.equal(marcarItem(ITENS, 0, false), null);
+  assert.equal(marcarItem(marcarItem(ITENS, 0, true).itens, 0, true), null);
+  assert.equal(marcarItem(null, 0, true), null);
+  assert.deepEqual(itensAtivos(undefined), []);
+});
+
+test("Storage Mercari: só itens com foto, mais novos primeiro, com busca e cancelados marcados", () => {
+  const pedidos = [
+    { id: 1, joiner_cog: "ana", joiner_nome: "Ana", status: "pago", created_at: "2026-12-01T10:00:00Z", itens: [{ nome: "Antigo sem foto", link: "a" }, { nome: "Hyunjin", link: "b", foto: "f1", valor_brl: "10,50" }] },
+    { id: 2, joiner_cog: "bia", joiner_nome: "Bia", status: "recusado", created_at: "2026-12-05T10:00:00Z", itens: [{ nome: "Felix", link: "c", foto: "f2" }] },
+  ];
+  const fotos = fotosDosPedidos(pedidos);
+  assert.deepEqual(fotos.map(f => [f.foto, f.joiner_cog, f.cancelado]), [["f2", "bia", true], ["f1", "ana", false]]);
+  assert.equal(fotos[1].valor_brl, 10.5);
+  assert.deepEqual(filtrarFotos(fotos, "@ANA").map(f => f.foto), ["f1"]);
+  assert.deepEqual(filtrarFotos(fotos, "felix").map(f => f.foto), ["f2"]);
+  assert.equal(filtrarFotos(fotos, "").length, 2);
+});
+
+test("caminho da foto fica na pasta do próprio @", () => {
+  assert.equal(caminhoDaFoto("ana.skz_", 0, 1765500000000, "abc123"), "ana.skz_/anuncios/1765500000000-1-abc123.jpg");
+  for (const estranho of ["joão", "ana silva", "..x", ""]) assert.equal(caminhoDaFoto(estranho, 1, 5, "z"), "mercari-anuncios/5-2-z.jpg");
+});

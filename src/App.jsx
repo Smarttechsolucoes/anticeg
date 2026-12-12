@@ -44,6 +44,9 @@ import { JoinerAtivacaoGate, AreaProtegida, ExigeContaAtiva, RecuperacaoSenhaGat
 import { enviarComprovante as enviarArquivoSeguro, abrirComprovante, resolverComprovantesNoHtml, useUrlComprovante } from "./comprovantes.js";
 import { JOINERS_AUTH_ATIVO, criarJoinerAuth, itensDoCeg, resumoDosCegs, vencimentosDosCegs, AREAS_PROTEGIDAS, buscarAcessoSimples, carregarDadosPrivados, listarJoinersPublicos, fotosDeJoiners, meusRecrutados as buscarMeusRecrutados, joinersOnline, gravarAssinaturaPush, consultarGrupoEnvio, quadroDeClaims, claimsVendidos, criarPedidoLoja, TABELA_FORMULARIO_PUBLICA } from "./joinerAuth.js";
 import { resolverRecrutador, contarRecrutados, buscarLinkComunidade } from "./recrutador.js";
+import { reduzirImagem } from "./reduzirImagem.js";
+import { FotoAnuncio, StorageMercari } from "./MercariFotos.jsx";
+import { itensAtivos, totaisCancelados, marcarItem, caminhoDaFoto } from "./mercariPuro.js";
 import { escolherJoiner, escaparLike } from "./escolherJoiner.js";
 import bonequinha from "./assets/bonequinha.png";
 import badgeFoxinyBronze  from "./assets/badges/foxiny_bronze.jpg.png";
@@ -3172,7 +3175,7 @@ function MasterlistTab({ user, itens, onLogin, pushAtivos = [], pendingReportIds
                       ev.push({ id:"e"+e.id, at:e.created_at, icon:"📦", cor:"rgba(100,181,246,.7)", label:"Solicitação de envio", sub: [nIt>0?`${nIt} item${nIt!==1?"s":""}`:null, e.status?e.status.charAt(0).toUpperCase()+e.status.slice(1):null].filter(Boolean).join(" · ")||null });
                     });
                     (mercs.data||[]).forEach(m => {
-                      const nItens = Array.isArray(m.itens) ? m.itens.length : 0;
+                      const nItens = itensAtivos(m.itens).length;
                       ev.push({ id:"m"+m.id, at:m.created_at, icon:"🎌", cor:"rgba(240,192,64,.7)", label:"Pedido Mercari", sub: `${nItens} item${nItens!==1?"s":""} · ¥${(m.valor_jpy_total||0).toLocaleString("pt-BR")}${m.valor_brl_total?" · R$ "+parseFloat(m.valor_brl_total).toLocaleString("pt-BR",{minimumFractionDigits:2}):""}` });
                     });
                     (fbs.data||[]).forEach(f => ev.push({ id:"f"+f.id, at:f.created_at, icon:"💬", cor:"rgba(186,255,57,.6)", label:"Feedback enviado", sub: f.mensagem ? f.mensagem.slice(0,60)+(f.mensagem.length>60?"…":"") : null }));
@@ -6169,7 +6172,7 @@ ${compHTML}
                         </div>
                         <div style={{ display:"flex", flexDirection:"column", gap:2 }}>
                           {itens.slice(0,5).map((it,i) => (
-                            <div key={i} style={{ fontFamily:mono, fontSize:10, color:"rgba(245,240,232,.5)" }}>{it.qtd||1}x {it.nome||it.name||it.item||"Item"}</div>
+                            <div key={i} style={{ fontFamily:mono, fontSize:10, color:"rgba(245,240,232,.5)", textDecoration: it.cancelado ? "line-through" : "none" }}>{it.qtd||1}x {it.nome||it.name||it.item||"Item"}{it.cancelado ? " (cancelado)" : ""}</div>
                           ))}
                           {itens.length > 5 && <div style={{ fontFamily:mono, fontSize:9, color:"rgba(245,240,232,.3)" }}>+{itens.length-5} item{itens.length-5>1?"s":""}</div>}
                         </div>
@@ -14155,7 +14158,7 @@ function MercariTab({ user = null }) {
   }, [items,fxVal]);
 
   const formOk = useMemo(() => {
-    const io=items.length>0&&items.every(it=>it.link&&it.jpy>0);
+    const io=items.length>0&&items.every(it=>it.link&&it.jpy>0&&it.foto);
     const po=semComp?idPix.trim().length>0:!!fileComp;
     return !!(joiner&&io&&checks.every(c=>c)&&po);
   }, [joiner,items,checks,semComp,idPix,fileComp]);
@@ -14207,12 +14210,38 @@ function MercariTab({ user = null }) {
   }, [itab]);
 
   const addIt = () => { const id=++cntRef.current; setItems(p=>[...p,{id,nome:'',link:'',jpy:0}]); };
-  const rmIt  = (id) => setItems(p=>p.filter(x=>x.id!==id));
+  const soltarPrevia = (it) => { if(it?.foto) URL.revokeObjectURL(it.foto.previa); };
+  const rmIt  = (id) => { soltarPrevia(items.find(x=>x.id===id)); setItems(p=>p.filter(x=>x.id!==id)); };
   const upIt  = (id,f,v) => setItems(p=>p.map(x=>x.id===id?{...x,[f]:v}:x));
+  // a foto é reduzida já na escolha: no celular o arquivo pode deixar de ser legível depois, e o erro aparece na hora, no item certo
+  const escolherFoto = async (id, arquivo) => {
+    if(!arquivo) return;
+    upIt(id,'erroFoto','');
+    try {
+      const blob = await reduzirImagem(arquivo);
+      const previa = URL.createObjectURL(blob);
+      setItems(p=>p.map(x=>{ if(x.id!==id) return x; soltarPrevia(x); return {...x, foto:{blob,previa,url:null}}; }));
+    } catch (e) { upIt(id,'erroFoto', e.message || 'Não consegui usar essa imagem.'); }
+  };
 
   const enviar = async () => {
     setSending(true); setFormErr('');
-    const itens=items.map(it=>({nome:it.nome.trim(),link:it.link.trim(),valor_jpy:it.jpy,valor_brl:parseFloat((it.jpy>0?(()=>{const s=it.jpy+100,f=Math.round(s*.08),c=s+f,p=Math.round(c*.08);return(c+p)*fxRef.current;})():0).toFixed(2))}));
+    const fotos=[];
+    for(let i=0;i<items.length;i++){
+      const it=items[i];
+      let url=it.foto.url;   // já enviada numa tentativa anterior: não sobe de novo
+      if(!url){
+        try{
+          const path=caminhoDaFoto(jRef.current.cog,i);
+          const { error: upErr } = await enviarArquivoSeguro("mercari-comprovantes", path, it.foto.blob, { contentType: 'image/jpeg', upsert: false });
+          if(!upErr) url=supabase.storage.from('mercari-comprovantes').getPublicUrl(path).data.publicUrl;
+        }catch{ url=null; }
+        if(!url){ setFormErr(`Não foi possível enviar a foto do item ${i+1}. Confira sua internet e tente novamente.`); setSending(false); return; }
+        setItems(p=>p.map(x=>x.id===it.id?{...x,foto:{...x.foto,url}}:x));
+      }
+      fotos.push(url);
+    }
+    const itens=items.map((it,i)=>({foto:fotos[i],nome:it.nome.trim(),link:it.link.trim(),valor_jpy:it.jpy,valor_brl:parseFloat((it.jpy>0?(()=>{const s=it.jpy+100,f=Math.round(s*.08),c=s+f,p=Math.round(c*.08);return(c+p)*fxRef.current;})():0).toFixed(2))}));
     let totJ=0,totB=0; itens.forEach(it=>{totJ+=it.valor_jpy;totB+=it.valor_brl;});
     let comp=null;
     if(fileComp&&!semComp){
@@ -14235,6 +14264,7 @@ function MercariTab({ user = null }) {
 
   const reset = () => {
     cntRef.current=1;
+    items.forEach(soltarPrevia);
     setItems([{id:1,nome:'',link:'',jpy:0}]);
     setJoiner(null); jRef.current=null;
     setIdInp(''); idRef.current=''; setIdSt(''); setIdMsg('');
@@ -14355,19 +14385,23 @@ function MercariTab({ user = null }) {
                         </div>
                         <div className="mc-pedido-itens">
                           {(p.itens||[]).map((it,i)=>(
-                            <div key={i} className="mc-pedido-item">
-                              <div>
-                                {it.nome&&<div className="mc-pi-nome">{it.nome}</div>}
-                                {it.link&&<a className="mc-pi-link" href={it.link} target="_blank" rel="noopener noreferrer">{it.link}</a>}
+                            <div key={i} className={`mc-pedido-item${it.cancelado?' cancelado':''}`}>
+                              <div className="mc-pi-corpo">
+                                {it.foto&&<FotoAnuncio foto={it.foto}/>}
+                                <div style={{minWidth:0}}>
+                                  {it.cancelado&&<span className="mc-tag-cancelado">item cancelado</span>}
+                                  {it.nome&&<div className="mc-pi-nome">{it.nome}</div>}
+                                  {it.link&&<a className="mc-pi-link" href={it.link} target="_blank" rel="noopener noreferrer">{it.link}</a>}
+                                </div>
                               </div>
                               {it.valor_jpy>0&&<div className="mc-pi-val">¥{Number(it.valor_jpy).toLocaleString('pt-BR')} → R$ {fBRL(it.valor_brl||0)}</div>}
                             </div>
                           ))}
                         </div>
-                        {(p.valor_jpy_total||p.valor_brl_total)&&(
+                        {(p.valor_jpy_total>0||p.valor_brl_total>0)&&(
                           <div className="mc-pedido-total">
-                            {p.valor_jpy_total&&<span className="mc-pt-jpy">¥{Number(p.valor_jpy_total).toLocaleString('pt-BR')}</span>}
-                            {p.valor_brl_total&&<span className="mc-pt-brl">R$ {fBRL(p.valor_brl_total)}</span>}
+                            {p.valor_jpy_total>0&&<span className="mc-pt-jpy">¥{Number(p.valor_jpy_total).toLocaleString('pt-BR')}</span>}
+                            {p.valor_brl_total>0&&<span className="mc-pt-brl">R$ {fBRL(Number(p.valor_brl_total))}</span>}
                           </div>
                         )}
                       </div>
@@ -14429,6 +14463,15 @@ function MercariTab({ user = null }) {
                       <label>Calculadora (R$) <span style={{fontWeight:400,opacity:.5}}>incl. ¥100/link</span></label>
                       <input type="text" readOnly value={it.jpy>0?'R$ '+fBRL(calcBRL(it.jpy)):''} tabIndex={-1}/>
                     </div>
+                  </div>
+                  <div className="mc-field" style={{marginTop:10}}>
+                    <label>Foto do anúncio *</label>
+                    <label className={`mc-foto${it.foto?' ok':''}`} htmlFor={`mc-foto-${it.id}`}>
+                      {it.foto ? <img src={it.foto.previa} alt={`foto do anúncio do item ${idx+1}`}/> : <span className="mc-foto-ic">📷</span>}
+                      <span>{it.foto?'Foto adicionada · toque para trocar':'Adicione o print ou a foto do anúncio no Mercari'}</span>
+                    </label>
+                    <input id={`mc-foto-${it.id}`} data-testid="mc-foto-input" type="file" accept="image/*" style={{display:'none'}} onChange={e=>{escolherFoto(it.id,e.target.files[0]);e.target.value='';}}/>
+                    {it.erroFoto&&<span className="mc-foto-erro">{it.erroFoto}</span>}
                   </div>
                 </div>
               ))}
@@ -14499,6 +14542,7 @@ function MercariTab({ user = null }) {
             <button className="mc-btn-primary" onClick={enviar} disabled={FECHADO||!formOk||sending}>
               {FECHADO?'Caixinha fechada temporariamente':sending?'Enviando...':'Enviar pedido →'}
             </button>
+            {items.some(it=>!it.foto)&&<div className="mc-foto-falta">Falta a foto do anúncio {items.length>1?`no item ${items.map((it,i)=>it.foto?null:i+1).filter(Boolean).join(', ')}`:'do item'}.</div>}
           </div>
         )}
 
@@ -14524,8 +14568,40 @@ function AdminMercari({ pedidos = [], onUpdate }) {
   const [filtro, setFiltro] = useState("pendente");
   const STATUS_LABEL = { pendente:"pendente", aguardando_link:"aguard. link", aprovado:"aprovado", recusado:"recusado", pago:"pago", finalizado:"finalizado", todos:"todos" };
   const [carregando, setCarregando] = useState(null);
+  const [tela, setTela] = useState("pedidos");
 
   const lista = filtro === "todos" ? pedidos : pedidos.filter(p => p.status === filtro);
+
+  // cancela (ou reativa) UM item: os outros continuam e o total do pedido passa a somar só os que ficaram
+  async function mudarItem(p, indice, cancelar) {
+    const item = p.itens[indice];
+    const nome = item.nome || `item ${indice + 1}`;
+    const ultimo = cancelar && itensAtivos(p.itens).length === 1;
+    if (!window.confirm(cancelar
+      ? `Cancelar "${nome}" do pedido de ${p.joiner_nome}?\n\n${ultimo ? "É o último item: o pedido inteiro será cancelado." : "Os outros itens continuam e o total é recalculado."}`
+      : `Reativar "${nome}" no pedido de ${p.joiner_nome}?`)) return;
+    setCarregando(p.id);
+    // relê o pedido antes de gravar, para não desfazer o que mudou em outra aba ou por outra administradora
+    const { data: atual, error: eLer } = await clienteAdmin().from("mercari_pedidos").select("itens,status").eq("id", p.id).single();
+    const mesmo = atual?.itens?.[indice]?.link === item.link;
+    const novo = mesmo && atual.status !== "recusado" ? marcarItem(atual.itens, indice, cancelar) : null;
+    if (eLer || !novo) {
+      setCarregando(null);
+      alert(eLer ? "Não consegui ler o pedido agora. Nada foi alterado." : "Este pedido mudou desde que a tela abriu. Atualize a página. Nada foi alterado.");
+      return;
+    }
+    const patch = { itens: novo.itens, valor_jpy_total: novo.valor_jpy_total, valor_brl_total: novo.valor_brl_total };
+    if (novo.todosCancelados) patch.status = "recusado";
+    const { data: gravado, error } = await clienteAdmin().from("mercari_pedidos").update(patch).eq("id", p.id).select("id");
+    if (error || !gravado?.length) {
+      setCarregando(null);
+      alert("Não consegui gravar. Nada foi alterado.");
+      return;
+    }
+    if (cancelar) await inserirPush([{ message: `🎌 O item "${nome}" do seu pedido Mercari foi cancelado. ${novo.todosCancelados ? "" : "Os outros itens continuam. "}Entre em contato com a admin para mais informações.`, active: true, joiner_cog: p.joiner_cog }]);
+    onUpdate(prev => prev.map(x => x.id === p.id ? { ...x, ...patch } : x));
+    setCarregando(null);
+  }
 
   async function mudarStatus(p, novoStatus, msgKey = novoStatus) {
     setCarregando(p.id);
@@ -14554,6 +14630,12 @@ function AdminMercari({ pedidos = [], onUpdate }) {
 
   return (
     <div>
+      <div className="mc-admin-telas">
+        {[["pedidos", "Pedidos"], ["storage", "◧ Storage Mercari"]].map(([k, l]) => (
+          <button key={k} className={tela === k ? "active" : ""} onClick={() => setTela(k)}>{l}</button>
+        ))}
+      </div>
+      {tela === "storage" ? <StorageMercari pedidos={pedidos} /> : (<>
       <div style={{ display:"flex", gap:6, marginBottom:16, flexWrap:"wrap" }}>
         {["pendente","aguardando_link","aprovado","pago","finalizado","recusado","todos"].map(s => (
           <button key={s} onClick={() => setFiltro(s)}
@@ -14579,11 +14661,14 @@ function AdminMercari({ pedidos = [], onUpdate }) {
                 </span>
               </div>
               {Array.isArray(p.itens) && p.itens.map((it, i) => (
-                <div key={i} style={{ background:"rgba(0,0,0,.2)", border:"1px solid rgba(245,240,232,.06)", borderRadius:7, padding:"8px 12px", marginTop:i===0?6:4 }}>
+                <div key={i} data-testid="mc-admin-item" className={`mc-admin-item${it.cancelado ? " cancelado" : ""}`} style={{ marginTop:i===0?6:4 }}>
+                  {it.foto && <FotoAnuncio foto={it.foto} alt={it.nome || `item ${i+1}`} />}
+                  <div style={{ flex:1, minWidth:0 }}>
                   <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
                     <span style={{ fontSize:10, color:"rgba(245,240,232,.35)", fontFamily:"'DM Mono',monospace", fontWeight:700 }}>item {i+1}</span>
-                    {it.nome && <span style={{ fontSize:12, color:"var(--offwhite)", fontWeight:600 }}>{it.nome}</span>}
-                    <span style={{ fontSize:11, color:"var(--laranja)", fontFamily:"'DM Mono',monospace", fontWeight:700, marginLeft:"auto" }}>
+                    {it.cancelado && <span className="mc-tag-cancelado">cancelado</span>}
+                    {it.nome && <span className="mc-admin-nome">{it.nome}</span>}
+                    <span className="mc-admin-preco" style={{ fontSize:11, color:"var(--laranja)", fontFamily:"'DM Mono',monospace", fontWeight:700, marginLeft:"auto" }}>
                       ¥{(it.valor_jpy||0).toLocaleString("pt-BR")} → R$ {pf(it.valor_brl).toLocaleString("pt-BR",{minimumFractionDigits:2})}
                     </span>
                   </div>
@@ -14592,8 +14677,17 @@ function AdminMercari({ pedidos = [], onUpdate }) {
                       {it.link}
                     </a>
                   )}
+                  {p.status !== "recusado" && (
+                    <button className="mc-admin-item-acao" onClick={() => mudarItem(p, i, !it.cancelado)} disabled={carregando === p.id}>
+                      {it.cancelado ? "↺ reativar item" : "✗ cancelar item"}
+                    </button>
+                  )}
+                  </div>
                 </div>
               ))}
+              {(() => { const c = totaisCancelados(p.itens); return c.valor_brl_total > 0 && (
+                <div className="mc-admin-cancelado">Itens cancelados: ¥{c.valor_jpy_total.toLocaleString("pt-BR")} · R$ {c.valor_brl_total.toLocaleString("pt-BR", { minimumFractionDigits:2 })}{(p.comprovante_url || p.id_transacao) ? " — já pago no pedido: conferir a devolução" : ""}</div>
+              ); })()}
               <div style={{ display:"flex", gap:14, marginTop:8, flexWrap:"wrap", alignItems:"center" }}>
                 {p.valor_jpy_total > 0 && (
                   <span style={{ fontSize:11, color:"rgba(245,240,232,.55)", fontFamily:"'DM Mono',monospace" }}>
@@ -14668,6 +14762,7 @@ function AdminMercari({ pedidos = [], onUpdate }) {
           </div>
         </div>
       ))}
+      </>)}
     </div>
   );
 }
