@@ -1,7 +1,28 @@
 // Caixinha Mercari: cancelar/reativar um item, totais e fotos. Uso: node --test tests/mercari.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { itensAtivos, totaisCancelados, marcarItem, fotosDosPedidos, filtrarFotos, caminhoDaFoto, linhasDaCompra, planoDeSeparacao, copiasRepetidas, itensDoStorage, faltaFoto, comFoto, caminhoDaFotoInterna } from "../src/mercariPuro.js";
+import { itensAtivos, totaisCancelados, marcarItem, fotosDosPedidos, filtrarFotos, caminhoDaFoto, linhasDaCompra, planoDeSeparacao, copiasRepetidas, itensDoStorage, faltaFoto, comFoto, caminhoDaFotoInterna, idDoAnuncio, enderecoDaFoto, baixarFotoDoAnuncio } from "../src/mercariPuro.js";
+
+test("reconhece o anúncio no link do Mercari Japão e recusa o resto", () => {
+  for (const link of ["https://jp.mercari.com/item/m15169238126", "https://jp.mercari.com/item/m15169238126?afid=1", "https://jp.mercari.com/en/item/m15169238126",
+    "jp.mercari.com/item/m15169238126/", "https://item.mercari.com/jp/m15169238126/", "https://www.mercari.com/jp/items/m15169238126", "Photocard Felix https://jp.mercari.com/item/m15169238126"])
+    assert.equal(idDoAnuncio(link), "m15169238126", link);
+  for (const link of ["", null, "https://jp.mercari.com/item/m1516923812", "https://jp.mercari.com/item/m151692381269", "https://jp.mercari.com/shops/product/abc123",
+    "https://www.mercari.com/us/item/m15169238126", "https://notmercari.com/jp/m15169238126", "https://exemplo.com/?u=jp.mercari.com/item/m15169238126", "https://merc.li/AbC12"])
+    assert.equal(idDoAnuncio(link), null, String(link));
+  assert.equal(enderecoDaFoto("m15169238126"), "https://static.mercdn.net/item/detail/orig/photos/m15169238126_1.jpg");
+});
+
+test("baixar a foto do anúncio devolve a imagem, ou null em qualquer problema", async () => {
+  const resposta = (ok, tipo, bytes = "abc") => async () => ({ ok, blob: async () => new Blob([bytes], { type: tipo }) });
+  assert.equal((await baixarFotoDoAnuncio("m15169238126", { buscar: resposta(true, "image/jpeg") })).size, 3);
+  assert.equal(await baixarFotoDoAnuncio("m1", { buscar: resposta(false, "text/plain") }), null, "anúncio que não existe");
+  assert.equal(await baixarFotoDoAnuncio("m1", { buscar: resposta(true, "text/html") }), null, "resposta que não é imagem");
+  assert.equal(await baixarFotoDoAnuncio("m1", { buscar: resposta(true, "image/jpeg", "") }), null, "imagem vazia");
+  assert.equal(await baixarFotoDoAnuncio("m1", { buscar: async () => { throw new Error("sem internet"); } }), null);
+  const lenta = (url, { signal }) => new Promise((_, falha) => signal.addEventListener("abort", () => falha(new Error("abortado"))));
+  assert.equal(await baixarFotoDoAnuncio("m1", { buscar: lenta, prazo: 20 }), null, "demora demais");
+});
 
 // o exemplo do print: 5 itens, ¥15.644 = R$ 595,55
 const ITENS = [[900, 36.88], [300, 14.77], [13500, 501.68], [444, 20.08], [500, 22.14]]

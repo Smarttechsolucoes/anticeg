@@ -129,6 +129,29 @@ export function filtrarFotos(fotos, busca) {
   return fotos.filter(f => [f.joiner_cog, f.joiner_nome, f.nome, f.link].some(v => String(v).toLowerCase().includes(q)));
 }
 
+// ── Foto puxada do link do anúncio ──
+// Só anúncio comum do Mercari Japão (…/item/m + 11 números). Mercari Shops, Mercari de outro país e link encurtado ficam no anexo manual.
+export function idDoAnuncio(link) {
+  const m = /(?:^|\s|\/\/)(?:jp\.mercari\.com\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?item\/|(?:item\.|www\.)?mercari\.com\/jp\/(?:items\/)?)(m\d{11})(?![0-9a-z])/i.exec(String(link || ""));
+  return m ? m[1].toLowerCase() : null;
+}
+
+// Endereço da 1ª foto do anúncio. Não é uma API oficial: se o Mercari mudar o formato, a busca falha e a joiner anexa na mão.
+export const enderecoDaFoto = id => `https://static.mercdn.net/item/detail/orig/photos/${id}_1.jpg`;
+
+// Devolve a imagem ou null em qualquer problema: anúncio que não existe (403), sem internet, demora, resposta que não é imagem.
+export async function baixarFotoDoAnuncio(id, { buscar = fetch, prazo = 10000 } = {}) {
+  const controle = new AbortController();
+  const relogio = setTimeout(() => controle.abort(), prazo);
+  try {
+    const res = await buscar(enderecoDaFoto(id), { referrerPolicy: "no-referrer", signal: controle.signal });
+    if (!res.ok) return null;
+    const imagem = await res.blob();
+    return imagem.type.startsWith("image/") && imagem.size > 0 ? imagem : null;
+  } catch { return null; }
+  finally { clearTimeout(relogio); }
+}
+
 // Nome do arquivo da foto: pasta do próprio @ (é o que o servidor autoriza a joiner a enviar).
 // @ com caractere que o servidor não aceita em caminho (espaço, acento) cai numa pasta comum, para a foto obrigatória não travar o pedido.
 export function caminhoDaFoto(cog, indice, agora = Date.now(), sorte = Math.random().toString(36).slice(2, 8)) {
