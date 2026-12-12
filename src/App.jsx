@@ -46,7 +46,7 @@ import { JOINERS_AUTH_ATIVO, criarJoinerAuth, itensDoCeg, resumoDosCegs, vencime
 import { resolverRecrutador, contarRecrutados, buscarLinkComunidade } from "./recrutador.js";
 import { reduzirImagem } from "./reduzirImagem.js";
 import { FotoAnuncio, EspacoDeFoto, MeuStorage, StorageMercari } from "./MercariFotos.jsx";
-import { itensAtivos, totaisCancelados, marcarItem, caminhoDaFoto, linhasDaCompra, planoDeSeparacao, copiasRepetidas, faltaFoto, comFoto, caminhoDaFotoInterna } from "./mercariPuro.js";
+import { itensAtivos, totaisCancelados, marcarItem, caminhoDaFoto, linhasDaCompra, planoDeSeparacao, copiasRepetidas, faltaFoto, comFoto, caminhoDaFotoInterna, idDoAnuncio, baixarFotoDoAnuncio } from "./mercariPuro.js";
 import { escolherJoiner, escaparLike } from "./escolherJoiner.js";
 import bonequinha from "./assets/bonequinha.png";
 import badgeFoxinyBronze  from "./assets/badges/foxiny_bronze.jpg.png";
@@ -14223,8 +14223,25 @@ function MercariTab({ user = null }) {
     try {
       const blob = await reduzirImagem(arquivo);
       const previa = URL.createObjectURL(blob);
-      setItems(p=>p.map(x=>{ if(x.id!==id) return x; soltarPrevia(x); return {...x, foto:{blob,previa,url:null}}; }));
+      setItems(p=>p.map(x=>{ if(x.id!==id) return x; soltarPrevia(x); return {...x, foto:{blob,previa,url:null}, buscandoFoto:false, semFotoDoLink:false}; }));
     } catch (e) { upIt(id,'erroFoto', e.message || 'Não consegui usar essa imagem.'); }
+  };
+  // ao colar o link, a foto do anúncio vem sozinha; a foto escolhida na mão nunca é substituída
+  const mudarLink = async (id, link) => {
+    const item = items.find(x=>x.id===id);
+    const anuncio = idDoAnuncio(link);
+    const naMao = item?.foto && !item.foto.doLink;
+    if(naMao || anuncio===(item?.anuncio||null)){ upIt(id,'link',link); return; }
+    soltarPrevia(item);   // a foto do link anterior não pode ficar num link diferente
+    setItems(p=>p.map(x=>x.id===id?{...x,link,anuncio,foto:null,buscandoFoto:!!anuncio,semFotoDoLink:false}:x));
+    if(!anuncio) return;
+    let foto=null;
+    try {
+      const original = await baixarFotoDoAnuncio(anuncio);
+      if(original){ const blob = await reduzirImagem(original); foto={blob,previa:URL.createObjectURL(blob),url:null,doLink:true}; }
+    } catch { foto=null; }
+    // só vale se o item ainda existe, com o mesmo anúncio, e sem foto escolhida na mão nesse meio tempo
+    setItems(p=>p.map(x=>x.id===id&&x.anuncio===anuncio&&x.buscandoFoto?{...x,foto,buscandoFoto:false,semFotoDoLink:!foto,erroFoto:''}:x));
   };
 
   const enviar = async () => {
@@ -14468,7 +14485,7 @@ function MercariTab({ user = null }) {
                     </div>
                     <div className="mc-field">
                       <label>Link do Mercari *</label>
-                      <input type="url" placeholder="https://jp.mercari.com/item/..." value={it.link} onChange={e=>upIt(it.id,'link',e.target.value)}/>
+                      <input type="url" placeholder="https://jp.mercari.com/item/..." value={it.link} onChange={e=>mudarLink(it.id,e.target.value)}/>
                     </div>
                   </div>
                   <div className="mc-price-row">
@@ -14484,8 +14501,11 @@ function MercariTab({ user = null }) {
                   <div className="mc-field" style={{marginTop:10}}>
                     <label>Foto do anúncio *</label>
                     <label className={`mc-foto${it.foto?' ok':''}`} htmlFor={`mc-foto-${it.id}`}>
-                      {it.foto ? <img src={it.foto.previa} alt={`foto do anúncio do item ${idx+1}`}/> : <span className="mc-foto-ic">📷</span>}
-                      <span>{it.foto?'Foto adicionada · toque para trocar':'Adicione o print ou a foto do anúncio no Mercari'}</span>
+                      {it.foto ? <img src={it.foto.previa} alt={`foto do anúncio do item ${idx+1}`}/> : <span className="mc-foto-ic">{it.buscandoFoto?'⏳':'📷'}</span>}
+                      <span>{it.foto ? (it.foto.doLink?'Foto puxada do link · confira e, se precisar, toque para trocar':'Foto adicionada · toque para trocar')
+                        : it.buscandoFoto ? 'Puxando a foto do anúncio…'
+                        : it.semFotoDoLink ? 'Não consegui puxar a foto desse link. Adicione o print ou a foto do anúncio.'
+                        : 'A foto vem sozinha ao colar o link. Se não vier, adicione o print ou a foto.'}</span>
                     </label>
                     <input id={`mc-foto-${it.id}`} data-testid="mc-foto-input" type="file" accept="image/*" style={{display:'none'}} onChange={e=>{escolherFoto(it.id,e.target.files[0]);e.target.value='';}}/>
                     {it.erroFoto&&<span className="mc-foto-erro">{it.erroFoto}</span>}
@@ -14559,7 +14579,7 @@ function MercariTab({ user = null }) {
             <button className="mc-btn-primary" onClick={enviar} disabled={FECHADO||!formOk||sending}>
               {FECHADO?'Caixinha fechada temporariamente':sending?'Enviando...':'Enviar pedido →'}
             </button>
-            {items.some(it=>!it.foto)&&<div className="mc-foto-falta">Falta a foto do anúncio {items.length>1?`no item ${items.map((it,i)=>it.foto?null:i+1).filter(Boolean).join(', ')}`:'do item'}.</div>}
+            {items.some(it=>!it.foto&&!it.buscandoFoto)&&<div className="mc-foto-falta">Falta a foto do anúncio {items.length>1?`no item ${items.map((it,i)=>it.foto||it.buscandoFoto?null:i+1).filter(Boolean).join(', ')}`:'do item'}.</div>}
           </div>
         )}
 

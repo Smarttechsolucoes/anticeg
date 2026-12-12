@@ -37,11 +37,18 @@ async function nova({ cog, url, tela = { width: 390, height: 844 }, pedidos = []
     localStorage.setItem("anticeg_session_v", "6"); localStorage.setItem("anticeg_tutorial_v1", "1"); localStorage.setItem("anticeg_push_asked", "1"); localStorage.setItem("anticeg_a2hs_asked", "1");
     localStorage.setItem(`sb-${ref}-auth-token`, JSON.stringify(s));
   }, [usuario(cog), REF, sessao()]);
-  const reg = { autorizados: [], enviados: [], inseridos: [], patches: [], apagados: [], recusados: 0, falharFoto, falharUpdate: 0, outraTela: false, publicas: [], assinadas: [], falharDeposito: 0 };
+  const reg = { mercari: [], autorizados: [], enviados: [], inseridos: [],patches: [], apagados: [], recusados: 0, falharFoto, falharUpdate: 0, outraTela: false, publicas: [], assinadas: [], falharDeposito: 0 };
   await ctx.route("**/*", async route => {
     const req = route.request(), u = req.url(), m = req.method();
     if (u.startsWith(`http://localhost:${PORTA}`)) return route.continue();
     if (u.startsWith("https://fotos.exemplo.test/")) return route.fulfill({ status: 200, contentType: "image/png", body: PNG });
+    if (u.startsWith("https://static.mercdn.net/")) {
+      // só os anúncios "m3..." têm foto de mentira (os demais respondem 403, como um anúncio que não existe); "m39..." demora
+      const anuncio = /photos\/(m\d+)_1\.jpg/.exec(u)[1]; reg.mercari.push(anuncio);
+      if (anuncio.startsWith("m39")) await new Promise(r => setTimeout(r, 1500));
+      const tem = anuncio.startsWith("m3");
+      return route.fulfill({ status: tem ? 200 : 403, contentType: tem ? "image/png" : "text/plain", body: tem ? PNG : "negado", headers: { "access-control-allow-origin": "*" } }).catch(() => {});
+    }
     if (!u.includes("supabase.co")) return route.fulfill({ status: 204, body: "" });
     const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
     if (m === "OPTIONS") return route.fulfill({ status: 200, headers: cors });
@@ -135,6 +142,50 @@ const foto = async (page, sel, i = 0, buffer = PNG, name = "anuncio.png", mimeTy
   ok(reg.autorizados.filter(a => a.path.includes("/anuncios/")).every(a => a.bucket === "mercari-comprovantes" && a.tipo === "image/jpeg"), "a foto sobe como JPEG para o depósito privado");
   ok(reg.enviados.length === 3, "duas fotos e um comprovante enviados (" + reg.enviados.length + ")");
   ok(linhas.map(l => l.valor_jpy_total).join() === "900,300" && linhas.every(l => l.status === "pendente"), "cada um com o seu valor, pendente");
+  ok(!erros.length, "sem erro de página " + erros.join(" | "));
+  await ctx.close();
+}
+// ── joiner: a foto vem sozinha pelo link
+{
+  const { ctx, page, reg, erros } = await nova({ cog: "ana", url: "/mercari" });
+  const card = i => page.locator(".mc-item-card").nth(i);
+  const link = async (i, id) => { await card(i).locator('input[type="url"]').fill(id ? `https://jp.mercari.com/item/${id}` : ""); await page.waitForTimeout(600); };
+  const fotos = i => card(i).locator(".mc-foto img").count();
+  const texto = i => card(i).locator(".mc-foto").innerText();
+  const previa = i => card(i).locator(".mc-foto img").getAttribute("src");
+  await link(0, "m30000000001");
+  ok(await fotos(0) === 1 && (await texto(0)).includes("puxada do link"), "colou o link, a foto apareceu");
+  const primeira = await previa(0);
+  await link(0, "m30000000002");
+  ok(await fotos(0) === 1 && await previa(0) !== primeira && reg.mercari.join() === "m30000000001,m30000000002", "link novo troca a foto");
+  await link(0, "");
+  ok(await fotos(0) === 0, "apagou o link, a foto que veio dele sai junto");
+  await link(0, "m40000000000");
+  ok(await fotos(0) === 0 && (await texto(0)).includes("Não consegui puxar"), "anúncio sem foto: avisa e pede o anexo");
+  await foto(page, '[data-testid="mc-foto-input"]', 0);
+  ok(await fotos(0) === 1 && (await texto(0)).includes("Foto adicionada"), "anexo na mão continua funcionando");
+  const naMao = await previa(0), buscas = reg.mercari.length;
+  await link(0, "m30000000003");
+  ok(await previa(0) === naMao && reg.mercari.length === buscas, "foto escolhida na mão não é substituída pelo link");
+  await page.getByText("Adicionar outro item").click();
+  await card(1).locator('input[type="url"]').fill("https://jp.mercari.com/item/m39000000001");
+  await page.waitForTimeout(300);
+  ok((await texto(1)).includes("Puxando a foto") && await page.locator(".mc-foto-falta").count() === 0, "mostra que está puxando");
+  await foto(page, '[data-testid="mc-foto-input"]', 1);
+  const escolhida = await previa(1); await page.waitForTimeout(1800);
+  ok(await previa(1) === escolhida && (await texto(1)).includes("Foto adicionada"), "quem escolhe a foto enquanto a busca demora fica com a própria");
+  await page.getByText("Adicionar outro item").click();
+  await link(2, "m30000000004");
+  await card(2).locator('input[type="number"]').fill("700");
+  await card(0).locator(".mc-btn-rm").click(); await card(0).locator(".mc-btn-rm").click();
+  ok(await page.locator(".mc-item-card").count() === 1 && await fotos(0) === 1, "tirar outros itens não mexe na foto deste");
+  for (const c of await page.locator(".mc-check-item").all()) await c.click();
+  await foto(page, "#mc-f-comp");
+  if (FOTOS) await page.screenshot({ path: `${FOTOS}/9-foto-pelo-link.png`, fullPage: true });
+  await page.locator(".mc-btn-primary").click(); await page.locator(".mc-success-card").waitFor({ timeout: 10000 });
+  const l = reg.inseridos;
+  ok(l.length === 1 && /\/mercari-comprovantes\/ana\/anuncios\/\d+-1-[a-z0-9]+\.jpg$/.test(l[0].itens[0].foto) && reg.autorizados.some(a => a.path === l[0].itens[0].foto.split("/mercari-comprovantes/")[1] && a.tipo === "image/jpeg"),
+    "o pedido guarda uma cópia da foto puxada no depósito, como JPEG");
   ok(!erros.length, "sem erro de página " + erros.join(" | "));
   await ctx.close();
 }
