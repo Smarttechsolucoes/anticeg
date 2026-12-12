@@ -40,7 +40,7 @@ export const FORMS_PREVENDA = [
   { chave: "popup-this-that", rotulo: "POP-UP THIS & THAT", tabela: "pedidos_popup", dono: ["email", "social", "claim"],
     linhas: p => lista(p.itens).map(i => itemQtd(i.item_nome, i.qtd, [i.versao, i.week ? "Week " + i.week : ""].filter(Boolean).join(" · "))) },
   { chave: "mercari", rotulo: "CAIXINHA MERCARI", tabela: "mercari_pedidos", dono: ["joiner_cog"],
-    linhas: p => lista(p.itens).map(i => i.nome || "Item") },
+    linhas: p => lista(p.itens).map(i => (i.nome || "Item") + (i.cancelado ? " (cancelado)" : "")) },
   // formulários criados depois (itens em `itens`: { produto, opcao, qtd }); o banco só devolve à joiner os pedidos da conta dela
   { chave: "dicon-origin", rotulo: "DICON × D'FESTA · THE ORIGIN", tabela: "pedidos_dicon_origin", dono: ["email", "social"],
     linhas: p => lista(p.itens).map(i => itemQtd(i.produto, i.qtd, i.opcao)) },
