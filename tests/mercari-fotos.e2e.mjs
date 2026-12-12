@@ -247,6 +247,28 @@ const abrirMercari = async page => { await page.getByRole("button", { name: /Mer
   await joiner.ctx.close();
 }
 
+// ── joiner: Meu Storage (individual, no celular)
+{
+  const um = (id, status, nome, foto) => ({ id, joiner_cog: "ana", joiner_nome: "Ana Teste", status, created_at: `2026-12-0${id - 80}T12:00:00Z`, valor_jpy_total: 900, valor_brl_total: 36.88,
+    itens: [{ nome, link: `https://jp.mercari.com/item/m${id}`, valor_jpy: 900, valor_brl: 36.88, ...(foto ? { foto: publico(`ana/anuncios/${id}.jpg`) } : {}) }] });
+  const meus = [um(81, "finalizado", "Comprado com foto", true), um(82, "finalizado", "Comprado sem foto", false), um(83, "recusado", "Cancelado", true), um(84, "aprovado", "Aprovado com foto", true)];
+  const { ctx, page, reg, erros } = await nova({ cog: "ana", url: "/mercari", pedidos: meus });
+  await page.getByRole("button", { name: /Meu Storage/ }).click(); await page.waitForTimeout(1200);
+  const cartoes = page.getByTestId("mc-meu-storage-card");
+  ok(await cartoes.count() === 3 && !(await page.locator(".mc-storage-grade").innerText()).includes("Cancelado"), "mostra os itens dela, sem os cancelados");
+  ok(await page.locator(".mc-storage-foto img").count() === 2 && await page.locator(".mc-storage-semfoto").count() === 1, "com foto aparece a imagem; sem foto, o aviso");
+  ok((await cartoes.filter({ hasText: "Comprado com foto" }).innerText()).includes("comprado") && (await cartoes.first().innerText()).includes("Aprovado com foto"), "diz a situação, mais novos primeiro");
+  ok(await page.locator('[data-testid="mc-admin-foto"]').count() === 0 && reg.patches.length === 0, "só para ver: nada de anexar ou gravar");
+  ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "as quatro abas cabem na tela do celular");
+  if (FOTOS) await page.screenshot({ path: `${FOTOS}/8-meu-storage.png` });
+  ok(!erros.length, "sem erro de página " + erros.join(" | "));
+  await ctx.close();
+  const vazio = await nova({ cog: "ana", url: "/mercari", pedidos: [] });
+  await vazio.page.getByRole("button", { name: /Meu Storage/ }).click(); await vazio.page.waitForTimeout(900);
+  ok((await vazio.page.locator(".mc-pedidos-empty").innerText()).includes("vazio"), "sem pedidos, explica que está vazio");
+  await vazio.ctx.close();
+}
+
 await browser.close(); await servidor.close();
 console.log(falhas ? `${falhas} FALHA(S)` : "tudo certo");
 process.exit(falhas ? 1 : 0);

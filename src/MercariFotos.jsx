@@ -1,7 +1,7 @@
 // Fotos dos anúncios da Caixinha Mercari: miniatura (bucket privado, link assinado) e a tela "Storage Mercari" do painel.
 import { useEffect, useRef, useState } from "react";
 import { abrirComprovante, useUrlComprovante } from "./comprovantes.js";
-import { fotosDosPedidos, filtrarFotos } from "./mercariPuro.js";
+import { fotosDosPedidos, filtrarFotos, itensDoStorage } from "./mercariPuro.js";
 
 // Só pede o link da foto quando ela chega perto da tela: a lista pode ter centenas e cada link é uma chamada ao servidor.
 export function FotoAnuncio({ foto, alt = "foto do anúncio", className = "mc-thumb" }) {
@@ -39,6 +39,34 @@ export function EspacoDeFoto({ foto, alt, enviando, travado, onArquivo }) {
 
 const POR_PAGINA = 24;
 const reais = v => Number(v || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 });
+
+// Para a joiner, "finalizado" é o que interessa saber: foi comprado.
+const SITUACAO = { pendente: "solicitado", aguardando_link: "aguardando link", aprovado: "aprovado", pago: "pago", finalizado: "comprado" };
+
+export function MeuStorage({ pedidos = [] }) {
+  const [quantas, setQuantas] = useState(POR_PAGINA);
+  const itens = itensDoStorage(pedidos);
+  if (itens.length === 0) return <div className="mc-pedidos-empty">Seu storage está vazio. Os itens dos seus pedidos aparecem aqui.</div>;
+  return (
+    <div>
+      <div className="mc-storage-total">{itens.length} {itens.length !== 1 ? "itens" : "item"} no seu storage</div>
+      <div className="mc-storage-grade">
+        {itens.slice(0, quantas).map(i => (
+          <div key={i.chave} className="mc-storage-card" data-testid="mc-meu-storage-card">
+            {i.foto ? <FotoAnuncio foto={i.foto} alt={i.nome} className="mc-storage-foto" /> : <div className="mc-storage-foto mc-storage-semfoto">foto ainda não anexada</div>}
+            <div className="mc-storage-info">
+              <strong>{i.nome || "Item sem nome"}</strong>
+              <span className="mc-storage-valor">R$ {reais(i.valor_brl)}</span>
+              <span>{SITUACAO[i.status] || i.status}{i.criado_em ? ` · ${new Date(i.criado_em).toLocaleDateString("pt-BR")}` : ""}</span>
+              {i.link && <a href={i.link} target="_blank" rel="noopener noreferrer">ver anúncio ↗</a>}
+            </div>
+          </div>
+        ))}
+      </div>
+      {itens.length > quantas && <button className="mc-storage-mais" onClick={() => setQuantas(q => q + POR_PAGINA)}>ver mais ({itens.length - quantas})</button>}
+    </div>
+  );
+}
 
 export function StorageMercari({ pedidos = [] }) {
   const [busca, setBusca] = useState("");
