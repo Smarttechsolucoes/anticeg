@@ -37,7 +37,7 @@ async function nova({ cog, url, tela = { width: 390, height: 844 }, pedidos = []
     localStorage.setItem("anticeg_session_v", "6"); localStorage.setItem("anticeg_tutorial_v1", "1"); localStorage.setItem("anticeg_push_asked", "1"); localStorage.setItem("anticeg_a2hs_asked", "1");
     localStorage.setItem(`sb-${ref}-auth-token`, JSON.stringify(s));
   }, [usuario(cog), REF, sessao()]);
-  const reg = { autorizados: [], enviados: [], inseridos: [], patches: [], apagados: [], recusados: 0, falharFoto, falharUpdate: 0 };
+  const reg = { autorizados: [], enviados: [], inseridos: [], patches: [], apagados: [], recusados: 0, falharFoto, falharUpdate: 0, publicas: [], assinadas: [], falharDeposito: 0 };
   await ctx.route("**/*", async route => {
     const req = route.request(), u = req.url(), m = req.method();
     if (u.startsWith(`http://localhost:${PORTA}`)) return route.continue();
@@ -53,7 +53,12 @@ async function nova({ cog, url, tela = { width: 390, height: 844 }, pedidos = []
       if (c.path.includes("/anuncios/") && reg.falharFoto > 0) { reg.falharFoto--; return json(500, { error: "falha de teste" }); }
       return json(200, { ok: true, bucket: c.bucket, path: c.path, token: "t", tipo: c.tipo });
     }
-    if (u.includes("/functions/v1/comprovante-url")) return json(200, { ok: true, url: `https://fotos.exemplo.test/${encodeURIComponent(corpo().path)}` });
+    if (u.includes("/functions/v1/comprovante-url")) { reg.assinadas.push(corpo().path); return json(200, { ok: true, url: `https://fotos.exemplo.test/${encodeURIComponent(corpo().path)}` }); }
+    if (u.includes("/storage/v1/object/public/fotos-itens/")) return route.fulfill({ status: 200, contentType: "image/png", body: PNG });
+    if (u.includes("/storage/v1/object/fotos-itens/")) {
+      if (reg.falharDeposito > 0) { reg.falharDeposito--; return json(500, { statusCode: "500", error: "falha", message: "falha de teste" }); }
+      reg.publicas.push(decodeURIComponent(new URL(u).pathname.split("/object/")[1])); return json(200, { Key: "ok" });
+    }
     if (u.includes("/storage/v1/object/upload/sign/")) { reg.enviados.push(decodeURIComponent(new URL(u).pathname.split("/upload/sign/")[1])); return json(200, { Key: "ok" }); }
     if (u.includes("/auth/v1/")) return new URL(u).pathname.endsWith("/user") ? json(200, sessao().user) : json(200, {});
     const rpc = /\/rest\/v1\/rpc\/([a-z_]+)/.exec(u);
@@ -206,6 +211,47 @@ const foto = async (page, sel, i = 0, buffer = PNG, name = "anuncio.png", mimeTy
   ok((await page.locator(".mc-admin-cancelado").innerText()).includes("devolução"), "o cancelado lembra da devolução");
   ok(!erros.length, "sem erro de página " + erros.join(" | "));
   await ctx.close();
+}
+
+// ── painel: anexar a foto em pedidos antigos (sem foto), e a dona do pedido enxergar
+{
+  const antigo = (id, status) => ({ id, joiner_cog: "ana", joiner_nome: "Ana Teste", status, created_at: `2026-11-0${id - 60}T12:00:00Z`, metodo_pagamento: "pix", id_transacao: "x", comprovante_url: null,
+    valor_jpy_total: 1500, valor_brl_total: 60, itens: [{ nome: `Antigo ${id}`, link: `https://jp.mercari.com/item/m${id}`, valor_jpy: 1500, valor_brl: 60 }] });
+  const pedidos = [antigo(61, "finalizado"), antigo(62, "recusado"), pedidoDoPrint()];
+  const { ctx, page, reg, erros } = await nova({ cog: ADMIN, url: "/admin", tela: { width: 1100, height: 850 }, pedidos });
+  await page.getByRole("button", { name: /Mercari/ }).first().click(); await page.waitForTimeout(600);
+  await page.getByRole("button", { name: /^todos$/i }).click(); await page.waitForTimeout(700);
+  const vazios = page.locator(".mc-espaco-vazio");
+  ok(await vazios.count() === 3, "todo item sem foto tem o espaço para anexar (inclusive em pedido cancelado)");
+  await page.getByRole("button", { name: /Só sem foto \(3\)/ }).click();
+  ok(await page.getByTestId("mc-admin-item").count() === 7, "filtro mostra só os pedidos com item sem foto");
+  const avisos = []; page.on("dialog", d => { avisos.push(d.message()); d.accept(); });
+  const anexar = async nome => { await page.getByTestId("mc-admin-item").filter({ hasText: nome }).getByTestId("mc-admin-foto").setInputFiles({ name: "a.png", mimeType: "image/png", buffer: PNG }); await page.waitForTimeout(1200); };
+  reg.falharDeposito = 1;
+  await anexar("Antigo 61");
+  ok(reg.patches.length === 0 && avisos.some(a => a.includes("Nada foi alterado")), "se o envio falha, avisa e não grava");
+  if (FOTOS) await page.screenshot({ path: `${FOTOS}/6-antigos-sem-foto.png`, fullPage: true });
+  await anexar("Antigo 61");
+  const x = reg.patches[0];
+  ok(x && Object.keys(x).join() === "itens" && /\/object\/public\/fotos-itens\/mercari-anuncios\/61-1-\d+-[a-z0-9]+\.jpg$/.test(x.itens[0].foto), "grava só a foto no item, sem mexer em situação nem valor");
+  ok(reg.publicas.length === 1 && reg.publicas[0].startsWith("fotos-itens/mercari-anuncios/61-1-"), "a foto vai para o depósito de fotos de itens");
+  ok(await page.getByTestId("mc-admin-item").filter({ hasText: "Antigo 61" }).count() === 0, "com a foto, o pedido sai do filtro");
+  await page.getByRole("button", { name: /Mostrando só sem foto \(2\)/ }).click(); await page.waitForTimeout(700);
+  const item61 = page.getByTestId("mc-admin-item").filter({ hasText: "Antigo 61" });
+  ok(await item61.locator(".mc-thumb img").count() === 1 && (await item61.locator(".mc-espaco-trocar").innerText()).includes("trocar"), "mostra a miniatura e permite trocar");
+  await anexar("Antigo 61");
+  ok(reg.patches[1]?.itens[0].foto !== x.itens[0].foto, "trocar grava a foto nova");
+  await page.getByRole("button", { name: /Storage Mercari/ }).click(); await page.waitForTimeout(900);
+  ok(await page.getByTestId("mc-storage-card").count() === 5, "a foto anexada entra no Storage Mercari");
+  ok(!erros.length, "sem erro de página " + erros.join(" | "));
+  await ctx.close();
+
+  const joiner = await nova({ cog: "ana", url: "/mercari", pedidos: [pedidos[0]] });
+  await joiner.page.getByRole("button", { name: /Meus Pedidos/ }).click(); await joiner.page.waitForTimeout(1200);
+  ok(await joiner.page.locator(".mc-pedido-item .mc-thumb img").count() === 1 && joiner.reg.assinadas.length === 0, "a dona do pedido vê a foto anexada em Meus Pedidos");
+  ok(await joiner.page.locator('[data-testid="mc-admin-foto"]').count() === 0, "e não tem botão de anexar nem trocar");
+  if (FOTOS) await joiner.page.screenshot({ path: `${FOTOS}/7-joiner-ve-a-foto.png` });
+  await joiner.ctx.close();
 }
 
 await browser.close(); await servidor.close();

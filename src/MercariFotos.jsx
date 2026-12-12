@@ -23,6 +23,20 @@ export function FotoAnuncio({ foto, alt = "foto do anúncio", className = "mc-th
   );
 }
 
+// O espaço da foto em cada item do painel: vazio vira botão de anexar; preenchido mostra a miniatura e "trocar".
+export function EspacoDeFoto({ foto, alt, enviando, travado, onArquivo }) {
+  const escolher = e => { const arquivo = e.target.files[0]; e.target.value = ""; if (arquivo) onArquivo(arquivo); };
+  return (
+    <div className="mc-espaco">
+      {foto && <FotoAnuncio foto={foto} alt={alt} />}
+      <label className={foto ? "mc-espaco-trocar" : "mc-thumb mc-espaco-vazio"} title={foto ? "trocar a foto" : "anexar a foto do anúncio"}>
+        {enviando ? "enviando..." : foto ? "trocar" : <>📷<small>anexar</small></>}
+        <input type="file" accept="image/*" data-testid="mc-admin-foto" style={{ display: "none" }} disabled={travado} onChange={escolher} />
+      </label>
+    </div>
+  );
+}
+
 const POR_PAGINA = 24;
 const reais = v => Number(v || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 });
 
