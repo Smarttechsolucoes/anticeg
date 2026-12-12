@@ -46,7 +46,7 @@ import { JOINERS_AUTH_ATIVO, criarJoinerAuth, itensDoCeg, resumoDosCegs, vencime
 import { resolverRecrutador, contarRecrutados, buscarLinkComunidade } from "./recrutador.js";
 import { reduzirImagem } from "./reduzirImagem.js";
 import { FotoAnuncio, EspacoDeFoto, StorageMercari } from "./MercariFotos.jsx";
-import { itensAtivos, totaisCancelados, marcarItem, caminhoDaFoto, linhasDaCompra, planoDeSeparacao, faltaFoto, comFoto, caminhoDaFotoInterna } from "./mercariPuro.js";
+import { itensAtivos, totaisCancelados, marcarItem, caminhoDaFoto, linhasDaCompra, planoDeSeparacao, copiasRepetidas, faltaFoto, comFoto, caminhoDaFotoInterna } from "./mercariPuro.js";
 import { escolherJoiner, escaparLike } from "./escolherJoiner.js";
 import bonequinha from "./assets/bonequinha.png";
 import badgeFoxinyBronze  from "./assets/badges/foxiny_bronze.jpg.png";
@@ -10428,7 +10428,7 @@ Isso é um pagamento feito por terceiros? Confirme só se o comprovante cobrir e
 
       {adminMainTab === "contas" && owner && JOINERS_AUTH_ATIVO && <AdminContas />}
       {adminMainTab === "mercari" && (
-        <AdminMercari pedidos={mercariPedidos} onUpdate={setMercariPedidos} />
+        <AdminMercari pedidos={mercariPedidos} onUpdate={setMercariPedidos} separarSozinho={!isDemo} />
       )}
 
       {["revista","wmag","wmag-leeknow","dazed-seungmin","dazed-han","bazaar-v","esquire-hyunjin","marie-claire-felix","popup","bazaar-in","skzoo-rio","skzoo-online","lightstick","popcorn-sleeve","singba","wave-maker-admin","run-it-admin","paper-tales-admin","odd-fresh-admin","promo-13-admin","odd-fresh-popup-admin","suiatsu-admin","suiatsu-popup-admin","smolmerch","murce-itens","dicon-origin","promo-murce-50","promo-makestar","promo-50-murcekaly","weverse-black-friday","fans-promo","skzoo-bubble","winter-village"].includes(adminMainTab) && (
@@ -14565,7 +14565,7 @@ function MercariTab({ user = null }) {
   );
 }
 
-function AdminMercari({ pedidos = [], onUpdate }) {
+function AdminMercari({ pedidos = [], onUpdate, separarSozinho = false }) {
   const STATUS_COLOR = { pendente:"#BAFF39", aguardando_link:"#f0c040", aprovado:"#64B5F6", recusado:"#ff6b6b", pago:"#C9A8F0", finalizado:"#4ecb71" };
   const STATUS_BG    = { pendente:"rgba(186,255,57,.08)", aguardando_link:"rgba(240,192,64,.08)", aprovado:"rgba(100,181,246,.08)", recusado:"rgba(255,107,107,.06)", pago:"rgba(201,168,240,.08)", finalizado:"rgba(78,203,113,.08)" };
   const STATUS_BORDER= { pendente:"rgba(186,255,57,.2)", aguardando_link:"rgba(240,192,64,.2)", aprovado:"rgba(100,181,246,.2)", recusado:"rgba(255,107,107,.15)", pago:"rgba(201,168,240,.2)", finalizado:"rgba(78,203,113,.2)" };
@@ -14601,45 +14601,68 @@ function AdminMercari({ pedidos = [], onUpdate }) {
     setEnviandoFoto(null);
   }
 
-  const agrupados = lista.filter(p => p.status !== "recusado" && p.itens?.length > 1);
+  // Pedido com vários links é separado SOZINHO, um por link, assim que a tela abre (os cancelados ficam como estão).
+  const agrupado = p => p.status !== "recusado" && p.itens?.length > 1;
+  const tentados = useRef(new Set());
+  const [falharam, setFalharam] = useState(0);
+  const aindaAgrupados = pedidos.filter(agrupado);
 
-  // Um pedido agrupado vira um por link. Os novos são gravados primeiro e só então o original encolhe: se parar no meio,
-  // nada se perde, e repetir aproveita o que já foi criado (marca separado_de) em vez de duplicar.
+  // Os novos são gravados primeiro e só então o original encolhe: se parar no meio, nada se perde, e repetir aproveita
+  // o que já foi criado (marca separado_de) em vez de duplicar.
   async function separarUm(id) {
     const tabela = () => clienteAdmin().from("mercari_pedidos");
+    const filhos = () => tabela().select("id,itens").contains("itens", JSON.stringify([{ separado_de: id }]));
     const { data: atual, error: eLer } = await tabela().select("*").eq("id", id).single();
     if (eLer || !atual) return false;
     const plano = atual.status === "recusado" ? null : planoDeSeparacao(atual);
-    if (!plano) return true;
-    const { data: feitos, error: eFeitos } = await tabela().select("id,itens").contains("itens", JSON.stringify([{ separado_de: id }]));
-    if (eFeitos) return false;
-    const jaTem = new Set((feitos || []).map(r => r.itens?.[0]?.separado_item));
-    const faltam = plano.novos.filter(n => !jaTem.has(n.itens[0].separado_item));
-    let criados = [];
-    if (faltam.length) {
-      const { data, error } = await tabela().insert(faltam).select("id");
-      if (error) return false;
-      criados = (data || []).map(r => r.id);
+    if (plano) {
+      const { data: feitos, error: eFeitos } = await filhos();
+      if (eFeitos) return false;
+      const jaTem = new Set((feitos || []).filter(r => r.id !== id).map(r => r.itens?.[0]?.separado_item));
+      const faltam = plano.novos.filter(n => !jaTem.has(n.itens[0].separado_item));
+      let criados = [];
+      if (faltam.length) {
+        const { data, error } = await tabela().insert(faltam).select("id");
+        if (error) return false;
+        criados = (data || []).map(r => r.id);
+      }
+      // só encolhe se ainda estiver agrupado: outra tela pode ter acabado de separar
+      const { data: gravado, error } = await tabela().update(plano.original).eq("id", id).not("itens->1", "is", null).select("id");
+      if (error || !gravado?.length) {
+        const { data: agora } = await tabela().select("itens").eq("id", id).single();
+        if (agora?.itens?.length !== 1) {
+          if (criados.length) await tabela().delete().in("id", criados);
+          return false;
+        }
+      }
     }
-    const { data: gravado, error } = await tabela().update(plano.original).eq("id", id).select("id");
-    if (error || !gravado?.length) {
-      if (criados.length) await tabela().delete().in("id", criados);
-      return false;
-    }
+    const { data: todos } = await filhos();
+    const sobra = copiasRepetidas(todos, id);
+    if (sobra.length) await tabela().delete().in("id", sobra);
     return true;
   }
 
-  async function separar(pedidosParaSeparar) {
-    const links = pedidosParaSeparar.reduce((t, p) => t + p.itens.length, 0);
-    if (!window.confirm(`Separar ${pedidosParaSeparar.length === 1 ? "este pedido" : `estes ${pedidosParaSeparar.length} pedidos`} em ${links} pedidos, um por link?\n\nCada um fica com seus próprios botões. A joiner passa a ver os pedidos separados. Não dá para juntar de novo por aqui.`)) return;
-    setCarregando(pedidosParaSeparar.length === 1 ? pedidosParaSeparar[0].id : "separando");
-    let falharam = 0;
-    for (const p of pedidosParaSeparar) if (!(await separarUm(p.id))) falharam++;
+  async function separarVarios(alvos) {
+    setCarregando("separando");
+    setFalharam(0);
+    let erros = 0;
+    for (const p of alvos) {
+      try { if (!(await separarUm(p.id))) erros++; }
+      catch { erros++; }
+    }
     const { data } = await clienteAdmin().from("mercari_pedidos").select("*").order("created_at", { ascending: false }).order("id");
     if (data) onUpdate(data);
+    setFalharam(erros);
     setCarregando(null);
-    if (falharam) alert(`Não consegui separar ${falharam} pedido(s). Nada se perdeu: atualize a página e tente de novo.`);
   }
+
+  useEffect(() => {
+    if (!separarSozinho || ocupado) return;
+    const novos = pedidos.filter(p => agrupado(p) && !tentados.current.has(p.id));   // cada um é tentado uma vez por visita
+    if (!novos.length) return;
+    novos.forEach(p => tentados.current.add(p.id));
+    separarVarios(novos);
+  }, [separarSozinho, pedidos, ocupado]);
 
   // cancela (ou reativa) UM item: os outros continuam e o total do pedido passa a somar só os que ficaram
   async function mudarItem(p, indice, cancelar) {
@@ -14716,13 +14739,16 @@ function AdminMercari({ pedidos = [], onUpdate }) {
 
       <button className={`mc-admin-semfoto${soSemFoto ? " active" : ""}`} onClick={() => setSoSemFoto(v => !v)}>📷 {soSemFoto ? "Mostrando só sem foto" : "Só sem foto"} ({semFoto})</button>
 
-      {agrupados.length > 1 && (
-        <button className="mc-admin-separar" onClick={() => separar(agrupados)} disabled={ocupado}>
-          {carregando === "separando" ? "separando..." : `✂ Separar os ${agrupados.length} pedidos agrupados desta lista`}
-        </button>
+      {falharam > 0 && aindaAgrupados.length > 0 && (
+        <div className="mc-admin-cancelado" style={{ marginBottom:12 }}>
+          Não consegui separar {falharam} pedido(s) agrupado(s). Nada se perdeu.
+          <button className="mc-admin-separar" onClick={() => separarVarios(aindaAgrupados)} disabled={ocupado}>Tentar de novo</button>
+        </div>
       )}
 
-      {lista.length === 0 ? (
+      {carregando === "separando" ? (
+        <div className="mc-admin-compra" style={{ padding:"20px 0" }}>✂ Separando os pedidos agrupados, um por link...</div>
+      ) : lista.length === 0 ? (
         <div style={{ fontSize:12, color:"rgba(245,240,232,.35)", fontFamily:"'DM Mono',monospace", padding:"20px 0" }}>
           Nenhum pedido {filtro !== "todos" ? filtro : ""}.
         </div>
@@ -14762,9 +14788,6 @@ function AdminMercari({ pedidos = [], onUpdate }) {
                   </div>
                 </div>
               ))}
-              {p.status !== "recusado" && p.itens?.length > 1 && (
-                <button className="mc-admin-separar" onClick={() => separar([p])} disabled={ocupado}>✂ Separar em {p.itens.length} pedidos</button>
-              )}
               {p.itens?.[0]?.compra_qtd > 1 && (
                 <div className="mc-admin-compra">↔ Pago junto: o comprovante é de {p.itens[0].compra_qtd} pedidos, R$ {pf(p.itens[0].compra_total_brl).toLocaleString("pt-BR", { minimumFractionDigits:2 })} no total</div>
               )}

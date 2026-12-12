@@ -1,7 +1,7 @@
 // Caixinha Mercari: cancelar/reativar um item, totais e fotos. Uso: node --test tests/mercari.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { itensAtivos, totaisCancelados, marcarItem, fotosDosPedidos, filtrarFotos, caminhoDaFoto, linhasDaCompra, planoDeSeparacao, faltaFoto, comFoto, caminhoDaFotoInterna } from "../src/mercariPuro.js";
+import { itensAtivos, totaisCancelados, marcarItem, fotosDosPedidos, filtrarFotos, caminhoDaFoto, linhasDaCompra, planoDeSeparacao, copiasRepetidas, faltaFoto, comFoto, caminhoDaFotoInterna } from "../src/mercariPuro.js";
 
 // o exemplo do print: 5 itens, ¥15.644 = R$ 595,55
 const ITENS = [[900, 36.88], [300, 14.77], [13500, 501.68], [444, 20.08], [500, 22.14]]
@@ -77,6 +77,14 @@ test("pedido antigo: a foto entra só no item escolhido, sem mexer no resto", ()
   assert.equal(comFoto(ITENS, 9, "f"), null);
   assert.equal(faltaFoto({ itens: [{ foto: "a" }] }), false);
   assert.equal(caminhoDaFotoInterna(41, 0, 5, "z"), "mercari-anuncios/41-1-5-z.jpg");
+});
+
+test("duas telas separando juntas: sobra uma linha por link, a de menor id, e o original não é tocado", () => {
+  const filho = (id, k, de = 7) => ({ id, itens: [{ separado_de: de, separado_item: k, link: "l" + k }] });
+  const linhas = [filho(7, 0), filho(12, 1), filho(10, 1), filho(11, 2), filho(13, 2), filho(14, 1, 8), { id: 15, itens: [{ separado_de: 7 }, {}] }];
+  assert.deepEqual(copiasRepetidas(linhas, 7).sort(), [12, 13]);
+  assert.deepEqual(copiasRepetidas([filho(7, 0), filho(10, 1)], 7), []);
+  assert.deepEqual(copiasRepetidas(null, 7), []);
 });
 
 test("caminho da foto fica na pasta do próprio @", () => {
