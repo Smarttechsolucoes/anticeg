@@ -64,6 +64,18 @@ export function planoDeSeparacao(pedido) {
   return { original: { itens: it, valor_jpy_total, valor_brl_total, status }, novos: partes.slice(1) };
 }
 
+// Se duas telas separarem o mesmo pedido juntas, sobram cópias: fica a de menor id de cada link e as outras são apagadas.
+export function copiasRepetidas(linhas, originalId) {
+  const vistos = new Set(), sobra = [];
+  for (const l of [...lista(linhas)].sort((a, b) => a.id - b.id)) {
+    const item = l.itens?.[0];
+    if (l.id === originalId || lista(l.itens).length !== 1 || item.separado_de !== originalId) continue;
+    const chave = `${item.separado_item}|${item.link}`;
+    if (vistos.has(chave)) sobra.push(l.id); else vistos.add(chave);
+  }
+  return sobra;
+}
+
 // ── Pedidos antigos: a administradora anexa a foto depois ──
 export const faltaFoto = pedido => lista(pedido?.itens).some(i => !i.foto);
 
