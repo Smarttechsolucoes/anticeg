@@ -45,7 +45,7 @@ import { enviarComprovante as enviarArquivoSeguro, abrirComprovante, resolverCom
 import { JOINERS_AUTH_ATIVO, criarJoinerAuth, itensDoCeg, resumoDosCegs, vencimentosDosCegs, AREAS_PROTEGIDAS, buscarAcessoSimples, carregarDadosPrivados, listarJoinersPublicos, fotosDeJoiners, meusRecrutados as buscarMeusRecrutados, joinersOnline, gravarAssinaturaPush, consultarGrupoEnvio, quadroDeClaims, claimsVendidos, criarPedidoLoja, TABELA_FORMULARIO_PUBLICA } from "./joinerAuth.js";
 import { resolverRecrutador, contarRecrutados, buscarLinkComunidade } from "./recrutador.js";
 import { reduzirImagem } from "./reduzirImagem.js";
-import { FotoAnuncio, EspacoDeFoto, StorageMercari } from "./MercariFotos.jsx";
+import { FotoAnuncio, EspacoDeFoto, MeuStorage, StorageMercari } from "./MercariFotos.jsx";
 import { itensAtivos, totaisCancelados, marcarItem, caminhoDaFoto, linhasDaCompra, planoDeSeparacao, copiasRepetidas, faltaFoto, comFoto, caminhoDaFotoInterna } from "./mercariPuro.js";
 import { escolherJoiner, escaparLike } from "./escolherJoiner.js";
 import bonequinha from "./assets/bonequinha.png";
@@ -14209,7 +14209,7 @@ function MercariTab({ user = null }) {
   };
 
   useEffect(() => {
-    if(itab==='meus'&&jRef.current&&pedidos===null&&!pedLoad) loadPedidos();
+    if((itab==='meus'||itab==='storage')&&jRef.current&&pedidos===null&&!pedLoad) loadPedidos();
   }, [itab]);
 
   const addIt = () => { const id=++cntRef.current; setItems(p=>[...p,{id,nome:'',link:'',jpy:0}]); };
@@ -14319,7 +14319,7 @@ function MercariTab({ user = null }) {
 
 
       <div className="mc-tab-bar">
-        {[['pedido','◈ Fazer Pedido'],['meus','☰ Meus Pedidos'],['calc','⬡ Calculadora']].map(([k,l])=>(
+        {[['pedido','◈ Fazer Pedido'],['meus','☰ Meus Pedidos'],['storage','◧ Meu Storage'],['calc','⬡ Calculadora']].map(([k,l])=>(
           <button key={k} className={`mc-tab-btn${itab===k?' active':''}`} onClick={()=>setItab(k)}>{l}</button>
         ))}
       </div>
@@ -14353,6 +14353,19 @@ function MercariTab({ user = null }) {
               </div>
             </div>
             <p className="mc-disclaimer">A calculadora é uma projeção e pode não refletir no valor final.</p>
+          </div>
+        )}
+
+        {itab==='storage' && (
+          <div>
+            {!joiner && (
+              <div className="mc-pedidos-login">
+                <p>Identifique-se na aba <strong>Fazer Pedido</strong> para ver o seu storage.</p>
+                <button className="mc-btn-sec" style={{maxWidth:260,margin:'0 auto',display:'block'}} onClick={()=>setItab('pedido')}>ↁ Ir para Fazer Pedido</button>
+              </div>
+            )}
+            {joiner && pedLoad && <div className="mc-pedidos-loading">Carregando seu storage...</div>}
+            {joiner && !pedLoad && pedidos!==null && <MeuStorage pedidos={pedidos}/>}
           </div>
         )}
 

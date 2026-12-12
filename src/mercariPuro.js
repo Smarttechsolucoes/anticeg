@@ -107,6 +107,22 @@ export function fotosDosPedidos(pedidos) {
   return saida.sort((a, b) => String(b.criado_em).localeCompare(String(a.criado_em)) || a.indice - b.indice);
 }
 
+// Storage de UMA joiner (os pedidos já vêm só os dela): tudo o que não foi cancelado, mais novo primeiro, com ou sem foto.
+export function itensDoStorage(pedidos) {
+  const saida = [];
+  for (const p of lista(pedidos)) {
+    if (p.status === "recusado") continue;
+    lista(p.itens).forEach((item, indice) => {
+      if (item.cancelado) return;
+      saida.push({
+        chave: `${p.id}-${indice}`, indice, foto: item.foto || "", nome: item.nome || "", link: item.link || "",
+        valor_jpy: num(item.valor_jpy), valor_brl: num(item.valor_brl), status: p.status || "", criado_em: p.created_at || "",
+      });
+    });
+  }
+  return saida.sort((a, b) => String(b.criado_em).localeCompare(String(a.criado_em)) || a.indice - b.indice);
+}
+
 export function filtrarFotos(fotos, busca) {
   const q = String(busca || "").trim().toLowerCase().replace(/^@+/, "");
   if (!q) return fotos;

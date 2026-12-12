@@ -1,7 +1,7 @@
 // Caixinha Mercari: cancelar/reativar um item, totais e fotos. Uso: node --test tests/mercari.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { itensAtivos, totaisCancelados, marcarItem, fotosDosPedidos, filtrarFotos, caminhoDaFoto, linhasDaCompra, planoDeSeparacao, copiasRepetidas, faltaFoto, comFoto, caminhoDaFotoInterna } from "../src/mercariPuro.js";
+import { itensAtivos, totaisCancelados, marcarItem, fotosDosPedidos, filtrarFotos, caminhoDaFoto, linhasDaCompra, planoDeSeparacao, copiasRepetidas, itensDoStorage, faltaFoto, comFoto, caminhoDaFotoInterna } from "../src/mercariPuro.js";
 
 // o exemplo do print: 5 itens, ¥15.644 = R$ 595,55
 const ITENS = [[900, 36.88], [300, 14.77], [13500, 501.68], [444, 20.08], [500, 22.14]]
@@ -85,6 +85,17 @@ test("duas telas separando juntas: sobra uma linha por link, a de menor id, e o 
   assert.deepEqual(copiasRepetidas(linhas, 7).sort(), [12, 13]);
   assert.deepEqual(copiasRepetidas([filho(7, 0), filho(10, 1)], 7), []);
   assert.deepEqual(copiasRepetidas(null, 7), []);
+});
+
+test("Meu Storage: sem cancelados, com os itens ainda sem foto, mais novos primeiro", () => {
+  const itens = itensDoStorage([
+    { id: 1, status: "finalizado", created_at: "2026-11-01", itens: [{ nome: "antigo sem foto" }, { nome: "cancelado", cancelado: true }] },
+    { id: 2, status: "recusado", created_at: "2026-12-09", itens: [{ nome: "pedido cancelado", foto: "x" }] },
+    { id: 3, status: "aprovado", created_at: "2026-12-05", itens: [{ nome: "novo", foto: "f", valor_brl: "10,50" }] },
+  ]);
+  assert.deepEqual(itens.map(i => [i.nome, i.foto, i.status]), [["novo", "f", "aprovado"], ["antigo sem foto", "", "finalizado"]]);
+  assert.equal(itens[0].valor_brl, 10.5);
+  assert.deepEqual(itensDoStorage(null), []);
 });
 
 test("caminho da foto fica na pasta do próprio @", () => {
