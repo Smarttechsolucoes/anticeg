@@ -21,7 +21,7 @@ import { PROMO_50_MURCEKALY_PRODUTOS, PROMO_50_MURCEKALY_CFG, PROMO_50_MURCEKALY
 import { WBF_PRODUTOS, WBF_CFG, fotoWbf } from "./weverseBlackFridayDados.js";
 import { FANS_PRODUTOS, FANS_PROMO_CFG, FANS_FAIXA, fotoFans } from "./fansPromoDados.js";
 import { SKZOO_BUBBLE_PRODUTOS, SKZOO_BUBBLE_CFG, fotoBubble } from "./skzooBubbleDados.js";
-import { WINTER_VILLAGE_PRODUTOS, WINTER_VILLAGE_CFG, fotoWv } from "./winterVillageDados.js";
+import { WINTER_VILLAGE_PRODUTOS, WINTER_VILLAGE_CFG, WINTER_VILLAGE_FAIXA, fotoWv } from "./winterVillageDados.js";
 import { PROMO_MURCE_50_PRODUTOS, PROMO_MURCE_50_CFG, PROMO_MURCE_50_FAIXA, fotoPm } from "./promoMurce50Dados.js";
 import { AdminAuthGate } from "./AdminAuth.jsx";
 import AdminContas from "./AdminContas.jsx";
@@ -28105,6 +28105,18 @@ function PrevendaTab({ user }) {
   const singbaAberto = now <= SINGBA_DEADLINE;
 
   const formularios = [
+    {
+      key: "winter-village",
+      ativo: !WINTER_VILLAGE_CFG.deadline || now <= WINTER_VILLAGE_CFG.deadline,
+      fechado: WINTER_VILLAGE_CFG.bloqueado,
+      emBreve: WINTER_VILLAGE_CFG.bloqueado,
+      titulo: "WINTER VILLAGE POP-UP OFFLINE",
+      subtitulo: "SKZ x SKZOO Pop-up Store  ·  compra presencial na Coreia",
+      url: "/na-coreia/winter-village-offline",
+      img: fotoWv("card.jpg"),
+      tags: [`Pedidos até ${WINTER_VILLAGE_CFG.pedidosAte}`, "Pagamento até 28/12", "POB OFFLINE"],
+      info: `${WINTER_VILLAGE_PRODUTOS.length} itens · de R$ ${WINTER_VILLAGE_FAIXA.min} a R$ ${WINTER_VILLAGE_FAIXA.max} · pague agora ou depois · + envio internacional e taxa RF`,
+    },
     {
       key: "skzoo-bubble",
       ativo: !SKZOO_BUBBLE_CFG.deadline || now <= SKZOO_BUBBLE_CFG.deadline,

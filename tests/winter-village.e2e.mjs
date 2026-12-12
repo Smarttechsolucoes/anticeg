@@ -17,7 +17,7 @@ const servidor = await createServer({ server: { port: PORTA, strictPort: true },
 await servidor.listen();
 const browser = await chromium.launch();
 
-async function nova(tela, reduzirMovimento = false) {
+async function nova(tela, reduzirMovimento = false, url = "/na-coreia/winter-village-offline") {
   const ctx = await browser.newContext({ viewport: tela, colorScheme: "dark", reducedMotion: reduzirMovimento ? "reduce" : "no-preference" });
   const t0 = Date.now();
   await ctx.addInitScript(([u, ref, s, t]) => {
@@ -42,7 +42,7 @@ async function nova(tela, reduzirMovimento = false) {
     return json(200, objeto ? {} : [], { "content-range": "*/0" });
   });
   const page = await ctx.newPage(); const erros = []; page.on("pageerror", e => erros.push(String(e)));
-  await page.goto(`http://localhost:${PORTA}/na-coreia/winter-village-offline`, { waitUntil: "networkidle" }); await page.waitForTimeout(700);
+  await page.goto(`http://localhost:${PORTA}${url}`, { waitUntil: "networkidle" }); await page.waitForTimeout(700);
   return { ctx, page, reg, erros };
 }
 
@@ -143,6 +143,23 @@ async function nova(tela, reduzirMovimento = false) {
   const { ctx, page } = await nova({ width: 390, height: 844 }, true);
   const visiveis = await page.evaluate(() => [...document.querySelectorAll(".neve-floco")].filter(e => getComputedStyle(e).display !== "none").length);
   ok(visiveis === 0, "reduzir movimento: a neve some (nenhum floco visível)"); await ctx.close();
+}
+
+// ── cartão no Pré-vendas ──
+{
+  const { ctx, page, erros } = await nova({ width: 390, height: 844 }, false, "/?tab=prevenda");
+  const link = page.locator('a[href="/na-coreia/winter-village-offline"]');
+  await link.first().waitFor({ timeout: 10000 });
+  const primeiro = page.getByText("PREENCHER FORMULÁRIO →").first();
+  ok(await primeiro.getAttribute("href") === "/na-coreia/winter-village-offline", "Pré-vendas: Winter Village é o primeiro das Abertas");
+  const corpo = (await page.locator("body").innerText()).replace(/\s+/g, " ");
+  ok(/WINTER VILLAGE POP-UP OFFLINE ABERTO/.test(corpo) && /Pedidos até 26\/12/.test(corpo) && /de R\$ 45 a R\$ 606/.test(corpo), "Pré-vendas: título, selo ABERTO, prazo e faixa de preço");
+  const img = page.locator("img[src='/winter-village/card.jpg']");
+  ok(await img.evaluate(i => i.complete && i.naturalWidth > 0), "Pré-vendas: a imagem do cartão carrega");
+  if (TELAS) await page.screenshot({ path: `${TELAS}/winter-village-prevendas.png` });
+  await primeiro.click(); await page.waitForURL("**/na-coreia/winter-village-offline"); await page.getByAltText("Winter Village Pop-up Offline").waitFor({ timeout: 10000 });
+  ok(true, "Pré-vendas: o botão abre o formulário");
+  ok(!erros.length, "sem erro de página (Pré-vendas) " + erros.join(" | ")); await ctx.close();
 }
 
 // ── computador ──
