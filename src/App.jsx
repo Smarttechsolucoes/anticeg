@@ -21874,12 +21874,12 @@ function EnvioTab({ user, proximoEnvio = "", envioAberturaInicio = "", envioAber
 
   // formulário fechado: só o aviso, em destaque — a estrutura do formulário nem é montada
   const envioFechadoScreen = (
-    <div style={{ textAlign:"center", padding:"72px 20px", fontFamily:"'DM Mono',monospace" }}>
-      <div style={{ fontSize:56, marginBottom:20 }}>{proximoEnvio ? "📬" : "🔒"}</div>
-      <div style={{ fontSize:"clamp(24px, 5vw, 38px)", fontWeight:700, color:"#64B5F6", lineHeight:1.35 }}>
+    <div style={{ textAlign:"center", padding:"56px 20px", fontFamily:"'DM Mono',monospace" }}>
+      <div style={{ fontSize:36, marginBottom:14 }}>{proximoEnvio ? "📬" : "🔒"}</div>
+      <div style={{ fontSize:"clamp(17px, 4.5vw, 22px)", fontWeight:700, color:"#64B5F6", lineHeight:1.4, textWrap:"balance" }}>
         {proximoEnvio ? <>O formulário abre <strong>{proximoEnvio}</strong></> : "Próximos envios somente em 2027"}
       </div>
-      <div style={{ fontSize:"clamp(15px, 3vw, 20px)", color:"rgba(245,240,232,.65)", marginTop:16, lineHeight:1.6 }}>
+      <div style={{ fontSize:14, color:"rgba(245,240,232,.65)", marginTop:10, lineHeight:1.6 }}>
         {proximoEnvio ? "Para solicitar envio, aguarde a abertura do formulário." : "Ainda sem data disponível"}
       </div>
     </div>
