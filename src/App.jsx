@@ -22003,7 +22003,7 @@ function EnvioTab({ user, proximoEnvio = "", envioAberturaInicio = "", envioAber
               <div style={{ position:"sticky", top:0, zIndex:20, background:"rgba(13,13,13,.97)", borderBottom:"1px solid rgba(100,181,246,.3)", padding:"12px 16px", backdropFilter:"blur(12px)", marginBottom:16, display:"flex", flexWrap:"wrap", alignItems:"center", gap:10 }}>
                 <div style={{ flex:1, minWidth:180 }}>
                   <div style={{ fontFamily:"'DM Mono',monospace", fontSize:14, color:"#64B5F6" }}>
-                    {proximoEnvio ? <>📬 O formulário abre <strong>{proximoEnvio}</strong></> : "🔒 Formulário de Outubro está fechado. Haverá envios em Novembro e Dezembro normalmente."}
+                    {proximoEnvio ? <>📬 O formulário abre <strong>{proximoEnvio}</strong></> : "🔒 Próximos envios somente em 2027. Ainda sem data disponível"}
                   </div>
                   <div style={{ fontFamily:"'DM Mono',monospace", fontSize:11, color:"rgba(245,240,232,.3)", marginTop:3 }}>
                     Prévia dos seus itens · para solicitar envio aguarde a abertura
@@ -22257,7 +22257,7 @@ function EnvioTab({ user, proximoEnvio = "", envioAberturaInicio = "", envioAber
         <div style={{ position:"sticky", top:0, zIndex:20, background:"rgba(13,13,13,.97)", borderBottom:"1px solid rgba(100,181,246,.3)", padding:"12px 16px", backdropFilter:"blur(12px)", marginBottom:16, display:"flex", flexWrap:"wrap", alignItems:"center", gap:10 }}>
           <div style={{ flex:1, minWidth:180 }}>
             <div style={{ fontFamily:"'DM Mono',monospace", fontSize:14, color:"#64B5F6" }}>
-              {proximoEnvio ? <>📬 O formulário abre <strong>{proximoEnvio}</strong></> : "🔒 O formulário de envio está fechado no momento."}
+              {proximoEnvio ? <>📬 O formulário abre <strong>{proximoEnvio}</strong></> : "🔒 Próximos envios somente em 2027. Ainda sem data disponível"}
             </div>
             <div style={{ fontFamily:"'DM Mono',monospace", fontSize:11, color:"rgba(245,240,232,.3)", marginTop:3 }}>
               Para solicitar envio, aguarde a abertura do formulário.
