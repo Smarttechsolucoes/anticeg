@@ -21872,6 +21872,19 @@ function EnvioTab({ user, proximoEnvio = "", envioAberturaInicio = "", envioAber
     </div>
   );
 
+  // formulário fechado: só o aviso, em destaque — a estrutura do formulário nem é montada
+  const envioFechadoScreen = (
+    <div style={{ textAlign:"center", padding:"72px 20px", fontFamily:"'DM Mono',monospace" }}>
+      <div style={{ fontSize:56, marginBottom:20 }}>{proximoEnvio ? "📬" : "🔒"}</div>
+      <div style={{ fontSize:"clamp(24px, 5vw, 38px)", fontWeight:700, color:"#64B5F6", lineHeight:1.35 }}>
+        {proximoEnvio ? <>O formulário abre <strong>{proximoEnvio}</strong></> : "Próximos envios somente em 2027"}
+      </div>
+      <div style={{ fontSize:"clamp(15px, 3vw, 20px)", color:"rgba(245,240,232,.65)", marginTop:16, lineHeight:1.6 }}>
+        {proximoEnvio ? "Para solicitar envio, aguarde a abertura do formulário." : "Ainda sem data disponível"}
+      </div>
+    </div>
+  );
+
   return (
     <div className="admin-wrap">
       <h2 className="admin-title" style={{ marginBottom:4 }}>◫ Envio Nacional</h2>
@@ -22250,25 +22263,10 @@ function EnvioTab({ user, proximoEnvio = "", envioAberturaInicio = "", envioAber
 
         {/* ── PEDIR ENVIO ── */}
         {envioSubTab === "form" && (
-          enviado ? enviadoScreen : jaSolicitou ? jaSolicitouScreen : (<div style={{ paddingBottom:60, position:"relative" }}>
+          enviado ? enviadoScreen : jaSolicitou ? jaSolicitouScreen : !efetivamenteUnlocked ? envioFechadoScreen : (<div style={{ paddingBottom:60, position:"relative" }}>
 
-      {/* BANNER DE PRÉVIA quando formulário ainda não abriu */}
-      {!efetivamenteUnlocked && (
-        <div style={{ position:"sticky", top:0, zIndex:20, background:"rgba(13,13,13,.97)", borderBottom:"1px solid rgba(100,181,246,.3)", padding:"12px 16px", backdropFilter:"blur(12px)", marginBottom:16, display:"flex", flexWrap:"wrap", alignItems:"center", gap:10 }}>
-          <div style={{ flex:1, minWidth:180 }}>
-            <div style={{ fontFamily:"'DM Mono',monospace", fontSize:14, color:"#64B5F6" }}>
-              {proximoEnvio ? <>📬 O formulário abre <strong>{proximoEnvio}</strong></> : "🔒 Próximos envios somente em 2027. Ainda sem data disponível"}
-            </div>
-            <div style={{ fontFamily:"'DM Mono',monospace", fontSize:11, color:"rgba(245,240,232,.3)", marginTop:3 }}>
-              Para solicitar envio, aguarde a abertura do formulário.
-            </div>
-          </div>
-          
-        </div>
-      )}
-
-      {/* conteúdo do form — visível mas não interativo antes do unlock */}
-      <div style={!efetivamenteUnlocked ? { pointerEvents:"none", opacity:0.45, userSelect:"none" } : {}}>
+      {/* conteúdo do form (só montado com o formulário aberto) */}
+      <div>
 
       {/* SEUS DADOS — somente leitura */}
       <div style={sec}>
@@ -22463,9 +22461,9 @@ function EnvioTab({ user, proximoEnvio = "", envioAberturaInicio = "", envioAber
         </div>
       )}
 
-      </div>{/* fim wrapper bloqueado — parte 1 */}
+      </div>{/* fim parte 1 */}
 
-      <div style={!efetivamenteUnlocked ? { pointerEvents:"none", opacity:0.45, userSelect:"none" } : {}}>
+      <div>
       {/* ENVIO */}
       <div style={sec}>
         <div style={{ fontSize:10, letterSpacing:"1.5px", color:"var(--laranja)", fontFamily:"'DM Mono',monospace", textTransform:"uppercase", marginBottom:14 }}>Método de envio</div>
@@ -22538,7 +22536,7 @@ function EnvioTab({ user, proximoEnvio = "", envioAberturaInicio = "", envioAber
       }}>
         {loading ? "ENVIANDO..." : "SOLICITAR ENVIO →"}
       </button>
-      </div>{/* fim wrapper pointer-events */}
+      </div>{/* fim parte 2 */}
     </div>))}
 
         {/* ── MINHAS SOLICITAÇÕES ── */}
