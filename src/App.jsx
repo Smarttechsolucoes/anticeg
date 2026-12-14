@@ -2101,6 +2101,27 @@ function PrazosEnvio() {
     </div>
   );
 }
+// Foto de cada item da caixa: fica junto do item na lista do pedido (itens[].foto_url) e a joiner vê ao aprovar.
+async function subirFotoItemEnvio(s, itemId, arquivo) {
+  const blob = await reduzirImagem(arquivo, 1600);
+  const path = `${s.joiner_cog}/envio-${s.id}-${itemId}-${Date.now()}.jpg`;
+  const { error } = await supabase.storage.from("storage-itens").upload(path, blob, { upsert: false, contentType: "image/jpeg" });
+  if (error) throw new Error(error.message);
+  return supabase.storage.from("storage-itens").getPublicUrl(path).data.publicUrl;
+}
+function FotoItemAdmin({ url, ocupado, onArquivo, onRemover }) {
+  const mono = "'DM Mono',monospace";
+  return (
+    <div style={{ display:"flex", alignItems:"center", gap:6, flexShrink:0 }}>
+      {url && <a href={url} target="_blank" rel="noopener noreferrer"><img src={url} alt="Foto do item" style={{ width:44, height:44, objectFit:"cover", borderRadius:5, display:"block" }} /></a>}
+      <label style={{ fontSize:10, fontFamily:mono, color: ocupado ? "rgba(245,240,232,.35)" : "#64B5F6", border:"1px solid rgba(100,181,246,.3)", borderRadius:5, padding:"6px 9px", cursor: ocupado ? "default" : "pointer", whiteSpace:"nowrap" }}>
+        {ocupado ? "enviando..." : url ? "trocar" : "📷 foto"}
+        <input type="file" accept="image/*" disabled={ocupado} style={{ display:"none" }} onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) onArquivo(f); }} />
+      </label>
+      {url && !ocupado && <button type="button" title="Tirar a foto" onClick={onRemover} style={{ background:"none", border:"none", color:"rgba(245,240,232,.35)", cursor:"pointer", fontSize:13, padding:4, lineHeight:1 }}>✕</button>}
+    </div>
+  );
+}
 
 const ENVIO_STEPS = [
   "solicitação de envio",
@@ -8949,6 +8970,8 @@ function AdminTab({ owner = false, userCog = "", resetSignal = 0, calEventos, se
   const [listaSel,          setListaSel]          = useState({});   // { [pedido]: Set de ids da Masterlist }
   const [listaBusca,        setListaBusca]        = useState("");
   const [fotoCaixa,         setFotoCaixa]         = useState(null);
+  const [listaFoto,         setListaFoto]         = useState({});   // { [pedido]: { [id da Masterlist]: url } } fotos no formulário da lista
+  const [fotoItemOcupada,   setFotoItemOcupada]   = useState({});   // { "pedido:item": true } enquanto a foto sobe
   const [enviandoCot,       setEnviandoCot]       = useState(false);
   const [pushManualId,      setPushManualId]      = useState(null);
   const [pushManualMsg,     setPushManualMsg]     = useState("");
@@ -9036,6 +9059,41 @@ function AdminTab({ owner = false, userCog = "", resetSignal = 0, calEventos, se
     setRastreioAberto(null); setRastreioCodigo(""); setRastreioLink(""); setFotoCaixa(null);
   }
 
+  async function comFotoOcupada(chave, tarefa) {
+    setFotoItemOcupada(p => ({ ...p, [chave]: true }));
+    try { await tarefa(); }
+    catch (err) { alert("Não consegui salvar a foto: " + (err.message || err)); }
+    finally { setFotoItemOcupada(p => ({ ...p, [chave]: false })); }
+  }
+  // foto escolhida no formulário: entra no pedido junto com a lista, em "Enviar cotação e lista"
+  function fotoNoFormulario(s, itemId, arquivo) {
+    return comFotoOcupada(`${s.id}:${itemId}`, async () => {
+      const url = await subirFotoItemEnvio(s, itemId, arquivo);
+      setListaFoto(p => ({ ...p, [s.id]: { ...p[s.id], [itemId]: url } }));
+      setListaSel(p => ({ ...p, [s.id]: new Set([...(p[s.id] || []), itemId]) }));   // item com foto vai na caixa
+    });
+  }
+  // lista já enviada: grava só a foto, sem criar nova versão nem pedir nova aprovação
+  async function gravarFotoNaLista(s, itemId, url) {
+    const { data: atual, error: eLer } = await supabase.from("envio_solicitacoes").select("itens, lista_versao").eq("id", s.id).single();
+    if (eLer) throw new Error(eLer.message);
+    const itens = (atual.itens || []).map(it => it.id === itemId ? { ...it, foto_url: url } : it);
+    let upd = supabase.from("envio_solicitacoes").update({ itens }).eq("id", s.id);
+    upd = atual.lista_versao == null ? upd.is("lista_versao", null) : upd.eq("lista_versao", atual.lista_versao);
+    const { data, error } = await upd.select("id");
+    if (error) throw new Error(error.message);
+    if (!data || data.length === 0) throw new Error("A lista mudou enquanto a foto subia. Recarregue a página e tente de novo.");
+    setEnvioSolic(prev => prev.map(x => x.id === s.id ? { ...x, itens } : x));
+    setListaFoto(p => ({ ...p, [s.id]: { ...p[s.id], [itemId]: url } }));   // formulário aberto não pode desfazer a foto
+  }
+  function fotoNaLista(s, itemId, arquivo) {
+    return comFotoOcupada(`${s.id}:${itemId}`, async () => gravarFotoNaLista(s, itemId, await subirFotoItemEnvio(s, itemId, arquivo)));
+  }
+  function tirarFotoDaLista(s, itemId) {
+    if (!window.confirm("Tirar a foto deste item?")) return;
+    return comFotoOcupada(`${s.id}:${itemId}`, () => gravarFotoNaLista(s, itemId, null));
+  }
+
   // abre o formulário de cotação (e, no fluxo de dezembro, carrega os itens da Masterlist da joiner para montar a lista)
   async function abrirCotacao(s) {
     const reaberta = !!(s.cotacao_opcoes && s.cotacao_opcoes.length);
@@ -9044,6 +9102,7 @@ function AdminTab({ owner = false, userCog = "", resetSignal = 0, calEventos, se
     setCotacaoEmbalagem(s.cotacao_embalagem || ""); setCotacaoObs(s.cotacao_obs || "");
     if (!envioFluxoLista(s)) return;
     setListaBusca("");
+    setListaFoto(p => ({ ...p, [s.id]: Object.fromEntries((s.itens || []).filter(x => x.foto_url).map(x => [x.id, x.foto_url])) }));
     setListaMl(p => ({ ...p, [s.id]: { carregando: true, itens: [], erro: "" } }));
     const { data, error } = await supabase.from("masterlist").select("id, ceg, nome_do_item, status, cog").eq("cog", s.joiner_cog).order("ceg").order("nome_do_item");
     if (error) { setListaMl(p => ({ ...p, [s.id]: { carregando: false, itens: [], erro: "Não consegui carregar os itens da Masterlist: " + error.message } })); return; }
@@ -9063,8 +9122,10 @@ function AdminTab({ owner = false, userCog = "", resetSignal = 0, calEventos, se
       const sel = listaSel[s.id] || new Set();
       const escolhidos = (listaMl[s.id]?.itens || []).filter(i => sel.has(i.id));
       if (escolhidos.length === 0) { alert("Selecione ao menos um item para a lista da caixa."); return; }
+      if (Object.entries(fotoItemOcupada).some(([k, v]) => v && k.startsWith(`${s.id}:`))) { alert("Espere a foto terminar de subir."); return; }
+      const fotos = listaFoto[s.id] || {};
       listaCampos = {
-        itens: escolhidos.map(i => ({ id: i.id, ceg: i.ceg, nome: i.nome_do_item, valor: 0, taxa: 0, frete: 0 })),
+        itens: escolhidos.map(i => ({ id: i.id, ceg: i.ceg, nome: i.nome_do_item, valor: 0, taxa: 0, frete: 0, ...(fotos[i.id] ? { foto_url: fotos[i.id] } : {}) })),
         lista_status: "aguardando_aprovacao",
         lista_versao: (s.lista_versao || 0) + 1,
         lista_enviada_em: new Date().toISOString(),
@@ -12303,8 +12364,13 @@ Isso é um pagamento feito por terceiros? Confirme só se o comprovante cobrir e
                       {totalCaixa > 0 && <div style={{ fontSize:10, fontFamily:"'DM Mono',monospace", color:"rgba(245,240,232,.4)" }}>Total da caixa: <strong style={{ color:"#F5F0E8" }}>R$ {totalCaixa.toFixed(2).replace(".",",")}</strong></div>}
                     </div>
                     {s.itens.map((it, idx) => (
-                      <div key={idx} style={{ display:"flex", alignItems:"center", justifyContent:"space-between", fontSize:11, color:"rgba(245,240,232,.6)", fontFamily:"'DM Mono',monospace", padding:"5px 0", borderBottom:"1px solid rgba(245,240,232,.05)" }}>
-                        <span>{it.nome || it.nome_do_item || "—"} <span style={{ color:"rgba(245,240,232,.3)" }}>({it.ceg})</span></span>
+                      <div key={idx} style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:8, fontSize:11, color:"rgba(245,240,232,.6)", fontFamily:"'DM Mono',monospace", padding:"5px 0", borderBottom:"1px solid rgba(245,240,232,.05)" }}>
+                        <span style={{ flex:1, minWidth:0 }}>{it.nome || it.nome_do_item || "—"} <span style={{ color:"rgba(245,240,232,.3)" }}>({it.ceg})</span></span>
+                        {envioFluxoLista(s) && s.status !== "cancelado" && (
+                          <FotoItemAdmin url={it.foto_url} ocupado={!!fotoItemOcupada[`${s.id}:${it.id}`]}
+                            onArquivo={f => fotoNaLista(s, it.id, f)}
+                            onRemover={() => tirarFotoDaLista(s, it.id)} />
+                        )}
                         {s.status === "enviado" && (
                           corrigirOk === it.id
                             ? <span style={{ fontSize:9, fontFamily:"'DM Mono',monospace", color:"#4ade80", marginLeft:8, whiteSpace:"nowrap" }}>✓ revertido</span>
@@ -12377,13 +12443,18 @@ Isso é um pagamento feito por terceiros? Confirme só se o comprovante cobrir e
                                 : ml?.erro ? <div style={{ padding:12, fontSize:11, color:"var(--laranja)", fontFamily:mono }}>{ml.erro}</div>
                                 : visiveis.length === 0 ? <div style={{ padding:12, fontSize:11, color:"rgba(245,240,232,.4)", fontFamily:mono }}>Nenhum item encontrado na Masterlist desta joiner.</div>
                                 : visiveis.map(i => (
-                                  <label key={i.id} style={{ display:"flex", alignItems:"flex-start", gap:10, padding:"9px 10px", borderBottom:"1px solid rgba(245,240,232,.05)", cursor:"pointer", background: sel.has(i.id) ? "rgba(186,255,57,.06)" : "transparent" }}>
-                                    <input type="checkbox" checked={sel.has(i.id)} onChange={() => alternar(i.id)} style={{ marginTop:2, width:16, height:16, flexShrink:0 }} />
-                                    <span style={{ flex:1, minWidth:0, fontSize:11, color:"rgba(245,240,232,.8)", fontFamily:mono, lineHeight:1.45 }}>
-                                      {i.nome_do_item || "—"} <span style={{ color:"rgba(245,240,232,.35)" }}>({i.ceg})</span>
-                                      <span style={{ display:"block", fontSize:9, color: i.status === "Envio Liberado" ? "#BAFF39" : "rgba(245,240,232,.35)" }}>{i.status}</span>
-                                    </span>
-                                  </label>
+                                  <div key={i.id} style={{ display:"flex", alignItems:"center", gap:8, padding:"9px 10px", borderBottom:"1px solid rgba(245,240,232,.05)", background: sel.has(i.id) ? "rgba(186,255,57,.06)" : "transparent" }}>
+                                    <label style={{ flex:1, minWidth:0, display:"flex", alignItems:"flex-start", gap:10, cursor:"pointer" }}>
+                                      <input type="checkbox" checked={sel.has(i.id)} onChange={() => alternar(i.id)} style={{ marginTop:2, width:16, height:16, flexShrink:0 }} />
+                                      <span style={{ flex:1, minWidth:0, fontSize:11, color:"rgba(245,240,232,.8)", fontFamily:mono, lineHeight:1.45 }}>
+                                        {i.nome_do_item || "—"} <span style={{ color:"rgba(245,240,232,.35)" }}>({i.ceg})</span>
+                                        <span style={{ display:"block", fontSize:9, color: i.status === "Envio Liberado" ? "#BAFF39" : "rgba(245,240,232,.35)" }}>{i.status}</span>
+                                      </span>
+                                    </label>
+                                    <FotoItemAdmin url={listaFoto[s.id]?.[i.id]} ocupado={!!fotoItemOcupada[`${s.id}:${i.id}`]}
+                                      onArquivo={f => fotoNoFormulario(s, i.id, f)}
+                                      onRemover={() => setListaFoto(p => ({ ...p, [s.id]: { ...p[s.id], [i.id]: null } }))} />
+                                  </div>
                                 ))}
                             </div>
                           </div>
@@ -22539,8 +22610,13 @@ function EnvioTab({ user, proximoEnvio = "", envioAberturaInicio = "", envioAber
                                 <div style={{ fontSize:10, color:"rgba(245,240,232,.4)" }}>{lista.length} item(s)</div>
                               </div>
                               {lista.map((it, idx) => (
-                                <div key={idx} style={{ fontSize:12, color:"rgba(245,240,232,.8)", padding:"6px 0", borderBottom:"1px solid rgba(245,240,232,.06)", lineHeight:1.5 }}>
-                                  {it.nome || it.nome_do_item || "—"} <span style={{ color:"rgba(245,240,232,.35)" }}>({it.ceg})</span>
+                                <div key={idx} style={{ display:"flex", alignItems:"center", gap:10, fontSize:12, color:"rgba(245,240,232,.8)", padding:"6px 0", borderBottom:"1px solid rgba(245,240,232,.06)", lineHeight:1.5 }}>
+                                  {it.foto_url && (
+                                    <a href={it.foto_url} target="_blank" rel="noopener noreferrer" style={{ flexShrink:0 }}>
+                                      <img src={it.foto_url} alt={`Foto de ${it.nome || "item"}`} style={{ width:64, height:64, objectFit:"cover", borderRadius:6, display:"block" }} />
+                                    </a>
+                                  )}
+                                  <span style={{ flex:1, minWidth:0 }}>{it.nome || it.nome_do_item || "—"} <span style={{ color:"rgba(245,240,232,.35)" }}>({it.ceg})</span></span>
                                 </div>
                               ))}
                               {s.cotacao_valor && (
