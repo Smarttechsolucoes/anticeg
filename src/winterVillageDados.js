@@ -72,7 +72,7 @@ export const WINTER_VILLAGE_CFG = {
   fotoGrande: true, fotoQuadrada: "#088559", // foto em quadrado (a cor é o verde de fundo das fotos): nomes e preços ficam alinhados entre as duas colunas
   resumoPedido: true,            // lista o que foi marcado antes de pagar
   itensComFoto: true,            // painel admin: visão por item, para fazer a compra
-  grupoWhatsapp: null,           // grupo da comunidade (botão na tela de confirmação), quando houver
+  grupoWhatsapp: "https://chat.whatsapp.com/EGtNNQDUqgNKwz4zeOKHxz",   // grupo do Winter Village (botão na tela de confirmação)
   pagamentoAgora: true,          // duas opções: pagar agora (PIX ou cartão, com comprovante) ou pagar depois
   cartaoComprovante: true,       // cartão: paga no link e anexa o comprovante
   // POB OFFLINE: arte enviada pela dona (os photocards do pop-up), mostrada abaixo dos avisos
