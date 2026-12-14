@@ -2063,6 +2063,9 @@ const ENVIO_RODADA = {
 };
 const envioFluxoLista = (s) => !!s && !!s.created_at && new Date(s.created_at) >= new Date(ENVIO_RODADA.inicio);
 const envioPagamentoEncerrado = () => Date.now() > new Date(ENVIO_RODADA.pagamentoFimISO).getTime();
+// Pedidos antigos montados pelas fotos do Storage: o `id` é o número da FOTO, não o do item na masterlist.
+// Gravar na masterlist por esse número muda o item de outra pessoa.
+const envioItemDeFoto = (it) => it?.ceg === "Storage GOM";
 // rótulo do selo: no fluxo novo, enquanto a lista não foi aprovada, o selo diz o que falta
 function envioRotulo(s) {
   if (envioFluxoLista(s) && s.status === "pagamento em aberto") {
@@ -9003,6 +9006,7 @@ function AdminTab({ owner = false, userCog = "", resetSignal = 0, calEventos, se
     setEnvioLoading(s.id);
     if (!fluxoLista) {
       for (const it of (s.itens || [])) {
+        if (envioItemDeFoto(it)) continue; // quem finaliza esses itens é a planilha (coluna NACIONAL), pelo sync
         await supabase.from("masterlist").update({ status: "Enviado Nacional" }).eq("id", it.id);
       }
       const { error } = await supabase.from("envio_solicitacoes").update({
@@ -12371,7 +12375,7 @@ Isso é um pagamento feito por terceiros? Confirme só se o comprovante cobrir e
                             onArquivo={f => fotoNaLista(s, it.id, f)}
                             onRemover={() => tirarFotoDaLista(s, it.id)} />
                         )}
-                        {s.status === "enviado" && (
+                        {s.status === "enviado" && !envioItemDeFoto(it) && (
                           corrigirOk === it.id
                             ? <span style={{ fontSize:9, fontFamily:"'DM Mono',monospace", color:"#4ade80", marginLeft:8, whiteSpace:"nowrap" }}>✓ revertido</span>
                             : <button onClick={() => corrigirItem(s, it)} style={{ fontSize:9, fontFamily:"'DM Mono',monospace", background:"rgba(255,92,26,.08)", color:"var(--laranja)", border:"1px solid rgba(255,92,26,.25)", borderRadius:4, padding:"3px 8px", cursor:"pointer", whiteSpace:"nowrap", marginLeft:8 }}>
