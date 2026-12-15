@@ -47,7 +47,7 @@ import { JOINERS_AUTH_ATIVO, criarJoinerAuth, itensDoCeg, resumoDosCegs, vencime
 import { resolverRecrutador, contarRecrutados, buscarLinkComunidade } from "./recrutador.js";
 import { reduzirImagem } from "./reduzirImagem.js";
 import { FotoAnuncio, EspacoDeFoto, MeuStorage, StorageMercari } from "./MercariFotos.jsx";
-import { itensAtivos, totaisCancelados, marcarItem, caminhoDaFoto, linhasDaCompra, planoDeSeparacao, copiasRepetidas, faltaFoto, comFoto, caminhoDaFotoInterna, idDoAnuncio, baixarFotoDoAnuncio } from "./mercariPuro.js";
+import { CAMBIO_IENES_POR_REAL, itensAtivos, totaisCancelados, marcarItem, caminhoDaFoto, linhasDaCompra, planoDeSeparacao, copiasRepetidas, faltaFoto, comFoto, caminhoDaFotoInterna, idDoAnuncio, baixarFotoDoAnuncio } from "./mercariPuro.js";
 import { escolherJoiner, escaparLike } from "./escolherJoiner.js";
 import bonequinha from "./assets/bonequinha.png";
 import badgeFoxinyBronze  from "./assets/badges/foxiny_bronze.jpg.png";
@@ -14246,7 +14246,7 @@ function MercariTab({ user = null }) {
   const STEPS = [{key:'pendente',label:'Solicitado'},{key:'aprovado',label:'Aprovado'},{key:'pago',label:'Pago'},{key:'finalizado',label:'Finalizado'}];
   const STEP_IDX = {pendente:0,aprovado:1,pago:2,finalizado:3,recusado:-1};
 
-  const fxVal = 1/31.62; // câmbio fixo: R$ 1 = ¥ 31,62 (ninguém altera pela tela)
+  const fxVal = 1/CAMBIO_IENES_POR_REAL; // câmbio fixo (src/mercariPuro.js): R$ 1 = ¥ 30,75 (ninguém altera pela tela)
   const [itab, setItab]       = useState('pedido');
   const [joiner, setJoiner]   = useState(null);
   const [idInp, setIdInp]     = useState('');
@@ -14269,7 +14269,7 @@ function MercariTab({ user = null }) {
   const tmrRef  = useRef(null);
   const idRef   = useRef('');
   const jRef    = useRef(null);
-  const fxRef   = useRef(1/31.62);
+  const fxRef   = useRef(1/CAMBIO_IENES_POR_REAL);
   const cntRef  = useRef(1);
   const fileRef = useRef(null);
 
