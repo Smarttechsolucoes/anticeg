@@ -92,12 +92,8 @@ export function situacaoDoSet(s) {
 }
 
 export const ABAS = [["mural", "Mural"], ["meus", "Meus sets"], ["favoritos", "♡ Favoritos"]];
-/** Abas da página: a fila "Pedidos GOM" só existe para a administradora (a GOM). */
-export const abasDoUsuario = ehAdmin => (ehAdmin ? [...ABAS, ["gom", "Pedidos GOM"]] : ABAS);
 
-/** Set fechado cujo pedido já foi enviado para a GOM e ainda aguarda a compra (fila da GOM). */
-export const aguardaGom = s => s.status === "completo" && !!s.enviado_gom_em;
-/** O responsável pode enviar o pedido para a GOM: set dele, todas as vagas reservadas, e ainda não enviado. */
+/** O responsável pode fazer o pedido do set: set dele, todas as vagas reservadas, e o pedido ainda não foi enviado. */
 export const podeEnviarGom = s => !!s.meu && s.status === "completo" && !s.enviado_gom_em && vagasLivres(s).length === 0;
 
 /** "2026-12-15T21:40:00Z" → "15/12, 18:40" (no fuso de quem está vendo). */
@@ -106,39 +102,70 @@ export function dataCurta(iso) {
   return Number.isNaN(d.getTime()) ? "" : d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 }
 
-/** Texto do pedido para a GOM (responsável e administradora veem quem reservou cada vaga; para outras pessoas viria "reservada"). */
-export function resumoDoPedido(s) {
-  const lim = t => String(t).replace(/\u00a0/g, " ");
-  const conta = s.valor_jpy ? contaDosIenes(s.valor_jpy, s.cambio || CAMBIO_IENES_POR_REAL) : null;
-  const linhas = [
-    "antiSETS · pedido para a GOM",
-    `Set: ${s.nome} (${ehOT8(s) ? "OT8" : "variado"})`,
-    `Responsável: @${s.responsavel}`,
-    `Anúncio: https://jp.mercari.com/item/${s.anuncio}`,
-    conta ? `Valor: ${ienes(s.valor_jpy)} no anúncio + taxas = ${ienes(conta.totalIenes)} → ${reais(s.total)} (R$ 1 = ¥ ${Number(conta.cambio).toLocaleString("pt-BR", { maximumFractionDigits: 2 })})` : `Valor: ${reais(s.total)}`,
-    "Vagas:",
-    ...(s.vagas || []).map(v => `- ${v.nome} — ${v.quem ? `@${v.quem}` : "reservada"} — ${reais(v.valor)}`),
-  ];
-  if (s.enviado_gom_em) linhas.push(`Enviado em: ${dataCurta(s.enviado_gom_em)}`);
-  return lim(linhas.join("\n"));
+// ── Pedido pelo formulário padrão da Caixinha Mercari (/mercari) ──────────────────────────────────────────────────────────────
+/** O antiSETS guarda aqui (sessionStorage) SÓ o id do set; o formulário do Mercari busca o resto no banco e confere se o set é da pessoa. */
+export const CHAVE_PEDIDO_DO_SET = "anticeg_antiset_pedido";
+export const CAMINHO_MERCARI = "/mercari";
+export const ROTULO_PEDIDO = "antiSETS";
+
+/** O item que o formulário do Mercari recebe pronto (a pessoa só confere e envia). `antiset` é a etiqueta que acompanha o pedido. */
+export function itemDoPedido(s) {
+  return {
+    nome: `${ROTULO_PEDIDO} · ${limparNome(s.nome)}`.slice(0, 120),
+    link: `https://jp.mercari.com/item/${s.anuncio}`,
+    anuncio: s.anuncio,
+    jpy: Number(s.valor_jpy) > 0 ? Number(s.valor_jpy) : 0,
+    jpyTravado: Number(s.valor_jpy) > 0,   // set antigo (sem ienes) deixa a pessoa digitar o valor
+    antiset: s.id,
+  };
+}
+
+// ── Aviso do responsável para quem deu claim ──────────────────────────────────────────────────────────────────────────────────
+/** O que a pessoa digitou → só dígitos com o 55 (10 ou 11 dígitos = DDD + número do Brasil), 12 a 15 dígitos no total; senão null. Igual ao banco. */
+export function whatsappDoTexto(texto) {
+  let d = String(texto ?? "").replace(/\D/g, "");
+  if (/^\d{10,11}$/.test(d)) d = `55${d}`;
+  return /^\d{12,15}$/.test(d) ? d : null;
+}
+/** "5524999998888" → "+55 (24) 99999-8888"; outros países ficam como "+351912345678". */
+export function telefoneBonito(digitos) {
+  const d = String(digitos ?? "");
+  const m = /^55(\d{2})(\d{4,5})(\d{4})$/.exec(d);
+  return m ? `+55 (${m[1]}) ${m[2]}-${m[3]}` : d ? `+${d}` : "";
+}
+/** Nome que aparece no aviso: 1 a 60 letras, sem @ / \\ < > (igual ao banco). Devolve o nome limpo ou "" se não vale. */
+export function nomeDoAviso(texto) {
+  const n = limparNome(texto);
+  return n.length >= 1 && n.length <= 60 && !/[@/\\<>]/.test(n) ? n : "";
+}
+/** Dá para avisar: set do responsável, completo, e há ao menos 1 vaga de outra pessoa. */
+export const podeAvisar = s => !!s.meu && s.status === "completo" && vagasLivres(s).length === 0 && (s.vagas || []).some(v => v.reservada && !v.minha);
+/** Quem vai ver o aviso (as outras contas com vaga no set; o responsável e a administradora enxergam o @). */
+export const quemRecebe = s => [...new Set((s.vagas || []).filter(v => v.reservada && !v.minha && v.quem).map(v => v.quem))];
+/** Aviso que ESTA conta recebeu (tem vaga no set, não é a responsável) e que ainda vale (set completo). */
+export const avisoParaMim = s => !s.meu && !!s.aviso && s.status === "completo" && (s.vagas || []).some(v => v.minha);
+/** "Seu antiSET fechou! Entre em contato com a responsável Ana @ana no número +55 (24) 99999-8888 para fazer o pagamento da sua parte." */
+export const mensagemDoAviso = (s, aviso = s.aviso) => `Seu antiSET fechou! Entre em contato com a responsável ${aviso.nome} @${s.responsavel} no número ${telefoneBonito(aviso.whatsapp)} para fazer o pagamento da sua parte.`;
+/** O "clique aqui": abre a conversa com a responsável, com a mensagem pronta (nome do set e quanto a pessoa deve). */
+export function linkDoWhatsapp(s, aviso = s.aviso) {
+  const parte = somaDasVagas(s, (s.vagas || []).filter(v => v.minha).map(v => v.ordem));
+  const texto = `Oi, ${aviso.nome}! Sou do antiSET “${limparNome(s.nome)}” e vim combinar o pagamento da minha parte${parte ? ` (${reais(parte).replace(/\u00a0/g, " ")})` : ""}.`;
+  return `https://wa.me/${aviso.whatsapp}?text=${encodeURIComponent(texto)}`;
 }
 const sem = t => String(t ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 /** Filtra o mural: aba, busca (nome, @ do responsável, vagas livres), membro e "últimas vagas". */
 export function filtrarSets(sets, { aba = "mural", busca = "", membro = "", ultimas = false } = {}) {
   const b = sem(busca).trim(), m = sem(membro).trim();
-  const lista = (sets || []).filter(s => {
+  return (sets || []).filter(s => {
     if (aba === "meus" && !(s.meu || (s.vagas || []).some(v => v.minha))) return false;
     if (aba === "favoritos" && !s.favorito) return false;
-    if (aba === "gom" && !aguardaGom(s)) return false;
     const livres = vagasLivres(s);
     if (ultimas && (!livres.length || livres.length > 2)) return false;
     if (m && !livres.some(v => sem(v.nome).includes(m))) return false;
     if (b && !sem([s.nome, s.responsavel, ...livres.map(v => v.nome)].join(" ")).includes(b)) return false;
     return true;
   });
-  // fila da GOM: o pedido enviado há mais tempo primeiro
-  return aba === "gom" ? [...lista].sort((x, y) => new Date(x.enviado_gom_em) - new Date(y.enviado_gom_em)) : lista;
 }
 
 /**
@@ -196,9 +223,14 @@ export function conferirSet(f) {
 }
 
 /** Texto do aviso quando o banco recusa. */
-export function mensagemDoErro(error) {
+export function mensagemDoErro(error, contexto = "") {
   const t = `${error?.message || ""} ${error?.hint || ""}`;
   const casos = [
+    ...(contexto === "aviso" ? [
+      [/nome_invalido/, "Confira o seu nome (de 1 a 60 letras, sem @ nem barras)."],
+      [/whatsapp_invalido/, "Confira o WhatsApp: DDD + número (ex.: 24 99999-8888)."],
+      [/sem_claims/, "Ninguém além de você reservou vaga neste set, então não há a quem avisar."],
+    ] : []),
     [/conta_inativa/, "Entre na sua conta antiCEG para usar o antiSETS."],
     [/limite_diario/, `Você já criou ${LIMITES.porDia} sets nas últimas 24 horas. Tente de novo amanhã.`],
     [/limite_abertos/, `Você já tem ${LIMITES.abertos} sets abertos. Cancele algum antes de criar outro.`],
@@ -222,7 +254,7 @@ export function mensagemDoErro(error) {
     [/vaga_nao_e_sua/, "Essa vaga não é sua."],
     [/sem_permissao/, "Só quem criou o set pode mexer nele."],
     [/escolha_vagas/, "Escolha ao menos uma vaga."],
-    [/nao_esta_completo/, "O pedido só pode ser enviado quando todas as vagas do set estiverem reservadas."],
+    [/nao_esta_completo/, "Só dá para fazer isso quando todas as vagas do set estiverem reservadas."],
     [/ja_enviado/, "O pedido deste set já foi enviado para a GOM. Daqui para frente só a GOM mexe nele."],
     [/nao_enviado/, "Este set não tem pedido enviado."],
   ];

@@ -1049,6 +1049,12 @@ td { padding:10px; vertical-align:middle; }
 .mc-thumb img { width:100%; height:100%; object-fit:cover; }
 .mc-pi-corpo { display:flex; gap:10px; align-items:flex-start; min-width:0; }
 .mc-pedido-item.cancelado .mc-pi-nome, .mc-pedido-item.cancelado .mc-pi-val { text-decoration:line-through; opacity:.5; }
+.mc-tag-antiset { display:inline-block; font-family:'DM Mono',monospace; font-size:9px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; color:#1B1030; background:#C9A8F0; border-radius:4px; padding:1px 6px; vertical-align:middle; }
+.mc-antiset-box { margin:0 0 14px; padding:12px 14px; font-size:13px; line-height:1.5; color:var(--offwhite); background:rgba(201,168,240,.12); border:1px solid rgba(201,168,240,.5); border-radius:10px; }
+.mc-antiset-box.erro { background:rgba(255,107,107,.1); border-color:rgba(255,107,107,.45); color:#ff6b6b; }
+.mc-antiset-box a { color:#C9A8F0; font-weight:600; text-underline-offset:3px; }
+.mc-antiset-box.erro a { color:#ff9b9b; }
+.mc-item-card input[readonly] { opacity:.75; cursor:default; }
 .mc-tag-cancelado { display:inline-block; font-family:'DM Mono',monospace; font-size:9px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; color:#ff6b6b; background:rgba(255,107,107,.1); border:1px solid rgba(255,107,107,.3); border-radius:4px; padding:1px 6px; }
 
 .mc-admin-telas { display:flex; gap:6px; margin-bottom:14px; flex-wrap:wrap; }
