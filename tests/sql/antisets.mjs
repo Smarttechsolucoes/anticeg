@@ -1,12 +1,14 @@
-// Teste do antiSETS (supabase/sql/antisets.sql e antisets_reverter.sql) num Postgres de verdade (PGlite), com DADOS FICTÍCIOS.
+// Teste do antiSETS (supabase/sql/antisets.sql, antisets_ienes_foto.sql e antisets_reverter.sql) num Postgres de verdade (PGlite), com DADOS FICTÍCIOS.
 // Prova: tabelas fechadas (visitante e conta logada não leem nem gravam direto), só o responsável edita, vaga nunca vai para duas pessoas,
-// OT8 divide em centavos sem perder nenhum, variado confere a soma, link do Mercari único, limites, e o desfazer.
+// OT8 divide em centavos sem perder nenhum, variado confere a soma, link do Mercari único, limites, valor em ienes igual ao da calculadora do Mercari,
+// foto só da própria pasta no bucket, e o desfazer.
 // Uso: node tests/sql/antisets.mjs [arquivo-sql-alternativo]   (precisa de @electric-sql/pglite instalado)
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
 
 const RAIZ = new URL("../../supabase/sql/", import.meta.url);
 const SQL = readFileSync(process.argv[2] || new URL("antisets.sql", RAIZ), "utf8");
+const MIGRACAO = readFileSync(new URL("antisets_ienes_foto.sql", RAIZ), "utf8");
 const REVERTER = readFileSync(new URL("antisets_reverter.sql", RAIZ), "utf8");
 let falhas = 0;
 const ok = (c, m) => { console.log((c ? "OK    " : "FALHOU ") + m); if (!c) falhas++; };
@@ -28,6 +30,15 @@ await db.exec(`
   create function public.meu_cog() returns text language sql stable security definer set search_path = '' as $$
     select j.cog from public.contas_joiner c join public.joiners j on j.id = c.joiner_id where c.user_id = auth.uid() and not coalesce(j.bloqueado, false) $$;
   grant execute on function public.is_admin(), public.meu_cog() to authenticated;
+  -- o Storage do Supabase (só o que a migração usa): buckets, objetos com segurança por linha e storage.foldername
+  create schema storage;
+  create table storage.buckets (id text primary key, name text, public boolean default false, file_size_limit bigint, allowed_mime_types text[]);
+  create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets (id), name text, owner uuid default auth.uid(), unique (bucket_id, name));
+  alter table storage.objects enable row level security;
+  create function storage.foldername(name text) returns text[] language plpgsql as $$ declare _parts text[]; begin select string_to_array(name, '/') into _parts; return _parts[1:array_length(_parts, 1) - 1]; end $$;
+  grant usage on schema storage to anon, authenticated;
+  grant select, insert, update, delete on storage.objects to anon, authenticated;
+  insert into storage.buckets (id, name, public) values ('avatars', 'avatars', true);
   insert into public.joiners (cog, nome, bloqueado) values ('ana', 'Ana', false), ('bia', 'Bia', false), ('cami', 'Cami', true), ('duda', 'Duda', false);
   insert into public.contas_joiner values ('${UID.ana}', 1), ('${UID.bia}', 2), ('${UID.cami}', 3), ('${UID.duda}', 4);
   insert into public.admin_roles values ('${UID.admin}');
@@ -37,7 +48,24 @@ const como = async (quem, fn) => {
   await db.exec(quem === "anon" ? "set role anon" : `set role authenticated; select set_config('request.jwt.claim.sub', '${UID[quem] || ""}', false);`);
   try { return await fn(); } finally { await db.exec("reset role; select set_config('request.jwt.claim.sub', '', false);"); }
 };
-const rpc = (quem, nome, ...args) => como(quem, async () => {
+// A conta da calculadora do Mercari (src/App.jsx): reais em centavos = (ienes + taxas) ÷ câmbio.
+const CAMBIO = 29.25;
+const totalEmIenes = j => { const s = j + 100, c = s + Math.round(s * 0.08); return c + Math.round(c * 0.08); };
+const centavosDeIenes = j => Math.round(totalEmIenes(j) * 100 / CAMBIO);
+// Os testes antigos falam em reais; aqui cada total vira um preço em ienes que o banco confere (câmbio guardado com 5 casas) e a foto da própria pessoa.
+function ienesDoTotal(total) {
+  let melhor = null;
+  const alvo = Math.max(300, Math.round(total * CAMBIO / 100 / 1.1664) - 100);
+  for (let j = Math.max(300, alvo - 3); j <= alvo + 3; j++) { const c = Number((totalEmIenes(j) * 100 / total).toFixed(5)); const d = Math.abs(c - CAMBIO); if (!melhor || d < melhor.d) melhor = { j, c, d }; }
+  return melhor;
+}
+const FOTO = quem => `${UID[quem]}/foto.jpg`;
+const rpc = (quem, nome, ...args) => {
+  if (nome === "antisets_criar" && args.length === 7) { const m = ienesDoTotal(args[3]); args = [...args, m.j, m.c, FOTO(quem)]; }
+  else if (nome === "antisets_editar" && args.length === 6) { const m = ienesDoTotal(args[4]); args = [...args, m.j, m.c, null]; }
+  return rpcBruto(quem, nome, ...args);
+};
+const rpcBruto = (quem, nome, ...args) => como(quem, async () => {
   const marcas = args.map((_, i) => `$${i + 1}`).join(", ");
   const { rows } = await db.query(`select public.${nome}(${marcas}) as r`, args.map(a => (a !== null && typeof a === "object" && !Array.isArray(a)) || (Array.isArray(a) && a.some(x => x && typeof x === "object")) ? JSON.stringify(a) : a));
   return rows[0].r;
@@ -52,6 +80,10 @@ const soma = v => v.reduce((a, x) => a + x.valor, 0);
 { const e = await erroDe(() => db.exec(SQL)); if (e) await erroDe(() => db.exec("rollback")); ok(e === null, "o arquivo SQL aplica sem erro" + (e ? " — " + e : "")); }
 ok(/já existe|ja existe/i.test(await erroDe(() => db.exec(SQL)) || ""), "aplicar de novo é recusado com 'já existe' (nada é duplicado)");
 await erroDe(() => db.exec("rollback"));
+{ const e = await erroDe(() => db.exec(MIGRACAO)); if (e) await erroDe(() => db.exec("rollback")); ok(e === null, "a migração de ienes e foto aplica sem erro" + (e ? " — " + e : "")); }
+ok(/já foi aplicado/i.test(await erroDe(() => db.exec(MIGRACAO)) || ""), "aplicar a migração de novo é recusado (nada é duplicado)");
+await erroDe(() => db.exec("rollback"));
+for (const q of Object.keys(UID)) await db.query("insert into storage.objects (bucket_id, name) values ('antisets-fotos', $1)", [FOTO(q)]);
 
 // ── 2) tabelas fechadas ─────────────────────────────────────────────────────────────────────────────────────────────
 for (const t of ["antisets", "antisets_vagas", "antisets_favoritos"]) {
@@ -234,12 +266,108 @@ ok(/status_invalido/.test(await codigo(() => rpc("admin", "antisets_admin_status
   ok(nCriados === 5, `a duda ficou com exatamente 5 sets (${nCriados})`);
 }
 
+// ── 12b) valor em ienes (igual à calculadora do Mercari) e foto ─────────────────────────────────────────────────────────
+{
+  const conf = (j, c, t) => db.query("select public.antisets_total_confere($1, $2, $3) as r", [j, c, t]).then(x => x.rows[0].r);
+  ok(centavosDeIenes(1000) === 4386 && centavosDeIenes(1814) === 7631, "a conta do teste dá o mesmo da calculadora: ¥ 1.000 = R$ 43,86 e ¥ 1.814 = R$ 76,31");
+  ok(await conf(1000, 29.25, 4386) && await conf(1814, 29.25, 7631), "o banco confere a mesma conta: ¥ 1.000 → R$ 43,86 e ¥ 1.814 → R$ 76,31");
+  ok(await conf(1000, 29.25, 4385) && await conf(1000, 29.25, 4387) && !(await conf(1000, 29.25, 4384)) && !(await conf(1000, 29.25, 4388)), "aceita só ±1 centavo de arredondamento");
+  ok(!(await conf(1000, 0, 4386)) && !(await conf(null, 29.25, 4386)) && !(await conf(1000, 29.25, null)), "câmbio zero ou valor ausente: não confere");
+  let tudoIgual = true;
+  for (const j of [300, 301, 999, 1000, 1500, 1814, 2999, 5000, 12345, 99999, 250000]) if (!(await conf(j, 29.25, centavosDeIenes(j)))) tudoIgual = false;
+  ok(tudoIgual, "11 preços em ienes (de ¥ 300 a ¥ 250.000) batem com a conta da calculadora");
+  ok(/permission denied/i.test(await codigo(() => como("ana", () => db.query("select public.antisets_total_confere(1000, 29.25, 4386)"))) || ""), "a conta logada não chama a função ajudante direto");
+  ok(/permission denied/i.test(await codigo(() => como("ana", () => db.query("select public.antisets_foto_ok('x')"))) || ""), "nem a que confere a foto");
+
+  // bucket e regras de envio
+  const bk = (await db.query("select public, file_size_limit::int as l, allowed_mime_types as m from storage.buckets where id = 'antisets-fotos'")).rows[0];
+  ok(bk.public === true && bk.l === 3145728 && bk.m.join() === "image/jpeg", "bucket de fotos: público para ler, até 3 MB, só JPEG");
+  const envia = (quem, bucket, nome) => codigo(() => como(quem, () => db.query("insert into storage.objects (bucket_id, name) values ($1, $2)", [bucket, nome])));
+  ok((await envia("ana", "antisets-fotos", `${UID.ana}/a1.jpg`)) === null, "joiner com cadastro envia foto para a PRÓPRIA pasta");
+  ok(/row-level security/i.test(await envia("ana", "antisets-fotos", `${UID.bia}/a2.jpg`) || ""), "…mas não para a pasta de outra pessoa");
+  ok(/row-level security/i.test(await envia("ana", "antisets-fotos", "a3.jpg") || ""), "nem na raiz do bucket");
+  ok(/row-level security/i.test(await envia("ana", "avatars", `${UID.ana}/a4.jpg`) || ""), "nem em outro bucket por esta regra");
+  ok(/row-level security|permission denied/i.test(await envia("anon", "antisets-fotos", `${UID.ana}/a5.jpg`) || ""), "visitante não envia");
+  ok(/row-level security/i.test(await envia("semcad", "antisets-fotos", `${UID.semcad}/a6.jpg`) || ""), "login sem cadastro ativo não envia");
+  ok(/row-level security/i.test(await envia("cami", "antisets-fotos", `${UID.cami}/a7.jpg`) || ""), "cadastro bloqueado não envia");
+  const vistos = await como("ana", async () => (await db.query("select name from storage.objects where bucket_id = 'antisets-fotos'")).rows.map(r => r.name));
+  ok(vistos.length > 0 && vistos.every(n => n.startsWith(UID.ana + "/")), "pela API a pessoa só enxerga a listagem da própria pasta");
+  await como("ana", () => db.query("update storage.objects set name = 'x/y.jpg' where bucket_id = 'antisets-fotos'"));
+  await como("ana", () => db.query("delete from storage.objects where bucket_id = 'antisets-fotos'"));
+  ok((await db.query("select count(*)::int n from storage.objects where bucket_id = 'antisets-fotos' and name like $1", [UID.ana + "/%"])).rows[0].n === 2, "ninguém renomeia nem apaga foto pela tela (sem regra de alterar/apagar)");
+
+  // criar com ienes e foto
+  const c2 = (quem, ...a) => codigo(() => rpcBruto(quem, "antisets_criar", ...a));
+  const base = (j, tot, cam = 29.25, foto = FOTO("bia")) => ["Set em ienes", M(210), "ot8", tot, null, [0], 1, j, cam, foto];
+  const com = (arr, i, v) => arr.map((x, k) => (k === i ? v : x));
+  ok(/valor_ienes_invalido/.test(await c2("bia", ...com(base(1000, 4386), 7, 299)) || ""), "ienes abaixo de ¥ 300: recusado");
+  ok(/valor_ienes_invalido/.test(await c2("bia", ...com(base(1000, 4386), 7, null)) || ""), "sem ienes: recusado (set novo precisa do valor em ienes)");
+  ok(/valor_ienes_invalido/.test(await c2("bia", ...com(base(1000, 4386), 7, 3000001)) || ""), "ienes acima do teto: recusado");
+  ok(/cambio_invalido/.test(await c2("bia", ...com(base(1000, 4386), 8, 9.99)) || ""), "câmbio abaixo de 10: recusado");
+  ok(/cambio_invalido/.test(await c2("bia", ...com(base(1000, 4386), 8, null)) || ""), "sem câmbio: recusado");
+  ok(/total_nao_confere/.test(await c2("bia", ...base(1000, 4000)) || ""), "total em reais que não bate com ¥ 1.000: recusado ('total_nao_confere')");
+  ok(/total_nao_confere/.test(await c2("bia", ...base(1000, 4388)) || ""), "1 centavo a mais além da tolerância: recusado");
+  ok(/total_nao_confere/.test(await c2("bia", ...base(1000, 4386, 30.75)) || ""), "câmbio informado diferente do usado no total: recusado");
+  ok(/foto_invalida/.test(await c2("bia", ...com(base(1000, 4386), 9, null)) || ""), "sem foto: recusado ('foto_invalida')");
+  ok(/foto_invalida/.test(await c2("bia", ...com(base(1000, 4386), 9, FOTO("ana"))) || ""), "foto da pasta de OUTRA pessoa: recusada");
+  ok(/foto_invalida/.test(await c2("bia", ...com(base(1000, 4386), 9, `${UID.bia}/nao-existe.jpg`)) || ""), "foto que nunca foi enviada ao bucket: recusada");
+  ok(/foto_invalida/.test(await c2("bia", ...com(base(1000, 4386), 9, `${UID.bia}/foto.png`)) || ""), "arquivo que não é .jpg: recusado");
+  ok(/foto_invalida/.test(await c2("bia", ...com(base(1000, 4386), 9, `${UID.bia}/../${UID.ana}/foto.jpg`)) || ""), "caminho com '..': recusado");
+  ok((await sets("bia")).every(x => x.anuncio !== M(210)), "nenhuma tentativa recusada deixou set no mural");
+
+  const idI = await rpcBruto("bia", "antisets_criar", "Set em ienes", M(210), "ot8", 4386, null, [0], 1, 1000, 29.25, FOTO("bia"));
+  let w = (await sets("duda")).find(x => x.id === idI);
+  ok(w && w.valor_jpy === 1000 && Number(w.cambio) === 29.25 && w.foto === FOTO("bia") && w.total === 4386, "set criado: o mural devolve ¥ 1.000, câmbio 29,25, a foto e R$ 43,86");
+  ok(soma(w.vagas) === 4386 && w.vagas[0].valor === 549 && w.vagas[2].valor === 548, "o OT8 divide os R$ 43,86 sem perder centavo (2 × 5,49 + 6 × 5,48)");
+  const idJ = await rpcBruto("bia", "antisets_criar", "Variado em ienes", M(211), "variado", 7631, [{ nome: "Han", valor_centavos: 4000 }, { nome: "Felix", valor_centavos: 2631 }, { nome: "Lote", valor_centavos: 1000 }], [0], 2, 1814, 29.25, FOTO("bia"));
+  w = (await sets("bia")).find(x => x.id === idJ);
+  ok(w && w.valor_jpy === 1814 && w.total === 7631 && soma(w.vagas) === 7631, "variado em ienes: ¥ 1.814 vira R$ 76,31 e as linhas somam o total");
+
+  // editar
+  const ed = (quem, id, ...a) => codigo(() => rpcBruto(quem, "antisets_editar", id, ...a));
+  ok(/valor_ienes_invalido/.test(await ed("bia", idI, "Set em ienes", M(210), 1, 5000, null, null, null, null) || ""), "mudar o total sem informar os ienes: recusado");
+  ok(/total_nao_confere/.test(await ed("bia", idI, "Set em ienes", M(210), 1, 5000, null, 1000, 29.25, null) || ""), "ienes que não batem com o novo total: recusado");
+  ok(/foto_invalida/.test(await ed("bia", idI, "Set em ienes", M(210), 1, 4386, null, 1000, 29.25, FOTO("ana")) || ""), "trocar a foto por uma de outra pessoa: recusado");
+  ok((await ed("bia", idI, "Só o nome", M(210), 1, 4386, null, null, null, null)) === null, "editar só o nome, sem ienes nem foto, mantém o que já tinha");
+  w = (await sets("bia")).find(x => x.id === idI);
+  ok(w.nome === "Só o nome" && w.valor_jpy === 1000 && w.foto === FOTO("bia") && w.total === 4386, "…e ienes, total e foto continuam iguais");
+  await db.query("insert into storage.objects (bucket_id, name) values ('antisets-fotos', $1)", [`${UID.bia}/nova.jpg`]);
+  ok((await ed("bia", idI, "Só o nome", M(210), 1, 4386, null, null, null, `${UID.bia}/nova.jpg`)) === null, "trocar a foto por outra da própria pasta funciona");
+  ok((await sets("bia")).find(x => x.id === idI).foto === `${UID.bia}/nova.jpg`, "…e o mural passa a mostrar a nova");
+  const novo = centavosDeIenes(2000);
+  ok((await ed("bia", idI, "Só o nome", M(210), 1, novo, null, 2000, 29.25, null)) === null, "sem ninguém mais no set: trocar o valor em ienes refaz o total");
+  w = (await sets("bia")).find(x => x.id === idI);
+  ok(w.valor_jpy === 2000 && w.total === novo && soma(w.vagas) === novo, "…e as 8 vagas somam o novo total (¥ 2.000 = " + novo + " centavos)");
+  await rpc("duda", "antisets_reservar", idI, [3]);
+  ok(/travado_por_claims|total_nao_confere/.test(await ed("bia", idI, "Só o nome", M(210), 1, novo, null, 2001, 29.25, null) || ""), "depois que alguém reserva, mudar os ienes é recusado");
+  ok(/travado_por_claims/.test(await ed("bia", idI, "Só o nome", M(210), 1, novo, null, 2000, 29.2501, null) || ""), "mesmo com uma mudança mínima no câmbio (a conta ainda bateria), o valor guardado é travado");
+  ok((await ed("bia", idI, "Nome novo", M(210), 0, novo, null, 2000, 29.25, null)) === null, "mas nome e tema ainda mudam, repetindo os mesmos ienes");
+  ok(/sem_permissao/.test(await ed("duda", idI, "Duda", M(210), 0, novo, null, 2000, 29.25, `${UID.duda}/foto.jpg`) || ""), "outra joiner continua sem poder editar (nem a foto)");
+
+  // set antigo (criado antes desta migração): sem ienes e sem foto, continua funcionando
+  const velho = (await db.query("insert into public.antisets (cog, nome, anuncio, tipo, total_centavos) values ('ana', 'Set antigo', $1, 'ot8', 4386) returning id", [M(300)])).rows[0].id;
+  for (let i = 0; i < 8; i++) await db.query("insert into public.antisets_vagas (set_id, ordem, nome, valor_centavos) values ($1, $2, $3, 548)", [velho, i, `Vaga ${i}`]);
+  w = (await sets("bia")).find(x => x.id === velho);
+  ok(w && w.valor_jpy === null && w.cambio === null && w.foto === null, "set antigo aparece no mural sem ienes e sem foto");
+  ok((await ed("ana", velho, "Set antigo 2", M(300), 3, 4386, null, null, null, null)) === null, "o responsável edita o nome do set antigo sem informar ienes");
+  ok(/valor_ienes_invalido/.test(await ed("ana", velho, "Set antigo 2", M(300), 3, 5000, null, null, null, null) || ""), "mas para mudar o total do set antigo precisa informar os ienes");
+  ok((await ed("ana", velho, "Set antigo 2", M(300), 3, 4386, null, 1000, 29.25, null)) === null, "e pode registrar os ienes dele (se a conta bater com o total)");
+  ok((await sets("ana")).find(x => x.id === velho).valor_jpy === 1000, "…ficando guardado");
+  await rpc("bia", "antisets_reservar", velho, [2]);
+  ok((await sets("bia")).find(x => x.id === velho).vagas[2].minha === true, "o set antigo ainda aceita reserva");
+  ok(/permission denied/i.test(await codigo(() => como("ana", () => db.query("update public.antisets set foto = 'x' where id = $1", [velho]))) || ""), "e a coluna da foto também não se grava direto pela tela");
+}
+
 // ── 13) desfazer ────────────────────────────────────────────────────────────────────────────────────────────────────
 { const e = await erroDe(() => db.exec(REVERTER)); if (e) await erroDe(() => db.exec("rollback")); ok(e === null, "o arquivo de desfazer roda sem erro" + (e ? " — " + e : "")); }
 ok((await db.query("select to_regclass('public.antisets') is null as a, to_regclass('public.antisets_vagas') is null as b, to_regclass('public.antisets_favoritos') is null as c")).rows[0].a === true, "as 3 tabelas somem");
-ok((await db.query("select count(*)::int n from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'public' and p.proname like 'antisets\\_%'")).rows[0].n === 0, "as 8 funções somem");
+ok((await db.query("select count(*)::int n from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'public' and p.proname like 'antisets\\_%'")).rows[0].n === 0, "todas as funções (as 8 da tela e as 2 ajudantes) somem");
+ok((await db.query("select count(*)::int n from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname like 'antisets\\_fotos\\_%'")).rows[0].n === 0, "as 2 regras do bucket somem");
 ok((await db.query("select count(*)::int n from public.joiners")).rows[0].n === 4, "o desfazer não mexe em nenhuma outra tabela (joiners intacta)");
 { const e = await erroDe(() => db.exec(SQL)); if (e) await erroDe(() => db.exec("rollback")); ok(e === null, "depois de desfazer, dá para aplicar de novo" + (e ? " — " + e : "")); }
+// o bucket e as fotos já enviadas ficam (o painel do Supabase é que apaga bucket com arquivo): a migração precisa recusar isso com clareza, não duplicar
+ok(/bucket antisets-fotos já existe/i.test(await erroDe(() => db.exec(MIGRACAO)) || ""), "depois de desfazer, a migração avisa que o bucket já existe (o desfazer não apaga fotos)");
+await erroDe(() => db.exec("rollback"));
 
 console.log(falhas ? `\n${falhas} FALHA(S)` : "\nTudo certo.");
 process.exit(falhas ? 1 : 0);
