@@ -66,7 +66,8 @@
 .as-card .as-btn:hover { background: #ff7a3f; border-color: #ff7a3f; color: #0D0D0D; }
 
 /* janelas */
-.as-janela { width: min(94vw, 480px); max-height: 92dvh; padding: 0; overflow: hidden; color: var(--offwhite); background: #17140f; border: 1px solid rgba(245,240,232,.22); border-top: 6px solid var(--lilas); border-radius: 18px; }
+/* o reset global do site (* { margin: 0 }) tira o margin:auto do dialog e a janela ia para o canto: centraliza de forma explícita */
+.as-janela { position: fixed; inset: 0; margin: auto; height: fit-content; width: min(94vw, 480px); max-height: 92dvh; padding: 0; overflow: hidden; color: var(--offwhite); background: #17140f; border: 1px solid rgba(245,240,232,.22); border-top: 6px solid var(--lilas); border-radius: 18px; }
 .as-janela::backdrop { background: rgba(0,0,0,.72); }
 .as-janela-in { max-height: calc(92dvh - 6px); padding: 18px 20px 22px; overflow-y: auto; overscroll-behavior: contain; }
 .as-janela-topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
