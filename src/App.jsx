@@ -35,7 +35,7 @@ import { COLS_PAGAMENTO, COLS_MERCARI, COLS_ENVIO, COLS_ENVIO_LISTA, COLS_REPASS
 import { CASHBACK_LIBERADO } from "./cashbackLiberado.js";
 import { smolmerchLinhas, SMOLMERCH_OPCOES, SMOLMERCH_CFG } from "./smolmerchDados.js";
 import { PHOTOCARD_PRODUTOS, PHOTOCARD_PRODUTOS_ABERTOS, PHOTOCARD_CFG, fotoPc } from "./photocardDados.js";
-import { lerPlanilha } from "./csvSimples.js";
+import { carregarLinhasDosSolicitantes } from "./exportEnvioLinhas.js";
 import AvisoPendenciasSite from "./AvisoPendenciasSite.jsx";
 import { diasAtraso, diasCobradosMulta, multaDoItem, isentoMulta, vencimentoDaMulta, diasParaVencer, temDescontoMulta, MULTA_DESCONTO, dataDeMulta } from "./multa.js";
 import { casadorDeDemandas, estadoDosPagamentos } from "./demandaItem.js";
@@ -12143,7 +12143,7 @@ Isso é um pagamento feito por terceiros? Confirme só se o comprovante cobrir e
                   setExportandoEnvio(false);
                 }}
                   style={{ background:"rgba(186,255,57,.08)", border:"1px solid rgba(186,255,57,.25)", borderRadius:6, padding:"5px 14px", fontSize:10, fontFamily:"'DM Mono',monospace", color:"#BAFF39", cursor: exportandoEnvio ? "default" : "pointer", letterSpacing:".5px" }}>
-                  {exportandoEnvio ? "buscando na planilha…" : "↓ exportar planilha (Excel)"}
+                  {exportandoEnvio ? "buscando os itens…" : "↓ exportar planilha (Excel)"}
                 </button>
               </div>
               <input
@@ -26656,8 +26656,7 @@ function RunItVol2Tab({ user }) {
 }
 
 // ── Planilha geral das solicitações de envio nacional (abre no Excel) ──
-// Cruza cada solicitante com as linhas dele na MASTERLIST, lida direto da planilha original (mesmos status).
-const PLANILHA_ORIGINAL_CSV = "https://docs.google.com/spreadsheets/d/1jMwVDT1AQBJpvZP6kVhDD0z8zZxBrHU3KuyRA-G4HBs/export?format=csv&gid=2116437995";
+// Cruza cada solicitante com as linhas dele na MASTERLIST. A planilha original é restrita: as linhas vêm do banco, que o sync mantém igual a ela.
 async function exportarPlanilhaEnvios(lista) {
   const ativos = lista.filter(e => e.status !== "cancelado");
   if (!ativos.length) return 0;
@@ -26665,11 +26664,7 @@ async function exportarPlanilhaEnvios(lista) {
   const arroba = v => { const t = String(v || "").trim(); return t ? (t.startsWith("@") ? t : "@" + t) : ""; };
   const hora = v => v ? new Date(v).toLocaleString("pt-BR", { timeZone:"America/Sao_Paulo", day:"2-digit", month:"2-digit", year:"numeric", hour:"2-digit", minute:"2-digit" }).replace(", ", " ") : "";
 
-  const res = await fetch(PLANILHA_ORIGINAL_CSV);
-  if (!res.ok) throw new Error("não consegui abrir a planilha original (erro " + res.status + ")");
-  const { registros } = lerPlanilha(await res.text());
-  const porJoiner = {};
-  for (const r of registros) { const k = norm(r["@"]); if (k) (porJoiner[k] = porJoiner[k] || []).push(r); }
+  const porJoiner = await carregarLinhasDosSolicitantes(supabase, ativos.map(e => e.joiner_cog || e.joiner_handle));
 
   // uma linha de pedido por joiner: a solicitação mais recente dele (que não foi cancelada)
   const maisRecente = {};
