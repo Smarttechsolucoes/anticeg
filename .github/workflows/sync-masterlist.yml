@@ -35,6 +35,8 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          PLANILHA_LEITURA_URL: ${{ secrets.PLANILHA_LEITURA_URL }}      # leitor da planilha restrita
+          PLANILHA_LEITURA_SENHA: ${{ secrets.PLANILHA_LEITURA_SENHA }}
           SYNC_DRY_RUN: ${{ inputs.simulacao && '1' || '' }}  # 1 = simulação (disparo manual com a opção marcada); nunca grava
           # MESMAS PROTEÇÕES do "Sync controlado" (decisão de 16/11/2026, depois de um run sem elas desmarcar pagamentos e voltar status de itens já enviados). Fixas neste arquivo:
           SYNC_SEM_EXCLUSAO: '1'            # nenhuma exclusão (prune_masterlist nem é chamada); exclusão volta só por decisão explícita

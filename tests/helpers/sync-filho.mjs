@@ -30,7 +30,9 @@ globalThis.__SYNC_DB = db;
 if (cfg.semStorage) globalThis.__SYNC_SEM_STORAGE = true;
 
 const push = [];
+if (cfg.leitor) { process.env.PLANILHA_LEITURA_URL = cfg.leitor.url; process.env.PLANILHA_LEITURA_SENHA = cfg.leitor.senhaDoSync; }
 globalThis.fetch = async (url, init) => {
+  if (cfg.leitor && String(url) === cfg.leitor.url) { const certa = JSON.parse(init.body).senha === cfg.leitor.senha; return { ok: (cfg.leitor.status ?? 200) < 400, status: cfg.leitor.status ?? 200, text: async () => cfg.leitor.resposta ?? (certa ? cfg.csv : "negado") }; }
   if (String(url).includes("docs.google.com")) return { ok: true, status: 200, text: async () => cfg.csv };
   push.push(String(url)); return { ok: true, status: 200, text: async () => "{}", json: async () => ({}) };
 };

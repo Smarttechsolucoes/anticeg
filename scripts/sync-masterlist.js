@@ -10,6 +10,23 @@ import { gravarRegistro } from './registro-privado.mjs';
 
 const SHEET_ID = '1jMwVDT1AQBJpvZP6kVhDD0z8zZxBrHU3KuyRA-G4HBs';
 const CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=2116437995`;
+// A planilha é RESTRITA: quem a entrega ao sync é o leitor (scripts/apps-script/leitor-planilha.gs), que só responde com a senha.
+// Sem os dois segredos cai no CSV direto (usado pelos testes), que numa planilha restrita responde 401 e para sem gravar.
+const LEITOR_URL = process.env.PLANILHA_LEITURA_URL || '';
+const LEITOR_SENHA = process.env.PLANILHA_LEITURA_SENHA || '';
+async function baixarPlanilha() {
+  if (!LEITOR_URL || !LEITOR_SENHA) {
+    const res = await fetch(CSV_URL);
+    if (!res.ok) throw new Error(`Falha ao buscar CSV: ${res.status}`);
+    return res.text();
+  }
+  const res = await fetch(LEITOR_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ senha: LEITOR_SENHA }) });
+  if (!res.ok) throw new Error(`O leitor da planilha respondeu ${res.status}. Nada foi gravado.`);
+  const text = await res.text();
+  // "negado" ou tela de login do Google não são a planilha: para aqui, antes de qualquer comparação com o banco
+  if (/^\s*</.test(text) || !text.includes('NOME DO ITEM')) throw new Error('O leitor não devolveu a planilha (senha diferente ou implantação sem acesso). Nada foi gravado.');
+  return text;
+}
 // SIMULAÇÃO (SYNC_DRY_RUN=1): lê a planilha e o banco, faz TODO o casamento e conta o que seria atualizado/inserido/apagado, mas NÃO grava nada (nem masterlist, nem joiners, nem push, nem a exclusão protegida).
 const SIMULACAO = process.env.SYNC_DRY_RUN === '1';
 // EXECUÇÃO CONTROLADA (todos desligados por padrão: o comportamento normal do sync não muda):
@@ -108,9 +125,7 @@ function col(record, colMap, ...names) {
 async function main() {
   if (SIMULACAO) console.log('=== SIMULAÇÃO (SYNC_DRY_RUN=1): NADA será gravado no banco ===');
   console.log('Buscando planilha...');
-  const res = await fetch(CSV_URL);
-  if (!res.ok) throw new Error(`Falha ao buscar CSV: ${res.status}`);
-  const text = await res.text();
+  const text = await baixarPlanilha();
 
   // Encontra a linha do cabeçalho real procurando por "ABA"
   const allLines = text.replace(/^﻿/, '').split('\n');
