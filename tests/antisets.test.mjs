@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  ienesDoTexto, contaDosIenes, ienes, centavosDoTexto, dividirIgual, linkDoMercari, conferirSet, filtrarSets, ofertaDoSet, situacaoDoSet, somaDasVagas, mensagemDoErro, reais, quandoFoi, listaDeSets, MEMBROS, ICONES,
+  ienesDoTexto, contaDosIenes, ienes, abasDoUsuario, aguardaGom, podeEnviarGom, resumoDoPedido, dataCurta, centavosDoTexto, dividirIgual, linkDoMercari, conferirSet, filtrarSets, ofertaDoSet, situacaoDoSet, somaDasVagas, mensagemDoErro, reais, quandoFoi, listaDeSets, MEMBROS, ICONES,
 } from "../src/antisetsDados.js";
 
 test("centavosDoTexto entende o jeito brasileiro de digitar", () => {
@@ -195,4 +195,60 @@ test("pequenos ajudantes", () => {
   assert.equal(quandoFoi("lixo", agora), "");
   assert.deepEqual(listaDeSets(null), []);
   assert.deepEqual(listaDeSets([{ id: 1 }, { vagas: [] }, null]).length, 1);
+});
+
+// ── enviar o pedido para a GOM ──────────────────────────────────────────────────────────────────────────────────────────
+const fechado = (extra = {}) => set("g", "CLAIM TESTE", MEMBROS.map(m => [m, true]), { status: "completo", meu: true, responsavel: "ana", ...extra });
+
+test("podeEnviarGom: só o responsável, só com o set completo e ainda não enviado", () => {
+  assert.equal(podeEnviarGom(fechado()), true);
+  assert.equal(podeEnviarGom(fechado({ meu: false })), false, "outra pessoa não");
+  assert.equal(podeEnviarGom(fechado({ enviado_gom_em: "2026-12-15T21:40:00Z" })), false, "já enviado");
+  assert.equal(podeEnviarGom(fechado({ status: "aberto" })), false, "set aberto");
+  assert.equal(podeEnviarGom(fechado({ status: "encerrado" })), false, "set encerrado");
+  assert.equal(podeEnviarGom({ ...fechado(), vagas: oito([2]).map(([n, r], i) => ({ ordem: i, nome: n, valor: 4000, reservada: !!r })) }), false, "com vaga livre (mesmo se o status vier errado)");
+});
+
+test("aguardaGom e a situação 'Enviado à GOM'", () => {
+  assert.equal(aguardaGom(fechado()), false);
+  assert.equal(aguardaGom(fechado({ enviado_gom_em: "2026-12-15T21:40:00Z" })), true);
+  assert.equal(aguardaGom(fechado({ enviado_gom_em: "2026-12-15T21:40:00Z", status: "encerrado" })), false, "encerrado sai da fila");
+  assert.deepEqual(situacaoDoSet(fechado()), { id: "completo", rotulo: "Completo" });
+  assert.deepEqual(situacaoDoSet(fechado({ enviado_gom_em: "2026-12-15T21:40:00Z" })), { id: "enviado", rotulo: "Enviado à GOM" });
+});
+
+test("a aba 'Pedidos GOM' só existe para a administradora e mostra a fila do mais antigo para o mais novo", () => {
+  assert.deepEqual(abasDoUsuario(false).map(a => a[0]), ["mural", "meus", "favoritos"]);
+  assert.deepEqual(abasDoUsuario(true).map(a => a[0]), ["mural", "meus", "favoritos", "gom"]);
+  const a = fechado({ id: "a", enviado_gom_em: "2026-12-15T22:00:00Z" });
+  const b = fechado({ id: "b", enviado_gom_em: "2026-12-15T20:00:00Z" });
+  const c = fechado({ id: "c" });                                                       // completo, mas o responsável ainda não enviou
+  const d = fechado({ id: "d", enviado_gom_em: "2026-12-15T21:00:00Z", status: "encerrado" });   // compra feita
+  const e = set("e", "aberto", oito([1]), {});
+  assert.deepEqual(filtrarSets([a, b, c, d, e], { aba: "gom" }).map(x => x.id), ["b", "a"]);
+  assert.deepEqual(filtrarSets([a, b, c, d, e], { aba: "mural" }).map(x => x.id), ["a", "b", "c", "d", "e"], "o mural não é reordenado");
+});
+
+test("resumoDoPedido: texto para a GOM com o link, o valor e quem reservou cada vaga", () => {
+  const s = set("r", "HOP · Soundwave", MEMBROS.map((m, i) => [m, true]), { status: "completo", responsavel: "ana", anuncio: "m00000000001", valor_jpy: 1000, cambio: 29.25, total: 4386, enviado_gom_em: "2026-12-15T21:40:00Z" });
+  s.vagas.forEach((v, i) => { v.quem = i === 0 ? "bia" : "ana"; v.valor = i < 2 ? 549 : 548; });
+  const t = resumoDoPedido(s);
+  assert.match(t, /^antiSETS · pedido para a GOM\n/);
+  assert.match(t, /Set: HOP · Soundwave \(OT8\)/);
+  assert.match(t, /Responsável: @ana/);
+  assert.match(t, /Anúncio: https:\/\/jp\.mercari\.com\/item\/m00000000001\n/);
+  assert.match(t, /Valor: ¥ 1\.000 no anúncio \+ taxas = ¥ 1\.283 → R\$ 43,86 \(R\$ 1 = ¥ 29,25\)/);
+  assert.match(t, /- Bang Chan — @bia — R\$ 5,49\n- Lee Know — @ana — R\$ 5,49\n- Changbin — @ana — R\$ 5,48/);
+  assert.match(t, /Enviado em: \d\d\/\d\d, \d\d:\d\d$/);
+  assert.ok(!t.includes("\u00a0"), "sem espaço não separável (cola bem em qualquer lugar)");
+  const antigo = resumoDoPedido(set("o", "Antigo", oito([]), { responsavel: "bia", anuncio: "m00000000002", total: 32000 }));
+  assert.match(antigo, /Valor: R\$ 320,00\n/, "set antigo (sem ienes): só o total");
+  assert.match(antigo, /— reservada —/, "sem o @ de quem reservou (outra pessoa vendo), diz só 'reservada'");
+  assert.equal(dataCurta("lixo"), "");
+});
+
+test("mensagens do envio para a GOM", () => {
+  assert.match(mensagemDoErro({ message: "nao_esta_completo" }), /todas as vagas/);
+  assert.match(mensagemDoErro({ message: "ja_enviado" }), /já foi enviado para a GOM/);
+  assert.match(mensagemDoErro({ message: "nao_enviado" }), /não tem pedido/);
 });

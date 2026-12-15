@@ -3,8 +3,8 @@ import supabase from "./supabase.js";
 import "./NaCoreia.css";
 import "./AntiSets.css";
 import {
-  MEMBROS, TEMAS, LIMITES, ABAS, temaDo, reais, ienes, dividirIgual, centavosDoTexto, conferirSet, filtrarSets, ofertaDoSet, situacaoDoSet, somaDasVagas,
-  vagasLivres, vagasReservadas, icone, ehOT8, mensagemDoErro, listaDeSets, linkDoMercari,
+  MEMBROS, TEMAS, LIMITES, abasDoUsuario, temaDo, reais, ienes, dividirIgual, centavosDoTexto, conferirSet, filtrarSets, ofertaDoSet, situacaoDoSet, somaDasVagas,
+  vagasLivres, vagasReservadas, icone, ehOT8, mensagemDoErro, listaDeSets, linkDoMercari, podeEnviarGom, aguardaGom, resumoDoPedido, dataCurta,
 } from "./antisetsDados.js";
 import { CAMBIO_IENES_POR_REAL, baixarFotoDoAnuncio } from "./mercariPuro.js";
 import { reduzirImagem } from "./reduzirImagem.js";
@@ -105,7 +105,7 @@ function CartaoDoSet({ s, onAbrir, onFavoritar }) {
         </div>
         <div className="as-linha">
           <b className="as-preco">{oferta.startsWith("Desde ") && <small>desde</small>}{oferta.replace("Desde ", "")}</b>
-          <button type="button" className="as-btn" onClick={() => onAbrir(s)} data-testid="as-ver">Ver set →</button>
+          <button type="button" className="as-btn" onClick={() => onAbrir(s)} data-testid="as-ver">{podeEnviarGom(s) ? "Enviar pedido →" : "Ver set →"}</button>
         </div>
       </div>
     </li>
@@ -153,6 +153,31 @@ function DetalheDoSet({ s, ehAdmin, onFechar, onAtualizar, onEditar, onAviso }) 
     onAtualizar(true);
   }
 
+  async function enviarGom() {
+    if (enviando) return;
+    if (!window.confirm(`Enviar o pedido do set “${s.nome}” para a GOM? Depois de enviado, o set não muda mais e só a GOM mexe nele.`)) return;
+    setEnviando(true); setMsg(null);
+    const { error } = await supabase.rpc("antisets_enviar_gom", { p_set: s.id });
+    setEnviando(false);
+    if (error) { setMsg(mensagemDoErro(error)); onAtualizar(true); return; }
+    onAviso("Pedido enviado para a GOM ☆");
+    onAtualizar(true);
+  }
+
+  async function devolver() {
+    if (!window.confirm(`Devolver o pedido do set “${s.nome}” para o responsável? Ele sai da fila da GOM.`)) return;
+    const { error } = await supabase.rpc("antisets_desfazer_envio", { p_set: s.id });
+    if (error) { setMsg(mensagemDoErro(error)); onAtualizar(true); return; }
+    onAviso("Pedido devolvido ao responsável.");
+    onAtualizar(true);
+  }
+
+  async function copiarResumo() {
+    const texto = resumoDoPedido(s);
+    try { await navigator.clipboard.writeText(texto); onAviso("Resumo do pedido copiado ☆"); }
+    catch { setMsg("Não consegui copiar automaticamente. Selecione o texto do pedido e copie."); }
+  }
+
   async function mudarStatus(status, rotulo) {
     if (!window.confirm(`${rotulo} o set “${s.nome}”?`)) return;
     const { error } = await supabase.rpc("antisets_admin_status", { p_set: s.id, p_status: status });
@@ -171,11 +196,21 @@ function DetalheDoSet({ s, ehAdmin, onFechar, onAtualizar, onEditar, onAviso }) 
         <div className="as-ok" role="status" data-testid="as-feito">
           <h4>Claim registrado ♡</h4>
           <p>{feito.nomes.join(", ")} · {reais(feito.valor)}</p>
-          <p>{feito.faltam ? `Ainda ${feito.faltam === 1 ? "falta 1 vaga" : `faltam ${feito.faltam} vagas`} para fechar.` : "Set completo! Aguardando conferência da ANTIGOM."}</p>
+          <p>{feito.faltam ? `Ainda ${feito.faltam === 1 ? "falta 1 vaga" : `faltam ${feito.faltam} vagas`} para fechar.` : s.meu ? "Set completo! Agora é só enviar o pedido para a GOM, aqui no set." : "Set completo! A responsável vai enviar o pedido para a GOM."}</p>
           <button type="button" className="as-btn primario" onClick={onFechar}>Fechar</button>
         </div>
       ) : (
         <>
+          {s.status === "completo" && (
+            <p className={`as-aviso-set topo${s.enviado_gom_em ? " enviado" : ""}`} data-testid="as-completo">
+              {s.enviado_gom_em ? `Pedido enviado para a GOM em ${dataCurta(s.enviado_gom_em)}. Aguardando a compra.`
+                : s.meu ? "Set completo! Falta enviar o pedido para a GOM."
+                  : "Set completo! Aguardando a responsável enviar o pedido para a GOM."}
+            </p>
+          )}
+          {podeEnviarGom(s) && (
+            <button type="button" className="as-btn primario largo" disabled={enviando} onClick={enviarGom} data-testid="as-enviar-gom">{enviando ? "Enviando…" : "Enviar pedido para a GOM"}</button>
+          )}
           <ul className="as-vagas" data-testid="as-vagas">
             {s.vagas.map(v => (
               <li key={v.ordem} data-ordem={v.ordem} className={v.minha ? "minha" : v.reservada ? "ocupada" : ""}>
@@ -198,7 +233,6 @@ function DetalheDoSet({ s, ehAdmin, onFechar, onAtualizar, onEditar, onAviso }) 
             ))}
           </ul>
           <p className="as-nota">Fretes e taxas à parte. A compra depende do fechamento e do estoque no Mercari.</p>
-          {s.status === "completo" && <p className="as-aviso-set" data-testid="as-completo">Set completo! Aguardando conferência da ANTIGOM.</p>}
           {s.status === "encerrado" && <p className="as-aviso-set">Este set foi encerrado.</p>}
           {aberto && (
             <button type="button" className="as-btn primario largo" disabled={!marcadas.length || enviando} onClick={reservar} data-testid="as-confirmar">
@@ -209,14 +243,17 @@ function DetalheDoSet({ s, ehAdmin, onFechar, onAtualizar, onEditar, onAviso }) 
 
           {(s.meu || ehAdmin) && (
             <div className="as-dono" data-testid="as-dono">
-              <div className="as-kicker">{s.meu ? "Você é a responsável por este set" : "Moderação"}</div>
+              <div className="as-kicker">{s.meu && ehAdmin ? "Responsável e GOM" : s.meu ? "Você é a responsável por este set" : "Moderação"}</div>
               <div className="as-dono-btns">
                 {s.meu && aberto && <button type="button" className="as-btn" onClick={() => onEditar(s)} data-testid="as-editar">Editar set</button>}
-                {s.meu && !quemMora(s) && s.status !== "cancelado" && <button type="button" className="as-btn perigo" onClick={cancelar} data-testid="as-cancelar">Cancelar set</button>}
-                {ehAdmin && !s.meu && s.status !== "encerrado" && <button type="button" className="as-btn" onClick={() => mudarStatus("encerrado", "Encerrar")} data-testid="as-encerrar">Encerrar set</button>}
-                {ehAdmin && !s.meu && <button type="button" className="as-btn perigo" onClick={() => mudarStatus("cancelado", "Cancelar")} data-testid="as-admin-cancelar">Cancelar set</button>}
+                {s.meu && !quemMora(s) && !s.enviado_gom_em && s.status !== "cancelado" && <button type="button" className="as-btn perigo" onClick={cancelar} data-testid="as-cancelar">Cancelar set</button>}
+                {(s.status === "completo" || s.status === "encerrado") && <button type="button" className="as-btn" onClick={copiarResumo} data-testid="as-copiar-resumo">Copiar resumo do pedido</button>}
+                {ehAdmin && aguardaGom(s) && <button type="button" className="as-btn" onClick={devolver} data-testid="as-devolver">Devolver ao responsável</button>}
+                {ehAdmin && s.status !== "encerrado" && <button type="button" className="as-btn" onClick={() => mudarStatus("encerrado", "Encerrar")} data-testid="as-encerrar">Encerrar set</button>}
+                {ehAdmin && !(s.meu && !quemMora(s) && !s.enviado_gom_em) && <button type="button" className="as-btn perigo" onClick={() => mudarStatus("cancelado", "Cancelar")} data-testid="as-admin-cancelar">Cancelar set</button>}
               </div>
-              {s.meu && quemMora(s) && <p className="as-nota">Há vagas reservadas por outras pessoas: o link, o total e essas vagas ficam travados, e o set só pode ser cancelado pela ANTIGOM.</p>}
+              {s.meu && s.enviado_gom_em && !ehAdmin && <p className="as-nota">Pedido enviado: daqui para frente só a GOM mexe neste set.</p>}
+              {s.meu && !s.enviado_gom_em && quemMora(s) && <p className="as-nota">Há vagas reservadas por outras pessoas: o link, o valor em ienes e essas vagas ficam travados, e o set só pode ser cancelado pela GOM.</p>}
             </div>
           )}
         </>
@@ -461,6 +498,7 @@ export function AntiSetsPage({ cabecalho, ehAdmin = false }) {
   useEffect(() => { if (!aviso) return undefined; const t = setTimeout(() => setAviso(null), 6000); return () => clearTimeout(t); }, [aviso]);
 
   const visiveis = useMemo(() => filtrarSets(sets, { aba, busca, membro, ultimas }), [sets, aba, busca, membro, ultimas]);
+  const naFila = useMemo(() => sets.filter(aguardaGom).length, [sets]);
   const aberto_ = aberto ? sets.find(s => s.id === aberto) : null;
 
   async function favoritar(s) {
@@ -471,7 +509,7 @@ export function AntiSetsPage({ cabecalho, ehAdmin = false }) {
   }
 
   function trocarAba(id) { setAba(id); setUltimas(false); setBusca(""); setMembro(""); }
-  const titulo = ({ mural: "Explorar sets", meus: "Meus sets", favoritos: "Favoritos" })[aba];
+  const titulo = ({ mural: "Explorar sets", meus: "Meus sets", favoritos: "Favoritos", gom: "Pedidos para a GOM" })[aba];
 
   return (
     <>
@@ -490,8 +528,8 @@ export function AntiSetsPage({ cabecalho, ehAdmin = false }) {
             </div>
 
             <nav className="mc-tab-bar" aria-label="Seções do antiSETS">
-              {ABAS.map(([id, nome]) => (
-                <button key={id} type="button" className={`mc-tab-btn${aba === id ? " active" : ""}`} aria-pressed={aba === id} onClick={() => trocarAba(id)} data-testid={`as-aba-${id}`}>{nome}</button>
+              {abasDoUsuario(ehAdmin).map(([id, nome]) => (
+                <button key={id} type="button" className={`mc-tab-btn${aba === id ? " active" : ""}`} aria-pressed={aba === id} onClick={() => trocarAba(id)} data-testid={`as-aba-${id}`}>{id === "gom" ? `${nome} (${naFila})` : nome}</button>
               ))}
             </nav>
 
@@ -515,7 +553,7 @@ export function AntiSetsPage({ cabecalho, ehAdmin = false }) {
                 <p className="as-vazio">Carregando os sets…</p>
               ) : visiveis.length === 0 ? (
                 <p className="as-vazio" data-testid="as-vazio">
-                  {aba === "meus" ? "Você ainda não criou nem reservou nenhum set." : aba === "favoritos" ? "Nenhum favorito ainda: toque no ♡ de um set." : sets.length ? "Nenhum set com esses filtros." : "Ainda não há sets no mural. Crie o primeiro!"} ♡
+                  {aba === "meus" ? "Você ainda não criou nem reservou nenhum set." : aba === "gom" ? "Nenhum pedido aguardando a GOM." : aba === "favoritos" ? "Nenhum favorito ainda: toque no ♡ de um set." : sets.length ? "Nenhum set com esses filtros." : "Ainda não há sets no mural. Crie o primeiro!"} ♡
                 </p>
               ) : (
                 <ul className="as-grade" data-testid="as-grade">

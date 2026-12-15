@@ -86,26 +86,59 @@ export const somaDasVagas = (s, ordens) => (s.vagas || []).filter(v => ordens.in
 /** Quem vê o quê no cartão: "aberto", "ultimas" (1 ou 2 vagas), "completo". */
 export function situacaoDoSet(s) {
   if (s.status === "encerrado") return { id: "encerrado", rotulo: "Encerrado" };
-  if (s.status === "completo" || !vagasLivres(s).length) return { id: "completo", rotulo: "Completo" };
+  if (s.status === "completo" || !vagasLivres(s).length) return s.enviado_gom_em ? { id: "enviado", rotulo: "Enviado à GOM" } : { id: "completo", rotulo: "Completo" };
   const n = vagasLivres(s).length;
   return { id: n <= 2 ? "ultimas" : "aberto", rotulo: `Restam ${n}` };
 }
 
 export const ABAS = [["mural", "Mural"], ["meus", "Meus sets"], ["favoritos", "♡ Favoritos"]];
+/** Abas da página: a fila "Pedidos GOM" só existe para a administradora (a GOM). */
+export const abasDoUsuario = ehAdmin => (ehAdmin ? [...ABAS, ["gom", "Pedidos GOM"]] : ABAS);
+
+/** Set fechado cujo pedido já foi enviado para a GOM e ainda aguarda a compra (fila da GOM). */
+export const aguardaGom = s => s.status === "completo" && !!s.enviado_gom_em;
+/** O responsável pode enviar o pedido para a GOM: set dele, todas as vagas reservadas, e ainda não enviado. */
+export const podeEnviarGom = s => !!s.meu && s.status === "completo" && !s.enviado_gom_em && vagasLivres(s).length === 0;
+
+/** "2026-12-15T21:40:00Z" → "15/12, 18:40" (no fuso de quem está vendo). */
+export function dataCurta(iso) {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+}
+
+/** Texto do pedido para a GOM (responsável e administradora veem quem reservou cada vaga; para outras pessoas viria "reservada"). */
+export function resumoDoPedido(s) {
+  const lim = t => String(t).replace(/\u00a0/g, " ");
+  const conta = s.valor_jpy ? contaDosIenes(s.valor_jpy, s.cambio || CAMBIO_IENES_POR_REAL) : null;
+  const linhas = [
+    "antiSETS · pedido para a GOM",
+    `Set: ${s.nome} (${ehOT8(s) ? "OT8" : "variado"})`,
+    `Responsável: @${s.responsavel}`,
+    `Anúncio: https://jp.mercari.com/item/${s.anuncio}`,
+    conta ? `Valor: ${ienes(s.valor_jpy)} no anúncio + taxas = ${ienes(conta.totalIenes)} → ${reais(s.total)} (R$ 1 = ¥ ${Number(conta.cambio).toLocaleString("pt-BR", { maximumFractionDigits: 2 })})` : `Valor: ${reais(s.total)}`,
+    "Vagas:",
+    ...(s.vagas || []).map(v => `- ${v.nome} — ${v.quem ? `@${v.quem}` : "reservada"} — ${reais(v.valor)}`),
+  ];
+  if (s.enviado_gom_em) linhas.push(`Enviado em: ${dataCurta(s.enviado_gom_em)}`);
+  return lim(linhas.join("\n"));
+}
 const sem = t => String(t ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 /** Filtra o mural: aba, busca (nome, @ do responsável, vagas livres), membro e "últimas vagas". */
 export function filtrarSets(sets, { aba = "mural", busca = "", membro = "", ultimas = false } = {}) {
   const b = sem(busca).trim(), m = sem(membro).trim();
-  return (sets || []).filter(s => {
+  const lista = (sets || []).filter(s => {
     if (aba === "meus" && !(s.meu || (s.vagas || []).some(v => v.minha))) return false;
     if (aba === "favoritos" && !s.favorito) return false;
+    if (aba === "gom" && !aguardaGom(s)) return false;
     const livres = vagasLivres(s);
     if (ultimas && (!livres.length || livres.length > 2)) return false;
     if (m && !livres.some(v => sem(v.nome).includes(m))) return false;
     if (b && !sem([s.nome, s.responsavel, ...livres.map(v => v.nome)].join(" ")).includes(b)) return false;
     return true;
   });
+  // fila da GOM: o pedido enviado há mais tempo primeiro
+  return aba === "gom" ? [...lista].sort((x, y) => new Date(x.enviado_gom_em) - new Date(y.enviado_gom_em)) : lista;
 }
 
 /**
@@ -189,6 +222,9 @@ export function mensagemDoErro(error) {
     [/vaga_nao_e_sua/, "Essa vaga não é sua."],
     [/sem_permissao/, "Só quem criou o set pode mexer nele."],
     [/escolha_vagas/, "Escolha ao menos uma vaga."],
+    [/nao_esta_completo/, "O pedido só pode ser enviado quando todas as vagas do set estiverem reservadas."],
+    [/ja_enviado/, "O pedido deste set já foi enviado para a GOM. Daqui para frente só a GOM mexe nele."],
+    [/nao_enviado/, "Este set não tem pedido enviado."],
   ];
   for (const [re, txt] of casos) if (re.test(t)) return txt;
   return "Não consegui concluir agora. Atualize a página e tente de novo.";

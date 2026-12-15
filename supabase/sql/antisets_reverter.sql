@@ -1,4 +1,4 @@
--- DESFAZ o antiSETS inteiro (antisets.sql e, se já aplicado, antisets_ienes_foto.sql): apaga as funções antisets_* (as versões com e sem ienes),
+-- DESFAZ o antiSETS inteiro (antisets.sql e, se já aplicados, antisets_ienes_foto.sql e antisets_enviar_gom.sql): apaga as funções antisets_* (as versões com e sem ienes),
 -- as 3 tabelas (antisets, antisets_vagas, antisets_favoritos) e as 2 regras de storage das fotos (antisets_fotos_*).
 -- ATENÇÃO: apagar as tabelas apaga também os sets, as reservas e os ♡ que as joiners tenham feito até aqui. Não há outra tabela envolvida.
 -- O bucket "antisets-fotos" e as fotos já enviadas NÃO são apagados por aqui (o Supabase só apaga bucket com arquivo pelo painel: Storage → antisets-fotos → apagar).
@@ -17,6 +17,8 @@ drop function if exists public.antisets_cancelar(uuid);
 drop function if exists public.antisets_admin_status(uuid, text);
 drop function if exists public.antisets_total_confere(integer, numeric, integer);
 drop function if exists public.antisets_foto_ok(text);
+drop function if exists public.antisets_enviar_gom(uuid);
+drop function if exists public.antisets_desfazer_envio(uuid);
 do $r$
 begin
   if to_regclass('storage.objects') is not null then
