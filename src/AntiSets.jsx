@@ -373,7 +373,7 @@ export function AntiSetsPage({ cabecalho, ehAdmin = false }) {
             <div className="mc-top">
               <div>
                 <h1 className="mc-title" id="as-titulo">Anti<span>SETS</span></h1>
-                <div className="mc-sub">sets do mercari japão</div>
+                <div className="mc-sub" data-testid="as-subtitulo">Espaço colaborativo para fechar sets mercari entre antijoiners!</div>
               </div>
               <button type="button" className="as-btn criar" onClick={() => setForm({ editar: null })} data-testid="as-criar">＋ Criar set</button>
             </div>

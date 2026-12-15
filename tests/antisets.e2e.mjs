@@ -120,6 +120,7 @@ const espera = page => page.waitForTimeout(350);
   ok(new URL(page.url()).pathname === "/mercari/antisets", `o endereço continua /mercari/antisets (${new URL(page.url()).pathname})`);
   ok(await page.getByTestId("site-topbar").count() === 1 && await page.getByTestId("site-abas").count() === 1, "mostra o cabeçalho e as abas do site");
   ok(/anti\s*SETS/i.test(await page.locator("h1").innerText()), "título antiSETS");
+  ok((await page.getByTestId("as-subtitulo").innerText()) === "Espaço colaborativo para fechar sets mercari entre antijoiners!", "subtítulo com o texto pedido, sem virar caixa alta");
   ok(await cards(page).count() === 6, "mostra os 6 sets");
   ok(/Explorar sets \(6\)/i.test(await titulo(page)), `contagem no título (${await titulo(page)})`);
   ok(/HOP · Soundwave LD/i.test(await cartao(page, 1).innerText()) && /@bia_stay/i.test(await cartao(page, 1).innerText()), "cartão mostra o nome e o @ do responsável");
