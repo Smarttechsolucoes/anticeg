@@ -32,6 +32,7 @@ import { useCadastroTarefas } from "./cadastroTarefasLogica.js";
 import { ADMIN_AUTH_OBRIGATORIA, clienteAdmin, buscarNomeAdmin } from "./adminAuth.js";
 import { meusPedidosFechados } from "./pedidosFechados.js";
 import { COLS_PAGAMENTO, COLS_MERCARI, COLS_ENVIO, COLS_ENVIO_LISTA, COLS_REPASSOS } from "./colunasPublicas.js";
+import { itensParaRepasse, manterSelecaoValida, mesclarRepassos } from "./repasseLista.js";
 import { CASHBACK_LIBERADO } from "./cashbackLiberado.js";
 import { smolmerchLinhas, SMOLMERCH_OPCOES, SMOLMERCH_CFG } from "./smolmerchDados.js";
 import { PHOTOCARD_PRODUTOS, PHOTOCARD_PRODUTOS_ABERTOS, PHOTOCARD_CFG, fotoPc } from "./photocardDados.js";
@@ -3903,6 +3904,14 @@ function PerfilTab({ user, onUpdate, owner = false, openPagamentosSignal = 0, in
   const [repasseOutrosNome,   setRepasseOutrosNome]   = useState("");
   const [repasseOutrosCeg,    setRepasseOutrosCeg]    = useState("");
   const [repasseCiente,       setRepasseCiente]       = useState(false);
+  const [repasseListaOk,      setRepasseListaOk]      = useState(false);   // a lista da tela veio do banco AGORA (nunca mostra a lista de quando a página abriu)
+  const [repasseListaErro,    setRepasseListaErro]    = useState(false);
+  const [repasseListaAviso,   setRepasseListaAviso]   = useState("");
+  const repasseReq = useRef(0);
+  const meusRepassosRef = useRef([]);
+  const repasseSelRef = useRef(new Set());
+  meusRepassosRef.current = meusRepassos;
+  repasseSelRef.current = repasseItensSel;
   // ── badges ──
   const [multasPagasCount, setMultasPagasCount] = useState(0);
   const [recrutadosCount,  setRecrutadosCount]  = useState(0);
@@ -3984,6 +3993,42 @@ function PerfilTab({ user, onUpdate, owner = false, openPagamentosSignal = 0, in
     load();
     return () => { cancelled = true; };
   }, [user.cog]);
+
+  // ── Repasse: a lista de itens vem do banco SEMPRE que a aba abre, quando a pessoa volta para a página e depois de cada envio ──
+  // (antes ela era lida uma única vez, quando o Perfil abria, e ficava desatualizada até recarregar a página)
+  async function atualizarListaRepasse(semAviso = false) {
+    if (user.guest || !user.cog) return;
+    const n = ++repasseReq.current;   // só vale a resposta mais recente (a antiga não sobrescreve a nova)
+    const [rItens, rRepassos] = await Promise.all([
+      supabase.from("masterlist").select("id, ceg, nome_do_item, status, pago_item, pago_frete, pago_rf, valor_item, frete_inter, taxa_rf")
+        .eq("cog", dataCog(user.cog)).order("ceg").order("nome_do_item"),
+      supabase.from("repassos").select(COLS_REPASSOS).eq("joiner_cog", dataCog(user.cog)).order("created_at", { ascending: false }),
+    ]);
+    if (n !== repasseReq.current) return;
+    if (rItens.error || !rItens.data || rRepassos.error || !rRepassos.data) { setRepasseListaErro(true); return; }
+    const repassos = mesclarRepassos(rRepassos.data, meusRepassosRef.current);
+    setMeusItens(rItens.data);
+    setMeusRepassos(repassos);
+    const { selecao, removidos } = manterSelecaoValida(repasseSelRef.current, itensParaRepasse(rItens.data, repassos));
+    if (removidos > 0) {
+      setRepasseItensSel(selecao);
+      if (!semAviso) setRepasseListaAviso(removidos === 1 ? "A lista foi atualizada: 1 item que você tinha escolhido não está mais disponível para repasse." : `A lista foi atualizada: ${removidos} itens que você tinha escolhido não estão mais disponíveis para repasse.`);
+    }
+    setRepasseListaErro(false);
+    setRepasseListaOk(true);
+  }
+  useEffect(() => {
+    if (perfilSubTab !== "repasse" || !user.cog || user.guest) return;
+    setRepasseListaOk(false); setRepasseListaErro(false); setRepasseListaAviso("");
+    atualizarListaRepasse();
+    // quem vai receber o item: a lista de joiners também é lida de novo (cadastro novo aparece sem recarregar a página)
+    listarJoinersPublicos().then(data => setRepasseJoiners(data || []));
+    const agora = () => { if (document.visibilityState === "visible") atualizarListaRepasse(); };
+    document.addEventListener("visibilitychange", agora);
+    window.addEventListener("focus", agora);
+    const timer = setInterval(agora, 120000);   // aba aberta e à vista: confere de novo a cada 2 minutos
+    return () => { document.removeEventListener("visibilitychange", agora); window.removeEventListener("focus", agora); clearInterval(timer); };
+  }, [perfilSubTab, user.cog]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (perfilSubTab !== "badges" || !user.cog || user.guest) return;
@@ -5098,12 +5143,14 @@ ${p.comprovante_url ? (() => {
       {/* ── REPASSE ── */}
       {perfilSubTab === "repasse" && (() => {
         const isOutros = repasseIsOutros;
-        const itensSelecionados = meusItens.filter(i => repasseItensSel.has(i.id));
+        const listaRepasse = itensParaRepasse(meusItens, meusRepassos);   // sem enviados/cancelados/repassados; marca os que já têm repasse em análise
+        const itensSelecionados = listaRepasse.filter(i => repasseItensSel.has(i.id) && !i.repasseEmAnalise);
         function toggleItem(id) {
+          if (listaRepasse.find(i => i.id === id)?.repasseEmAnalise) return;
           setRepasseItensSel(prev => {
             const next = new Set(prev);
             if (next.has(id)) { next.delete(id); } else { next.add(id); }
-            const itens = meusItens.filter(i => next.has(i.id));
+            const itens = listaRepasse.filter(i => next.has(i.id));
             const soma = itens.reduce((s, i) => s + Number(i.valor_item||0) + Number(i.frete_inter||0) + Number(i.taxa_rf||0), 0);
             setRepasseValor(soma > 0 ? soma.toFixed(2).replace(".",",") : "");
             return next;
@@ -5147,6 +5194,7 @@ ${p.comprovante_url ? (() => {
           setMeusRepassos(prev => [...(novas || []), ...prev]);
           setRepasseRecibo(novas?.[0] || null);
           setRepasseStatus("enviado");
+          atualizarListaRepasse(true);   // o item enviado já aparece "em análise" na lista, sem recarregar a página
         }
 
         if (repasseRecibo) {
@@ -5227,7 +5275,7 @@ ${p.comprovante_url ? (() => {
                 A notificação foi enviada para {r.novo_dono_nome}. A admin irá processar o repasse em breve.
               </div>
 
-              <button onClick={() => { setRepasseRecibo(null); setRepasseItensSel(new Set()); setRepasseNovoDono(null); setRepasseNovoDonoSearch(""); setRepasseQuitado(null); setRepasseCustos(new Set()); setRepassePendDesc(""); setRepasseValor(""); setRepasseComprovante(null); setRepasseObs(""); setRepasseStatus("idle"); setRepasseCiente(false); }}
+              <button onClick={() => { setRepasseRecibo(null); setRepasseItensSel(new Set()); setRepasseNovoDono(null); setRepasseNovoDonoSearch(""); setRepasseQuitado(null); setRepasseCustos(new Set()); setRepassePendDesc(""); setRepasseValor(""); setRepasseComprovante(null); setRepasseObs(""); setRepasseStatus("idle"); setRepasseCiente(false); setRepasseListaAviso(""); }}
                 style={{ background:"transparent", border:"1px solid rgba(245,240,232,.15)", color:"rgba(245,240,232,.6)", borderRadius:8, padding:"9px 18px", fontSize:12, fontFamily:"'DM Mono',monospace", cursor:"pointer" }}>
                 Novo repasse
               </button>
@@ -5390,19 +5438,33 @@ ${compHTML}
                 <div>
                   <span style={labelSt}>Item(ns) a repassar</span>
                   <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
-                    {meusItens.filter(i => i.status !== "Enviado Nacional").length === 0 && (
+                    {!repasseListaOk && !repasseListaErro && (
+                      <div style={{ fontSize:11, fontFamily:"'DM Mono',monospace", color:"rgba(245,240,232,.4)", padding:"12px 0" }}>carregando seus itens…</div>
+                    )}
+                    {repasseListaErro && (
+                      <div style={{ fontSize:11, fontFamily:"'DM Mono',monospace", color:"#ff6b6b", padding:"8px 0", lineHeight:1.6 }}>
+                        Não foi possível {repasseListaOk ? "atualizar" : "carregar"} a lista de itens agora.{" "}
+                        <button onClick={() => { setRepasseListaErro(false); atualizarListaRepasse(); }}
+                          style={{ background:"transparent", border:"1px solid rgba(255,107,107,.4)", color:"#ff6b6b", borderRadius:6, padding:"3px 10px", fontSize:11, fontFamily:"'DM Mono',monospace", cursor:"pointer" }}>↻ tentar de novo</button>
+                      </div>
+                    )}
+                    {repasseListaAviso && (
+                      <div style={{ fontSize:11, fontFamily:"'DM Mono',monospace", color:"#FFA333", background:"rgba(255,163,51,.08)", border:"1px solid rgba(255,163,51,.3)", borderRadius:8, padding:"8px 12px", lineHeight:1.6 }}>{repasseListaAviso}</div>
+                    )}
+                    {repasseListaOk && listaRepasse.length === 0 && (
                       <div style={{ fontSize:11, fontFamily:"'DM Mono',monospace", color:"rgba(245,240,232,.3)", padding:"12px 0" }}>
                         Todos os seus itens já foram enviados para você — não há nada disponível para repasse.
                       </div>
                     )}
-                    {meusItens.filter(i => i.status !== "Enviado Nacional").map(i => {
-                      const sel = repasseItensSel.has(i.id);
+                    {repasseListaOk && listaRepasse.map(i => {
+                      const sel = repasseItensSel.has(i.id) && !i.repasseEmAnalise;
+                      const analise = i.repasseEmAnalise;
                       return (
-                        <button key={i.id} onClick={() => toggleItem(i.id)} style={{
+                        <button key={i.id} onClick={() => toggleItem(i.id)} disabled={analise} style={{
                           display:"flex", alignItems:"center", gap:10, padding:"9px 12px",
                           background: sel ? "rgba(167,139,250,.1)" : "rgba(245,240,232,.03)",
                           border: sel ? "1px solid rgba(167,139,250,.5)" : "1px solid rgba(245,240,232,.08)",
-                          borderRadius:8, cursor:"pointer", textAlign:"left", width:"100%", transition:"all .15s"
+                          borderRadius:8, cursor: analise ? "default" : "pointer", textAlign:"left", width:"100%", transition:"all .15s", opacity: analise ? .55 : 1
                         }}>
                           <span style={{
                             width:16, height:16, borderRadius:4, flexShrink:0,
@@ -5412,7 +5474,7 @@ ${compHTML}
                           }}>{sel ? "✓" : ""}</span>
                           <div style={{ flex:1, minWidth:0 }}>
                             <div style={{ fontSize:11, fontFamily:"'DM Mono',monospace", color: sel ? "#F5F0E8" : "rgba(245,240,232,.55)", fontWeight: sel ? 700 : 400, whiteSpace:"nowrap", overflow:"hidden", textOverflow:"ellipsis" }}>{i.nome_do_item}</div>
-                            <div style={{ fontSize:9, fontFamily:"'DM Mono',monospace", color:"rgba(245,240,232,.28)", marginTop:1 }}>{i.ceg} · {i.status}</div>
+                            <div style={{ fontSize:9, fontFamily:"'DM Mono',monospace", color: analise ? "#A78BFA" : "rgba(245,240,232,.28)", marginTop:1 }}>{i.ceg} · {analise ? "⇄ repasse em análise" : i.status}</div>
                           </div>
                         </button>
                       );
