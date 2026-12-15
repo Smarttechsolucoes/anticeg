@@ -14246,7 +14246,7 @@ function MercariTab({ user = null }) {
   const STEPS = [{key:'pendente',label:'Solicitado'},{key:'aprovado',label:'Aprovado'},{key:'pago',label:'Pago'},{key:'finalizado',label:'Finalizado'}];
   const STEP_IDX = {pendente:0,aprovado:1,pago:2,finalizado:3,recusado:-1};
 
-  const fxVal = 1/CAMBIO_IENES_POR_REAL; // câmbio fixo (src/mercariPuro.js): R$ 1 = ¥ 30,75 (ninguém altera pela tela)
+  const fxVal = 1/CAMBIO_IENES_POR_REAL; // câmbio fixo (src/mercariPuro.js): R$ 1 = ¥ 29,25 (ninguém altera pela tela)
   const [itab, setItab]       = useState('pedido');
   const [joiner, setJoiner]   = useState(null);
   const [idInp, setIdInp]     = useState('');

@@ -124,14 +124,14 @@ test("caminho da foto fica na pasta do próprio @", () => {
   for (const estranho of ["joão", "ana silva", "..x", ""]) assert.equal(caminhoDaFoto(estranho, 1, 5, "z"), "mercari-anuncios/5-2-z.jpg");
 });
 
-// ── Câmbio fixo (15/12/2026): R$ 1 = ¥ 30,75, para o item médio (¥ 1.814) custar cerca de R$ 2 a mais ──
-test("câmbio fixo do Mercari é R$ 1 = ¥ 30,75 e acrescenta cerca de R$ 2 no item médio", () => {
-  assert.equal(CAMBIO_IENES_POR_REAL, 30.75);
+// ── Câmbio fixo (15/12/2026): R$ 1 = ¥ 29,25 (antes 31,62 e depois 30,75) ──
+test("câmbio fixo do Mercari é R$ 1 = ¥ 29,25 e o item de ¥ 1.000 passa de R$ 41,72 para R$ 43,86", () => {
+  assert.equal(CAMBIO_IENES_POR_REAL, 29.25);
   const totalIenes = x => { const s = x + 100, f = Math.round(s * .08), c = s + f, p = Math.round(c * .08); return c + p; };   // mesma conta do site: +¥100, +8%, +8%
-  const antes = totalIenes(1814) / 31.62, depois = totalIenes(1814) / CAMBIO_IENES_POR_REAL;
-  assert.ok(Math.abs((depois - antes) - 2) < 0.05, "item médio: +R$ " + (depois - antes).toFixed(2));
-  assert.ok(Math.abs(antes - 70.59) < 0.05 && Math.abs(depois - 72.59) < 0.05, "R$ " + antes.toFixed(2) + " → R$ " + depois.toFixed(2));
-  assert.ok(Math.abs((totalIenes(1000) / CAMBIO_IENES_POR_REAL - totalIenes(1000) / 31.62) - 1.15) < 0.05, "item de ¥1.000: +R$ 1,15");
+  assert.equal(totalIenes(1000), 1283);
+  assert.equal((totalIenes(1000) / 30.75).toFixed(2), "41.72", "preço anterior");
+  assert.equal((totalIenes(1000) / CAMBIO_IENES_POR_REAL).toFixed(2), "43.86");
+  assert.equal((totalIenes(1814) / CAMBIO_IENES_POR_REAL).toFixed(2), "76.31", "item médio dos pedidos");
 });
 
 test("o site usa o câmbio nomeado (não sobrou 31,62 escrito à mão) nos três pontos da conta", async () => {
