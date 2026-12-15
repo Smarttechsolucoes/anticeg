@@ -1,7 +1,7 @@
 // Teste de navegador do antiSETS (/mercari/antisets). API SIMULADA (Playwright): NÃO toca no Supabase real, nada é gravado.
 // As regras de verdade (só o responsável edita, vaga nunca vai para duas pessoas, centavos) são do banco e estão em tests/sql/antisets.mjs;
 // aqui se confere a TELA: cabeçalho do site, filtros, quem vê qual botão, o que é enviado ao banco e como cada recusa aparece, a conversão de ienes
-// (igual à calculadora da Caixinha Mercari) e a foto do anúncio (busca sozinha, anexo manual, envio ao Storage).
+// (igual à calculadora da Caixinha Mercari), a foto do anúncio (busca sozinha, anexo manual, envio ao Storage) e o envio do pedido para a GOM.
 // Uso: node tests/antisets.e2e.mjs [pasta-para-fotos]
 import { chromium } from "playwright";
 import { createServer } from "vite";
@@ -61,6 +61,7 @@ async function nova(cen = {}) {
     localStorage.setItem("anticeg_session_v", "6"); localStorage.setItem("anticeg_tutorial_v1", "1"); localStorage.setItem("anticeg_push_asked", "1"); localStorage.setItem("anticeg_a2hs_asked", "1");
     localStorage.setItem(`sb-${ref}-auth-token`, JSON.stringify(s));
   }, [usuario, REF, sessao(), Date.now()]);
+  await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: `http://localhost:${PORTA}` });
   const banco = { sets: (cen.sets ?? fixtures()).map(s => JSON.parse(JSON.stringify(s))), muralFora: !!cen.muralFora };
   const reg = { rpcs: [], escritas: [], uploads: [], fotosBuscadas: [] };
   const falha = cen.falha || {};
@@ -104,6 +105,8 @@ async function nova(cen = {}) {
         return json(200, null);
       }
       if (nome === "antisets_liberar") { const v = s.vagas.find(x => x.ordem === args.p_ordem); v.reservada = false; v.minha = false; v.quem = null; return json(200, null); }
+      if (nome === "antisets_enviar_gom") { s.enviado_gom_em = new Date().toISOString(); return json(200, null); }
+      if (nome === "antisets_desfazer_envio") { s.enviado_gom_em = null; return json(200, null); }
       if (nome === "antisets_cancelar") { banco.sets = banco.sets.filter(x => x.id !== args.p_set); return json(200, null); }
       if (nome === "antisets_admin_status") { if (args.p_status === "cancelado") banco.sets = banco.sets.filter(x => x.id !== args.p_set); else s.status = args.p_status; return json(200, null); }
       if (nome === "antisets_editar") {
@@ -228,7 +231,7 @@ const estadoFoto = page => page.getByTestId("as-f-foto").getAttribute("data-esta
   await confirmar.click(); await espera(page);
   const c = chamadas(reg, "antisets_reservar");
   ok(c.length === 1 && c[0].args.p_set === uuid(1) && JSON.stringify(c[0].args.p_ordens) === "[1,2]", `envia o set e as vagas escolhidas (${JSON.stringify(c[0]?.args)})`);
-  ok(/Claim registrado/.test(await page.getByTestId("as-feito").innerText()) && /Set completo! Aguardando conferência da ANTIGOM/.test(await page.getByTestId("as-feito").innerText()), "mostra o claim registrado e que o set completou");
+  ok(/Claim registrado/.test(await page.getByTestId("as-feito").innerText()) && /Set completo! A responsável vai enviar o pedido para a GOM/.test(await page.getByTestId("as-feito").innerText()), "mostra o claim registrado e que o set completou");
   await page.getByTestId("as-feito").getByRole("button", { name: "Fechar" }).click();
   ok(/Completo/.test(await cartao(page, 1).innerText()), "o cartão já aparece como completo");
   await ctx.close();
@@ -478,6 +481,90 @@ const estadoFoto = page => page.getByTestId("as-f-foto").getAttribute("data-esta
   await page.getByTestId("as-f-enviar").click(); await espera(page);
   const c = chamadas(reg, "antisets_editar");
   ok(c.length === 1 && c[0].args.p_valor_jpy === 1000 && c[0].args.p_total_centavos === 4386 && reg.uploads.length === 1 && c[0].args.p_foto === reg.uploads[0].caminho, "trocar só a foto continua permitido e reenvia os mesmos ienes e total");
+  await ctx.close();
+}
+
+// ── 9e) enviar o pedido para a GOM ─────────────────────────────────────────────────────────────────────────────────────
+const todas = resp => Object.fromEntries(MEMBROS.map((_, i) => [i, i === 0 ? "ana" : resp]));
+const completoDaAna = (id, extra = {}) => ot8(id, "CLAIM TESTE", "ana", todas("bia_stay"), { verQuem: true, set: { status: "completo", valor_jpy: 1000, cambio: 29.25, total: 4386, foto: `${UID}/capa${id}.jpg`, ...extra } });
+{
+  const { ctx, page, reg } = await nova({ sets: [completoDaAna(10), ot8(11, "COMPLETO DA DUDA", "duda", todas("x"), { set: { status: "completo" } })] });
+  ok(await page.getByTestId("as-aba-gom").count() === 0, "joiner comum NÃO vê a aba 'Pedidos GOM'");
+  ok(/Enviar pedido/.test(await cartao(page, 10).getByTestId("as-ver").innerText()) && /Completo/.test(await cartao(page, 10).innerText()), "no card do meu set completo o botão vira 'Enviar pedido'");
+  ok(/Ver set/.test(await cartao(page, 11).getByTestId("as-ver").innerText()), "no set completo de outra pessoa continua 'Ver set'");
+  await abrir(page, 11);
+  ok(/Aguardando a responsável enviar o pedido para a GOM/.test(await page.getByTestId("as-completo").innerText()) && await page.getByTestId("as-enviar-gom").count() === 0 && await page.getByTestId("as-copiar-resumo").count() === 0,
+    "set completo de outra pessoa: avisa que a responsável é quem envia e não mostra o botão nem o resumo");
+  await page.getByTestId("as-fechar").click();
+  await abrir(page, 10);
+  ok(/Falta enviar o pedido para a GOM/.test(await page.getByTestId("as-completo").innerText()), "meu set completo: avisa que falta enviar o pedido");
+  ok(await page.getByTestId("as-enviar-gom").isEnabled() && /Enviar pedido para a GOM/.test(await page.getByTestId("as-enviar-gom").innerText()), "mostra o botão 'Enviar pedido para a GOM'");
+  ok(await page.getByTestId("as-editar").count() === 0 && await page.getByTestId("as-cancelar").count() === 0 && await page.getByTestId("as-desistir").count() === 0, "set completo: sem Editar, sem Cancelar (tem vaga de outra pessoa) e sem desistir");
+  if (FOTOS) await page.screenshot({ path: `${FOTOS}/antisets-gom-enviar-celular.png` });
+  await page.getByTestId("as-copiar-resumo").click(); await espera(page);
+  const texto = await page.evaluate(() => navigator.clipboard.readText());
+  ok(/pedido para a GOM/.test(texto) && /@bia_stay/.test(texto) && /item\/m00000000010/.test(texto) && /¥ 1\.000 no anúncio/.test(texto) && /R\$ 43,86/.test(texto), "'Copiar resumo do pedido' copia o texto com o link, o valor e quem reservou");
+  await page.getByTestId("as-enviar-gom").click(); await espera(page);
+  const c = chamadas(reg, "antisets_enviar_gom");
+  ok(c.length === 1 && c[0].args.p_set === uuid(10), "enviar chama o banco com o set");
+  ok(/Pedido enviado para a GOM em/.test(await page.getByTestId("as-completo").innerText()) && await page.getByTestId("as-enviar-gom").count() === 0, "depois de enviado: mostra a data e o botão some");
+  ok(await page.getByTestId("as-cancelar").count() === 0 && /só a GOM mexe/.test(await page.getByTestId("as-dono").innerText()), "o responsável não cancela mais e a tela explica");
+  await page.getByTestId("as-fechar").click();
+  ok(/Enviado à GOM/.test(await cartao(page, 10).innerText()) && /Ver set/.test(await cartao(page, 10).getByTestId("as-ver").innerText()), "o card passa a mostrar 'Enviado à GOM'");
+  await ctx.close();
+}
+{
+  const { ctx, page, reg } = await nova({ sets: [completoDaAna(10)], falha: { antisets_enviar_gom: "ja_enviado" } });
+  await abrir(page, 10); await page.getByTestId("as-enviar-gom").click(); await espera(page);
+  ok(/já foi enviado para a GOM/.test(await page.getByTestId("as-msg").innerText()) && chamadas(reg, "antisets_enviar_gom").length === 1, "se o banco recusar (já enviado), a tela explica em português");
+  await ctx.close();
+  const b = await nova({ sets: [completoDaAna(10)], falha: { antisets_enviar_gom: "nao_esta_completo" } });
+  await abrir(b.page, 10); await b.page.getByTestId("as-enviar-gom").click(); await espera(b.page);
+  ok(/todas as vagas/.test(await b.page.getByTestId("as-msg").innerText()), "se o set deixou de estar completo, a tela explica");
+  await b.ctx.close();
+}
+{
+  // a administradora (GOM): fila, devolver, encerrar
+  const enviado = (id, quando, extra = {}) => completoDaAna(id, { responsavel: "carol", meu: false, enviado_gom_em: quando, ...extra });
+  const A = { admin: true, usuario: { cog: "nandaverseo_c", twitter: "@nandaverseo_c", email: "dona@exemplo.com" } };
+  const mk = () => [enviado(20, h(30)), enviado(21, h(90)), ot8(22, "COMPLETO SEM ENVIO", "duda", todas("x"), { verQuem: true, set: { status: "completo" } }), ot8(23, "ABERTO", "lixie", { 0: "x" })];
+  const { ctx, page, reg, banco } = await nova({ ...A, sets: mk() });
+  ok(/Pedidos GOM \(2\)/.test(await page.getByTestId("as-aba-gom").innerText()), `a administradora vê a aba com a contagem da fila (${await page.getByTestId("as-aba-gom").innerText()})`);
+  await page.getByTestId("as-aba-gom").click();
+  await page.waitForTimeout(300);
+  ok(await page.getByTestId("as-aba-gom").getAttribute("aria-pressed") === "true" && /active/.test(await page.getByTestId("as-aba-gom").getAttribute("class")) && await page.getByTestId("as-aba-mural").getAttribute("aria-pressed") === "false", "a aba 'Pedidos GOM' fica marcada como ativa");
+  if (FOTOS) await page.screenshot({ path: `${FOTOS}/antisets-gom-fila-celular.png` });
+  ok(/Pedidos para a GOM \(2\)/i.test(await titulo(page)) && await cards(page).count() === 2, "a fila mostra só os sets com pedido enviado (o completo sem envio e o aberto ficam de fora)");
+  ok(/CLAIM TESTE/i.test(await cards(page).first().innerText()) && (await cards(page).first().getAttribute("data-set")) === uuid(21), "o pedido mais antigo vem primeiro");
+  await abrir(page, 21);
+  ok(/Pedido enviado para a GOM em/.test(await page.getByTestId("as-completo").innerText()) && /@bia_stay/.test(await page.getByTestId("as-vagas").innerText()), "a administradora vê o envio e quem reservou cada vaga");
+  ok(await page.getByTestId("as-enviar-gom").count() === 0 && await page.getByTestId("as-editar").count() === 0, "a administradora não envia nem edita em nome do responsável");
+  ok(await page.getByTestId("as-devolver").count() === 1 && await page.getByTestId("as-encerrar").count() === 1 && await page.getByTestId("as-copiar-resumo").count() === 1, "mas vê Devolver, Encerrar e Copiar resumo");
+  await page.getByTestId("as-devolver").click(); await espera(page);
+  ok(chamadas(reg, "antisets_desfazer_envio").length === 1 && chamadas(reg, "antisets_desfazer_envio")[0].args.p_set === uuid(21), "devolver chama a função da administradora");
+  await page.getByTestId("as-fechar").click();
+  ok(await cards(page).count() === 1 && /Pedidos GOM \(1\)/.test(await page.getByTestId("as-aba-gom").innerText()), "o pedido devolvido sai da fila");
+  await abrir(page, 20);
+  await page.getByTestId("as-encerrar").click(); await espera(page);
+  ok(chamadas(reg, "antisets_admin_status").length === 1 && chamadas(reg, "antisets_admin_status")[0].args.p_status === "encerrado", "encerrar (compra feita) chama o banco");
+  await page.getByTestId("as-fechar").click();
+  ok(await cards(page).count() === 0 && /Nenhum pedido aguardando a GOM/.test(await page.getByTestId("as-vazio").innerText()), "fila vazia: mensagem amigável");
+  await ctx.close();
+}
+{
+  // a administradora também pode ser responsável por um set: envia o pedido dela e depois encerra (compra feita)
+  const dela = ot8(30, "CLAIM TESTE", "nandaverseo_c", todas("bia_stay"), { verQuem: true, set: { status: "completo", meu: true, valor_jpy: 1000, cambio: 29.25, total: 4386 } });
+  dela.vagas[0].quem = "nandaverseo_c"; dela.vagas[0].minha = true;
+  const { ctx, page, reg } = await nova({ admin: true, usuario: { cog: "nandaverseo_c", twitter: "@nandaverseo_c", email: "dona@exemplo.com" }, sets: [dela] });
+  ok(/Enviar pedido/.test(await cartao(page, 30).getByTestId("as-ver").innerText()), "o card do set completo da administradora oferece 'Enviar pedido'");
+  await abrir(page, 30);
+  ok(/Responsável e GOM/i.test(await page.getByTestId("as-dono").innerText()), "o painel mostra que ela é responsável e GOM");
+  ok(await page.getByTestId("as-enviar-gom").count() === 1 && await page.getByTestId("as-encerrar").count() === 1, "ela vê Enviar pedido e Encerrar no próprio set");
+  ok(await page.getByTestId("as-cancelar").count() + await page.getByTestId("as-admin-cancelar").count() === 1, "e só UM botão de cancelar (sem duplicar)");
+  await page.getByTestId("as-enviar-gom").click(); await espera(page);
+  ok(chamadas(reg, "antisets_enviar_gom").length === 1 && await page.getByTestId("as-devolver").count() === 1 && await page.getByTestId("as-enviar-gom").count() === 0, "enviou: agora aparece 'Devolver ao responsável' (e o botão de enviar some)");
+  await page.getByTestId("as-encerrar").click(); await espera(page);
+  ok(chamadas(reg, "antisets_admin_status").length === 1 && chamadas(reg, "antisets_admin_status")[0].args.p_set === uuid(30), "e ela encerra o próprio set");
   await ctx.close();
 }
 

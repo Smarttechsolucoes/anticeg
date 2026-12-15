@@ -1,7 +1,7 @@
 // Teste do antiSETS (supabase/sql/antisets.sql, antisets_ienes_foto.sql e antisets_reverter.sql) num Postgres de verdade (PGlite), com DADOS FICTÍCIOS.
 // Prova: tabelas fechadas (visitante e conta logada não leem nem gravam direto), só o responsável edita, vaga nunca vai para duas pessoas,
 // OT8 divide em centavos sem perder nenhum, variado confere a soma, link do Mercari único, limites, valor em ienes igual ao da calculadora do Mercari,
-// foto só da própria pasta no bucket, e o desfazer.
+// foto só da própria pasta no bucket, enviar o pedido para a GOM, e o desfazer.
 // Uso: node tests/sql/antisets.mjs [arquivo-sql-alternativo]   (precisa de @electric-sql/pglite instalado)
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 const RAIZ = new URL("../../supabase/sql/", import.meta.url);
 const SQL = readFileSync(process.argv[2] || new URL("antisets.sql", RAIZ), "utf8");
 const MIGRACAO = readFileSync(new URL("antisets_ienes_foto.sql", RAIZ), "utf8");
+const MIGRACAO2 = readFileSync(new URL("antisets_enviar_gom.sql", RAIZ), "utf8");
 const REVERTER = readFileSync(new URL("antisets_reverter.sql", RAIZ), "utf8");
 let falhas = 0;
 const ok = (c, m) => { console.log((c ? "OK    " : "FALHOU ") + m); if (!c) falhas++; };
@@ -82,6 +83,9 @@ ok(/já existe|ja existe/i.test(await erroDe(() => db.exec(SQL)) || ""), "aplica
 await erroDe(() => db.exec("rollback"));
 { const e = await erroDe(() => db.exec(MIGRACAO)); if (e) await erroDe(() => db.exec("rollback")); ok(e === null, "a migração de ienes e foto aplica sem erro" + (e ? " — " + e : "")); }
 ok(/já foi aplicado/i.test(await erroDe(() => db.exec(MIGRACAO)) || ""), "aplicar a migração de novo é recusado (nada é duplicado)");
+await erroDe(() => db.exec("rollback"));
+{ const e = await erroDe(() => db.exec(MIGRACAO2)); if (e) await erroDe(() => db.exec("rollback")); ok(e === null, "a migração 'enviar pedido para a GOM' aplica sem erro" + (e ? " — " + e : "")); }
+ok(/já foi aplicado/i.test(await erroDe(() => db.exec(MIGRACAO2)) || ""), "aplicar de novo é recusado (nada é duplicado)");
 await erroDe(() => db.exec("rollback"));
 for (const q of Object.keys(UID)) await db.query("insert into storage.objects (bucket_id, name) values ('antisets-fotos', $1)", [FOTO(q)]);
 
@@ -358,10 +362,65 @@ ok(/status_invalido/.test(await codigo(() => rpc("admin", "antisets_admin_status
   ok(/permission denied/i.test(await codigo(() => como("ana", () => db.query("update public.antisets set foto = 'x' where id = $1", [velho]))) || ""), "e a coluna da foto também não se grava direto pela tela");
 }
 
+// ── 12c) enviar o pedido para a GOM ─────────────────────────────────────────────────────────────────────────────────────
+{
+  const tenta = (quem, nome, ...a) => codigo(() => rpc(quem, nome, ...a));
+  const visto = async (quem, id) => (await sets(quem)).find(x => x.id === id);
+  // idA é um set COMPLETO da ana (todas as vagas reservadas)
+  const antes = await visto("ana", idA);
+  ok(antes.status === "completo" && antes.enviado_gom_em === null, "o set completo começa sem pedido enviado (enviado_gom_em vazio)");
+  ok(/sem_permissao/.test(await tenta("bia", "antisets_enviar_gom", idA) || ""), "outra joiner (mesmo com vaga no set) NÃO envia o pedido do set da ana");
+  ok(/sem_permissao/.test(await tenta("duda", "antisets_enviar_gom", idA) || ""), "nem a duda");
+  ok(/sem_permissao|conta_inativa/.test(await tenta("admin", "antisets_enviar_gom", idA) || ""), "nem a administradora envia em nome do responsável");
+  ok(/conta_inativa/.test(await tenta("semcad", "antisets_enviar_gom", idA) || "") && /conta_inativa/.test(await tenta("cami", "antisets_enviar_gom", idA) || ""), "conta sem cadastro ou bloqueada não envia");
+  ok(/permission denied/i.test(await codigo(() => como("anon", () => db.query("select public.antisets_enviar_gom(null)"))) || ""), "visitante não executa a função");
+  ok((await visto("ana", idA)).enviado_gom_em === null, "…e nada mudou depois das tentativas");
+  const aberto = await rpc("ana", "antisets_criar", "Ainda aberto", M(400), "ot8", 16000, null, [0], 0);
+  ok(/nao_esta_completo/.test(await tenta("ana", "antisets_enviar_gom", aberto) || ""), "set ainda ABERTO (com vaga livre): o responsável não envia ('nao_esta_completo')");
+  ok(/sem_permissao/.test(await tenta("ana", "antisets_enviar_gom", "00000000-0000-0000-0000-000000000000") || ""), "set que não existe: recusado");
+
+  await rpc("ana", "antisets_enviar_gom", idA);
+  const dep = await visto("bia", idA);
+  ok(!!dep.enviado_gom_em && dep.status === "completo", "o responsável enviou: o set segue 'completo' e todas as joiners veem a data do envio");
+  ok(/ja_enviado/.test(await tenta("ana", "antisets_enviar_gom", idA) || ""), "enviar duas vezes: recusado ('ja_enviado')");
+  ok(/ja_enviado/.test(await tenta("ana", "antisets_cancelar", idA) || ""), "depois de enviado, o responsável não cancela mais o set");
+  ok(/set_fechado/.test(await tenta("ana", "antisets_editar", idA, "Mudei", M(1), 1, 32001, null) || ""), "nem edita (set completo já era fechado para edição)");
+  ok(/set_fechado/.test(await tenta("duda", "antisets_liberar", idA, 7) || ""), "nem alguém desiste de vaga");
+
+  // a administradora devolve o pedido
+  ok(/sem_permissao/.test(await tenta("ana", "antisets_desfazer_envio", idA) || "") && /sem_permissao/.test(await tenta("bia", "antisets_desfazer_envio", idA) || ""), "só a administradora devolve o pedido (o responsável e as outras joiners não)");
+  ok(/permission denied/i.test(await codigo(() => como("anon", () => db.query("select public.antisets_desfazer_envio(null)"))) || ""), "visitante não executa a devolução");
+  ok(/nao_enviado/.test(await tenta("admin", "antisets_desfazer_envio", aberto) || ""), "devolver um pedido que não foi enviado: recusado");
+  await rpc("admin", "antisets_desfazer_envio", idA);
+  ok((await visto("ana", idA)).enviado_gom_em === null && (await visto("ana", idA)).status === "completo", "devolvido: some da fila e o set segue completo");
+  await rpc("ana", "antisets_enviar_gom", idA);
+  ok(!!(await visto("ana", idA)).enviado_gom_em, "o responsável pode enviar de novo");
+
+  // a administradora encerra (compra feita): o envio fica no histórico
+  await rpc("admin", "antisets_admin_status", idA, "encerrado");
+  ok((await visto("admin", idA)).status === "encerrado" && !!(await visto("admin", idA)).enviado_gom_em, "encerrar mantém a data do envio");
+  ok(/nao_esta_completo/.test(await tenta("ana", "antisets_enviar_gom", idA) || ""), "set encerrado não aceita novo envio");
+  await rpc("admin", "antisets_admin_status", idA, "completo");
+
+  // reabrir o set limpa o envio (e o banco não deixa um set 'aberto' ficar com pedido enviado)
+  ok(/violates check constraint/i.test(await codigo(() => db.query("update public.antisets set enviado_gom_em = now() where id = $1 and status = 'aberto'", [aberto])) || ""), "trava do banco: set 'aberto' não pode ter pedido enviado");
+  await db.query("update public.antisets_vagas set cog = null, reservado_em = null where set_id = $1 and ordem = 7", [idA]);
+  ok(/violates check constraint/i.test(await codigo(() => db.query("update public.antisets set status = 'aberto' where id = $1", [idA])) || ""), "…nem um set com pedido enviado volta para 'aberto' sem passar pela função da administradora");
+  await rpc("admin", "antisets_admin_status", idA, "aberto");
+  const w2 = await visto("ana", idA);
+  ok(w2.status === "aberto" && w2.enviado_gom_em === null, "a administradora reabre o set (sobrou uma vaga livre) e o envio é limpo");
+  ok(/nao_esta_completo/.test(await tenta("ana", "antisets_enviar_gom", idA) || ""), "reaberto (com vaga livre) não dá para enviar");
+  await rpc("duda", "antisets_reservar", idA, [7]);
+  ok((await visto("ana", idA)).status === "completo", "reservou a última vaga de novo: completo outra vez");
+  // contagem de funções
+  const nf = (await db.query("select count(*)::int n, count(*) filter (where has_function_privilege('authenticated', p.oid, 'EXECUTE'))::int a, count(*) filter (where has_function_privilege('anon', p.oid, 'EXECUTE'))::int v from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'public' and p.proname like 'antisets\\_%'")).rows[0];
+  ok(nf.n === 12 && nf.a === 10 && nf.v === 0, `12 funções antisets_*: a conta logada usa 10, o visitante nenhuma (${nf.n}/${nf.a}/${nf.v})`);
+}
+
 // ── 13) desfazer ────────────────────────────────────────────────────────────────────────────────────────────────────
 { const e = await erroDe(() => db.exec(REVERTER)); if (e) await erroDe(() => db.exec("rollback")); ok(e === null, "o arquivo de desfazer roda sem erro" + (e ? " — " + e : "")); }
 ok((await db.query("select to_regclass('public.antisets') is null as a, to_regclass('public.antisets_vagas') is null as b, to_regclass('public.antisets_favoritos') is null as c")).rows[0].a === true, "as 3 tabelas somem");
-ok((await db.query("select count(*)::int n from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'public' and p.proname like 'antisets\\_%'")).rows[0].n === 0, "todas as funções (as 8 da tela e as 2 ajudantes) somem");
+ok((await db.query("select count(*)::int n from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'public' and p.proname like 'antisets\\_%'")).rows[0].n === 0, "todas as funções (as 10 da tela e as 2 ajudantes) somem");
 ok((await db.query("select count(*)::int n from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname like 'antisets\\_fotos\\_%'")).rows[0].n === 0, "as 2 regras do bucket somem");
 ok((await db.query("select count(*)::int n from public.joiners")).rows[0].n === 4, "o desfazer não mexe em nenhuma outra tabela (joiners intacta)");
 { const e = await erroDe(() => db.exec(SQL)); if (e) await erroDe(() => db.exec("rollback")); ok(e === null, "depois de desfazer, dá para aplicar de novo" + (e ? " — " + e : "")); }
