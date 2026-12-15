@@ -56,7 +56,7 @@ function CartaoDoSet({ s, onAbrir, onFavoritar }) {
   const livres = vagasLivres(s);
   const oferta = ofertaDoSet(s);
   return (
-    <li className="as-card" data-testid="as-card" data-set={s.id} data-situacao={sit.id}>
+    <li className="as-card" style={{ "--c": temaDo(s.tema).fundo }} data-testid="as-card" data-set={s.id} data-situacao={sit.id}>
       <Arte s={s} />
       <button type="button" className={`as-coracao${s.favorito ? " on" : ""}`} onClick={() => onFavoritar(s)} aria-pressed={!!s.favorito}
         aria-label={s.favorito ? `Tirar “${s.nome}” dos favoritos` : `Favoritar “${s.nome}”`} data-testid="as-favoritar">{s.favorito ? "♥" : "♡"}</button>
@@ -369,46 +369,50 @@ export function AntiSetsPage({ cabecalho, ehAdmin = false }) {
         <div className="nc-wrap">
           <a className="as-voltar" href="/mercari">← CAIXINHA MERCARI</a>
 
-          <section className="nc-hero" aria-labelledby="as-titulo">
-            <div className="as-capa-texto">
-              <div className="nc-eyebrow">antiCEG Mercari Japão ☆ espaço colaborativo</div>
-              <h1 id="as-titulo">anti<span>SETS</span></h1>
-              <p>Achou um set? Divida com a comunidade&nbsp;♡</p>
+          <div className="as-faixa">
+            <div className="mc-top">
+              <div>
+                <h1 className="mc-title" id="as-titulo">Anti<span>SETS</span></h1>
+                <div className="mc-sub">sets do mercari japão</div>
+              </div>
+              <button type="button" className="as-btn criar" onClick={() => setForm({ editar: null })} data-testid="as-criar">＋ Criar set</button>
             </div>
-            <button type="button" className="as-btn grande" onClick={() => setForm({ editar: null })} data-testid="as-criar">＋ CRIAR SET</button>
-          </section>
 
-          <nav className="as-abas" aria-label="Seções do antiSETS">
-            {ABAS.map(([id, nome]) => (
-              <button key={id} type="button" className={aba === id ? "on" : ""} aria-pressed={aba === id} onClick={() => trocarAba(id)} data-testid={`as-aba-${id}`}>{nome}</button>
-            ))}
-            <input type="search" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar set ou membro" aria-label="Buscar set ou membro" data-testid="as-busca" />
-            <select value={membro} onChange={e => setMembro(e.target.value)} aria-label="Filtrar por membro" data-testid="as-membro">
-              <option value="">Todos os membros</option>
-              {MEMBROS.map(m => <option key={m} value={m}>{m}</option>)}
-            </select>
-          </nav>
+            <nav className="mc-tab-bar" aria-label="Seções do antiSETS">
+              {ABAS.map(([id, nome]) => (
+                <button key={id} type="button" className={`mc-tab-btn${aba === id ? " active" : ""}`} aria-pressed={aba === id} onClick={() => trocarAba(id)} data-testid={`as-aba-${id}`}>{nome}</button>
+              ))}
+            </nav>
 
-          <div className="as-topo">
-            <h2 data-testid="as-titulo-lista">{titulo} ({visiveis.length})</h2>
-            <button type="button" className={`as-btn${ultimas ? " on" : ""}`} aria-pressed={ultimas} onClick={() => setUltimas(v => !v)} data-testid="as-ultimas">Últimas vagas</button>
+            <div className="mc-main as-main">
+              <div className="as-filtros">
+                <input type="search" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar set ou membro" aria-label="Buscar set ou membro" data-testid="as-busca" />
+                <select value={membro} onChange={e => setMembro(e.target.value)} aria-label="Filtrar por membro" data-testid="as-membro">
+                  <option value="">Todos os membros</option>
+                  {MEMBROS.map(m => <option key={m} value={m}>{m}</option>)}
+                </select>
+                <button type="button" className={`as-btn${ultimas ? " on" : ""}`} aria-pressed={ultimas} onClick={() => setUltimas(v => !v)} data-testid="as-ultimas">Últimas vagas</button>
+              </div>
+
+              <div className="mc-sec" data-testid="as-titulo-lista">{titulo} ({visiveis.length})</div>
+
+              <div aria-live="polite">{aviso && <p className={`as-aviso ${aviso.tipo || "ok"}`} data-testid="as-aviso">{aviso.txt}</p>}</div>
+
+              {erroMural ? (
+                <p className="as-vazio" data-testid="as-erro-mural">Não consegui carregar os sets agora. <button type="button" className="as-link" onClick={() => { setErroMural(false); setCarregando(true); carregar(); }}>Tentar de novo</button></p>
+              ) : carregando ? (
+                <p className="as-vazio">Carregando os sets…</p>
+              ) : visiveis.length === 0 ? (
+                <p className="as-vazio" data-testid="as-vazio">
+                  {aba === "meus" ? "Você ainda não criou nem reservou nenhum set." : aba === "favoritos" ? "Nenhum favorito ainda: toque no ♡ de um set." : sets.length ? "Nenhum set com esses filtros." : "Ainda não há sets no mural. Crie o primeiro!"} ♡
+                </p>
+              ) : (
+                <ul className="as-grade" data-testid="as-grade">
+                  {visiveis.map(s => <CartaoDoSet key={s.id} s={s} onAbrir={x => setAberto(x.id)} onFavoritar={favoritar} />)}
+                </ul>
+              )}
+            </div>
           </div>
-
-          <div aria-live="polite">{aviso && <p className={`as-aviso ${aviso.tipo || "ok"}`} data-testid="as-aviso">{aviso.txt}</p>}</div>
-
-          {erroMural ? (
-            <p className="as-vazio" data-testid="as-erro-mural">Não consegui carregar os sets agora. <button type="button" className="as-link" onClick={() => { setErroMural(false); setCarregando(true); carregar(); }}>Tentar de novo</button></p>
-          ) : carregando ? (
-            <p className="as-vazio">Carregando os sets…</p>
-          ) : visiveis.length === 0 ? (
-            <p className="as-vazio" data-testid="as-vazio">
-              {aba === "meus" ? "Você ainda não criou nem reservou nenhum set." : aba === "favoritos" ? "Nenhum favorito ainda: toque no ♡ de um set." : sets.length ? "Nenhum set com esses filtros." : "Ainda não há sets no mural. Crie o primeiro!"} ♡
-            </p>
-          ) : (
-            <ul className="as-grade" data-testid="as-grade">
-              {visiveis.map(s => <CartaoDoSet key={s.id} s={s} onAbrir={x => setAberto(x.id)} onFavoritar={favoritar} />)}
-            </ul>
-          )}
 
           <footer className="nc-rodape">
             ANTICEG ☆ MERCARI JAPÃO · Fretes e taxas à parte. A compra depende do fechamento e do estoque no Mercari. · <a href="/mercari" style={{ color: "inherit" }}>VOLTAR</a>
