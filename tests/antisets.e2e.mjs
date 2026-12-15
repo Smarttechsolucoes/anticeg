@@ -55,15 +55,17 @@ const CORS = { "access-control-allow-origin": "*" };
 async function nova(cen = {}) {
   const usuario = { ...ANA, ...(cen.usuario || {}) };
   const ctx = await browser.newContext({ viewport: cen.tela || { width: 390, height: 844 }, colorScheme: "dark" });
-  await ctx.addInitScript(([u, ref, s, t0]) => {
+  await ctx.addInitScript(([u, ref, s, t0, guardado]) => {
+    if (guardado) sessionStorage.setItem("anticeg_antiset_pedido", guardado);   // o antiSETS deixa só o id do set; o formulário do Mercari busca o resto
     localStorage.setItem("anticeg_user_v2", JSON.stringify(u));
     localStorage.setItem("anticeg_session_at_v2", String(t0));
     localStorage.setItem("anticeg_session_v", "6"); localStorage.setItem("anticeg_tutorial_v1", "1"); localStorage.setItem("anticeg_push_asked", "1"); localStorage.setItem("anticeg_a2hs_asked", "1");
     localStorage.setItem(`sb-${ref}-auth-token`, JSON.stringify(s));
-  }, [usuario, REF, sessao(), Date.now()]);
+  }, [usuario, REF, sessao(), Date.now(), cen.guardado || null]);
   await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: `http://localhost:${PORTA}` });
   const banco = { sets: (cen.sets ?? fixtures()).map(s => JSON.parse(JSON.stringify(s))), muralFora: !!cen.muralFora };
-  const reg = { rpcs: [], escritas: [], uploads: [], fotosBuscadas: [] };
+  const reg = { rpcs: [], escritas: [], uploads: [], fotosBuscadas: [], pedidos: [], autorizados: [], ordem: [] };
+  const pedidosDaAna = cen.pedidosDaAna || [];
   const falha = cen.falha || {};
   let novoId = 100;
   await ctx.route("**/*", async route => {
@@ -87,6 +89,16 @@ async function nova(cen = {}) {
     if (!u.includes("supabase.co")) return route.fulfill({ status: 204, body: "" });
     if (m === "OPTIONS") return route.fulfill({ status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" } });
     const objeto = (req.headers()["accept"] || "").includes("pgrst.object");
+    if (u.includes("/functions/v1/comprovante-upload")) { const c = JSON.parse(req.postData() || "{}"); reg.autorizados.push(c); return json(200, { ok: true, bucket: c.bucket, path: c.path, token: "tok", tipo: c.tipo }); }
+    if (u.includes("/storage/v1/object/upload/sign/")) return json(200, { Key: "ok" });
+    if (u.includes("/rest/v1/mercari_pedidos")) {
+      const q = new URL(u).searchParams;
+      if (m === "POST") { const linhas = [].concat(JSON.parse(req.postData() || "[]")); reg.pedidos.push(...linhas); reg.ordem.push("pedido"); return json(201, linhas.map((l, i) => ({ ...l, id: 900 + i, created_at: new Date().toISOString() }))); }
+      if (m === "GET") {
+        if ((q.get("itens") || "").startsWith("cs.")) return json(200, cen.jaPediu ? [{ id: 77 }] : [], { "content-range": "*/0" });
+        return json(200, pedidosDaAna, { "content-range": "*/0" });
+      }
+    }
     if (u.includes("/auth/v1/")) { const p = new URL(u).pathname.replace("/auth/v1", ""); return p === "/user" ? json(200, sessao().user) : json(200, {}); }
     const rpc = /\/rest\/v1\/rpc\/([a-z_0-9]+)/.exec(u);
     if (rpc && rpc[1].startsWith("antisets_")) {
@@ -105,7 +117,8 @@ async function nova(cen = {}) {
         return json(200, null);
       }
       if (nome === "antisets_liberar") { const v = s.vagas.find(x => x.ordem === args.p_ordem); v.reservada = false; v.minha = false; v.quem = null; return json(200, null); }
-      if (nome === "antisets_enviar_gom") { s.enviado_gom_em = new Date().toISOString(); return json(200, null); }
+      if (nome === "antisets_enviar_gom") { reg.ordem.push("enviar_gom"); s.enviado_gom_em = new Date().toISOString(); return json(200, null); }
+      if (nome === "antisets_avisar") { s.aviso = { em: new Date().toISOString(), nome: args.p_nome, whatsapp: args.p_whatsapp }; return json(200, null); }
       if (nome === "antisets_desfazer_envio") { s.enviado_gom_em = null; return json(200, null); }
       if (nome === "antisets_cancelar") { banco.sets = banco.sets.filter(x => x.id !== args.p_set); return json(200, null); }
       if (nome === "antisets_admin_status") { if (args.p_status === "cancelado") banco.sets = banco.sets.filter(x => x.id !== args.p_set); else s.status = args.p_status; return json(200, null); }
@@ -484,87 +497,235 @@ const estadoFoto = page => page.getByTestId("as-f-foto").getAttribute("data-esta
   await ctx.close();
 }
 
-// ── 9e) enviar o pedido para a GOM ─────────────────────────────────────────────────────────────────────────────────────
+// ── 9e) enviar o pedido para a GOM: abre o formulário padrão do Mercari, já preenchido, com a etiqueta antiSETS ───────────────────────────
 const todas = resp => Object.fromEntries(MEMBROS.map((_, i) => [i, i === 0 ? "ana" : resp]));
 const completoDaAna = (id, extra = {}) => ot8(id, "CLAIM TESTE", "ana", todas("bia_stay"), { verQuem: true, set: { status: "completo", valor_jpy: 1000, cambio: 29.25, total: 4386, foto: `${UID}/capa${id}.jpg`, ...extra } });
 {
   const { ctx, page, reg } = await nova({ sets: [completoDaAna(10), ot8(11, "COMPLETO DA DUDA", "duda", todas("x"), { set: { status: "completo" } })] });
-  ok(await page.getByTestId("as-aba-gom").count() === 0, "joiner comum NÃO vê a aba 'Pedidos GOM'");
+  ok(await page.getByTestId("as-aba-gom").count() === 0, "não existe mais a aba 'Pedidos GOM' (o pedido vai pelo formulário do Mercari)");
   ok(/Enviar pedido/.test(await cartao(page, 10).getByTestId("as-ver").innerText()) && /Completo/.test(await cartao(page, 10).innerText()), "no card do meu set completo o botão vira 'Enviar pedido'");
   ok(/Ver set/.test(await cartao(page, 11).getByTestId("as-ver").innerText()), "no set completo de outra pessoa continua 'Ver set'");
   await abrir(page, 11);
   ok(/Aguardando a responsável enviar o pedido para a GOM/.test(await page.getByTestId("as-completo").innerText()) && await page.getByTestId("as-enviar-gom").count() === 0 && await page.getByTestId("as-copiar-resumo").count() === 0,
-    "set completo de outra pessoa: avisa que a responsável é quem envia e não mostra o botão nem o resumo");
+    "set completo de outra pessoa: avisa que a responsável é quem envia e não mostra o botão");
   await page.getByTestId("as-fechar").click();
   await abrir(page, 10);
   ok(/Falta enviar o pedido para a GOM/.test(await page.getByTestId("as-completo").innerText()), "meu set completo: avisa que falta enviar o pedido");
   ok(await page.getByTestId("as-enviar-gom").isEnabled() && /Enviar pedido para a GOM/.test(await page.getByTestId("as-enviar-gom").innerText()), "mostra o botão 'Enviar pedido para a GOM'");
+  ok(/formulário do Mercari/.test(await page.getByTestId("as-enviar-nota").innerText()) && /antiSETS/.test(await page.getByTestId("as-enviar-nota").innerText()), "e explica que abre o formulário do Mercari, com a etiqueta antiSETS");
+  ok(await page.getByTestId("as-copiar-resumo").count() === 0, "sem o 'Copiar resumo' (não há mais fila da GOM dentro do antiSETS)");
   ok(await page.getByTestId("as-editar").count() === 0 && await page.getByTestId("as-cancelar").count() === 0 && await page.getByTestId("as-desistir").count() === 0, "set completo: sem Editar, sem Cancelar (tem vaga de outra pessoa) e sem desistir");
   if (FOTOS) await page.screenshot({ path: `${FOTOS}/antisets-gom-enviar-celular.png` });
-  await page.getByTestId("as-copiar-resumo").click(); await espera(page);
-  const texto = await page.evaluate(() => navigator.clipboard.readText());
-  ok(/pedido para a GOM/.test(texto) && /@bia_stay/.test(texto) && /item\/m00000000010/.test(texto) && /¥ 1\.000 no anúncio/.test(texto) && /R\$ 43,86/.test(texto), "'Copiar resumo do pedido' copia o texto com o link, o valor e quem reservou");
-  await page.getByTestId("as-enviar-gom").click(); await espera(page);
-  const c = chamadas(reg, "antisets_enviar_gom");
-  ok(c.length === 1 && c[0].args.p_set === uuid(10), "enviar chama o banco com o set");
-  ok(/Pedido enviado para a GOM em/.test(await page.getByTestId("as-completo").innerText()) && await page.getByTestId("as-enviar-gom").count() === 0, "depois de enviado: mostra a data e o botão some");
-  ok(await page.getByTestId("as-cancelar").count() === 0 && /só a GOM mexe/.test(await page.getByTestId("as-dono").innerText()), "o responsável não cancela mais e a tela explica");
-  await page.getByTestId("as-fechar").click();
-  ok(/Enviado à GOM/.test(await cartao(page, 10).innerText()) && /Ver set/.test(await cartao(page, 10).getByTestId("as-ver").innerText()), "o card passa a mostrar 'Enviado à GOM'");
+  await page.getByTestId("as-enviar-gom").click();
+  await page.waitForURL(u => new URL(u).pathname === "/mercari", { timeout: 8000 });
+  ok(await page.evaluate(() => sessionStorage.getItem("anticeg_antiset_pedido")) === uuid(10), "o botão abre /mercari levando só o id do set (guardado no navegador)");
+  ok(chamadas(reg, "antisets_enviar_gom").length === 0, "e NÃO marca o set como enviado ainda (isso só acontece depois que o pedido for gravado)");
   await ctx.close();
 }
 {
-  const { ctx, page, reg } = await nova({ sets: [completoDaAna(10)], falha: { antisets_enviar_gom: "ja_enviado" } });
-  await abrir(page, 10); await page.getByTestId("as-enviar-gom").click(); await espera(page);
-  ok(/já foi enviado para a GOM/.test(await page.getByTestId("as-msg").innerText()) && chamadas(reg, "antisets_enviar_gom").length === 1, "se o banco recusar (já enviado), a tela explica em português");
+  // o formulário do Mercari recebe o item pronto; a pessoa só confere, confirma, anexa o comprovante e envia
+  const { ctx, page, reg } = await nova({ caminho: "/mercari", guardado: uuid(10), sets: [completoDaAna(10)] });
+  await page.getByTestId("mc-antiset-aviso").waitFor({ timeout: 8000 });
+  ok(/CLAIM TESTE/.test(await page.getByTestId("mc-antiset-aviso").innerText()), "o formulário do Mercari avisa que é o pedido do antiSET e mostra o nome do set");
+  const nome = page.locator(".mc-item-card input[type=text]").first(), link = page.locator(".mc-item-card input[type=url]").first(), jpy = page.locator(".mc-item-card input[type=number]").first();
+  ok(await nome.inputValue() === "antiSETS · CLAIM TESTE" && await nome.getAttribute("readonly") !== null, "nome do item: 'antiSETS · nome do set' (travado)");
+  ok(await link.inputValue() === "https://jp.mercari.com/item/m00000000010" && await link.getAttribute("readonly") !== null, "link do anúncio vem preenchido (travado)");
+  ok(await jpy.inputValue() === "1000" && await jpy.getAttribute("readonly") !== null, "valor em ienes vem preenchido (travado)");
+  ok(/R\$\s43,86/.test(await page.locator(".mc-price-row input[readonly]").last().inputValue()), "a calculadora do formulário mostra R$ 43,86 (a mesma conta do set)");
+  ok(await page.getByTestId("mc-tag-antiset").count() === 1, "o item tem a etiqueta antiSETS");
+  await page.waitForTimeout(500);
+  ok(await page.locator(".mc-foto.ok img").count() === 1 && await page.locator(".mc-foto.ok img").evaluate(e => e.naturalWidth > 0), "a foto do set já vem anexada");
+  ok(await page.locator(".mc-btn-add").count() === 0 && await page.locator(".mc-btn-rm").count() === 0, "sem 'Adicionar outro item' nem × (o pedido é só deste set)");
+  if (FOTOS) { await page.getByTestId("mc-antiset-aviso").screenshot({ path: `${FOTOS}/antisets-mercari-aviso.png` }); await page.locator(".mc-items-list").screenshot({ path: `${FOTOS}/antisets-mercari-item.png` }); }
+  ok(await page.locator(".mc-btn-primary").isDisabled(), "o botão de enviar espera as confirmações e o comprovante");
+  for (const c of await page.locator(".mc-check-item").all()) await c.click();
+  await page.locator("#mc-f-comp").setInputFiles({ name: "comprovante.png", mimeType: "image/png", buffer: JPEG }); await page.waitForTimeout(300);
+  await page.locator(".mc-btn-primary").click(); await page.getByTestId("mc-antiset-sucesso").waitFor({ timeout: 10000 });
+  ok(reg.pedidos.length === 1, "grava 1 pedido");
+  const p = reg.pedidos[0], it = p.itens[0];
+  ok(p.joiner_cog === "ana" && p.status === "pendente" && it.antiset === uuid(10) && it.nome === "antiSETS · CLAIM TESTE" && it.link === "https://jp.mercari.com/item/m00000000010" && it.valor_jpy === 1000 && it.valor_brl === 43.86 && p.valor_jpy_total === 1000,
+    `o pedido sai com a etiqueta do set, o link e o valor (${JSON.stringify({ ant: it.antiset, jpy: it.valor_jpy, brl: it.valor_brl })})`);
+  ok(/^https:\/\/.*mercari-comprovantes\//.test(it.foto), "com a foto do item enviada ao armazenamento do Mercari");
+  ok(reg.autorizados.some(a => a.bucket === "mercari-comprovantes" && /\/anuncios\//.test(a.path)) , "a foto e o comprovante passam pela mesma autorização de envio do Mercari");
+  ok(JSON.stringify(reg.ordem) === '["pedido","enviar_gom"]', `o set só é marcado como enviado DEPOIS de gravar o pedido (${JSON.stringify(reg.ordem)})`);
+  ok(chamadas(reg, "antisets_enviar_gom").length === 1 && chamadas(reg, "antisets_enviar_gom")[0].args.p_set === uuid(10), "marca o set certo como enviado à GOM");
+  ok(/foi enviado para a GOM/.test(await page.getByTestId("mc-antiset-sucesso").innerText()) && await page.getByTestId("mc-antiset-ir").getAttribute("href") === "/mercari/antisets", "a tela final avisa e leva de volta ao set");
+  ok(await page.evaluate(() => sessionStorage.getItem("anticeg_antiset_pedido")) === null, "o id guardado é apagado (um novo envio não repete o pedido)");
   await ctx.close();
-  const b = await nova({ sets: [completoDaAna(10)], falha: { antisets_enviar_gom: "nao_esta_completo" } });
-  await abrir(b.page, 10); await b.page.getByTestId("as-enviar-gom").click(); await espera(b.page);
-  ok(/todas as vagas/.test(await b.page.getByTestId("as-msg").innerText()), "se o set deixou de estar completo, a tela explica");
+}
+{
+  // o pedido já existe (a marcação falhou antes): não duplica, só termina de marcar o set
+  const { ctx, page, reg } = await nova({ caminho: "/mercari", guardado: uuid(10), jaPediu: true, sets: [completoDaAna(10)] });
+  await page.getByTestId("mc-antiset-msg").waitFor({ timeout: 8000 });
+  ok(/já foi enviado para a GOM/.test(await page.getByTestId("mc-antiset-msg").innerText()) && await page.getByTestId("mc-antiset-aviso").count() === 0, "pedido já gravado antes: avisa e NÃO preenche o item de novo");
+  ok(chamadas(reg, "antisets_enviar_gom").length >= 1 && reg.pedidos.length === 0, "termina a marcação do set sem gravar outro pedido");
+  ok(await page.evaluate(() => sessionStorage.getItem("anticeg_antiset_pedido")) === null, "e apaga o id guardado (o aviso não se repete nas próximas visitas)");
+  await ctx.close();
+}
+{
+  // a marcação do set falha depois de gravar o pedido: o pedido NÃO se perde e a pessoa é avisada
+  const { ctx, page, reg } = await nova({ caminho: "/mercari", guardado: uuid(10), sets: [completoDaAna(10)], falha: { antisets_enviar_gom: "erro_de_teste" } });
+  await page.getByTestId("mc-antiset-aviso").waitFor({ timeout: 8000 });
+  for (const c of await page.locator(".mc-check-item").all()) await c.click();
+  await page.locator("#mc-f-comp").setInputFiles({ name: "comprovante.png", mimeType: "image/png", buffer: JPEG }); await page.waitForTimeout(300);
+  await page.locator(".mc-btn-primary").click(); await page.getByTestId("mc-antiset-sucesso").waitFor({ timeout: 10000 });
+  ok(reg.pedidos.length === 1 && chamadas(reg, "antisets_enviar_gom").length === 2, "o pedido foi gravado e a marcação foi tentada 2 vezes");
+  ok(/não consegui marcar o set/.test(await page.getByTestId("mc-antiset-sucesso").innerText()), "a tela final explica o que aconteceu");
+  await ctx.close();
+}
+{
+  // set de outra pessoa, ainda aberto ou já enviado: o formulário não deixa pedir
+  for (const [rotulo, set, esperado] of [
+    ["set de outra pessoa", ot8(10, "DA CAROL", "carol", todas("x"), { set: { status: "completo", valor_jpy: 1000, cambio: 29.25 } }), /Não encontrei esse set entre os seus/],
+    ["set ainda aberto", ot8(10, "ABERTO", "ana", { 0: "ana", 1: "x" }, { set: { valor_jpy: 1000, cambio: 29.25 } }), /ainda não está completo/],
+    ["set que já tem pedido enviado", completoDaAna(10, { enviado_gom_em: h(30) }), /já foi enviado para a GOM/],
+  ]) {
+    const { ctx, page, reg } = await nova({ caminho: "/mercari", guardado: uuid(10), sets: [set] });
+    await page.getByTestId("mc-antiset-msg").waitFor({ timeout: 8000 });
+    ok(esperado.test(await page.getByTestId("mc-antiset-msg").innerText()) && await page.getByTestId("mc-antiset-aviso").count() === 0 && await page.locator(".mc-item-card input[type=url]").first().inputValue() === "", `${rotulo}: o formulário avisa e não preenche o item`);
+    ok(reg.pedidos.length === 0, `${rotulo}: nada é gravado`);
+    await ctx.close();
+  }
+  const { ctx, page } = await nova({ caminho: "/mercari", guardado: uuid(99), sets: [completoDaAna(10)] });
+  await page.getByTestId("mc-antiset-msg").waitFor({ timeout: 8000 });
+  ok(/Não encontrei esse set/.test(await page.getByTestId("mc-antiset-msg").innerText()), "id de set que não existe: avisa");
+  await ctx.close();
+}
+{
+  // sem id guardado, o formulário do Mercari é o de sempre
+  const { ctx, page } = await nova({ caminho: "/mercari", sets: [completoDaAna(10)] });
+  await page.locator(".mc-item-card").first().waitFor({ timeout: 8000 });
+  ok(await page.getByTestId("mc-antiset-aviso").count() === 0 && await page.getByTestId("mc-antiset-msg").count() === 0 && await page.locator(".mc-btn-add").count() === 1, "sem vir do antiSETS: formulário normal (com 'Adicionar outro item')");
+  await ctx.close();
+}
+{
+  // a foto do set não abre: usa a foto do anúncio no Mercari; se nenhuma vier, a pessoa anexa na mão
+  const quebrado = completoDaAna(10, { foto: `${UID}/quebrada.jpg` });
+  const a = await nova({ caminho: "/mercari", guardado: uuid(10), sets: [quebrado] });
+  await a.page.getByTestId("mc-antiset-aviso").waitFor({ timeout: 8000 }); await a.page.waitForTimeout(500);
+  ok(await a.page.locator(".mc-foto.ok img").count() === 1 && a.reg.fotosBuscadas.includes("m00000000010"), "foto do set fora do ar: usa a foto do anúncio no Mercari");
+  await a.ctx.close();
+  const b = await nova({ caminho: "/mercari", guardado: uuid(10), sets: [quebrado], semFotoMercari: ["m00000000010"] });
+  await b.page.getByTestId("mc-antiset-aviso").waitFor({ timeout: 8000 }); await b.page.waitForTimeout(500);
+  ok(await b.page.locator(".mc-foto.ok").count() === 0 && /Não consegui puxar a foto/.test(await b.page.locator(".mc-foto").innerText()), "nenhuma foto vem: a tela pede para anexar na mão");
+  for (const c of await b.page.locator(".mc-check-item").all()) await c.click();
+  await b.page.locator("#mc-f-comp").setInputFiles({ name: "comprovante.png", mimeType: "image/png", buffer: JPEG }); await b.page.waitForTimeout(300);
+  ok(await b.page.locator(".mc-btn-primary").isDisabled(), "…e o envio fica travado até ter a foto");
+  await b.page.locator("#mc-foto-1").setInputFiles({ name: "print.jpg", mimeType: "image/jpeg", buffer: JPEG }); await b.page.waitForTimeout(500);
+  ok(await b.page.locator(".mc-btn-primary").isEnabled(), "com a foto anexada na mão, libera");
   await b.ctx.close();
 }
 {
-  // a administradora (GOM): fila, devolver, encerrar
-  const enviado = (id, quando, extra = {}) => completoDaAna(id, { responsavel: "carol", meu: false, enviado_gom_em: quando, ...extra });
-  const A = { admin: true, usuario: { cog: "nandaverseo_c", twitter: "@nandaverseo_c", email: "dona@exemplo.com" } };
-  const mk = () => [enviado(20, h(30)), enviado(21, h(90)), ot8(22, "COMPLETO SEM ENVIO", "duda", todas("x"), { verQuem: true, set: { status: "completo" } }), ot8(23, "ABERTO", "lixie", { 0: "x" })];
-  const { ctx, page, reg, banco } = await nova({ ...A, sets: mk() });
-  ok(/Pedidos GOM \(2\)/.test(await page.getByTestId("as-aba-gom").innerText()), `a administradora vê a aba com a contagem da fila (${await page.getByTestId("as-aba-gom").innerText()})`);
-  await page.getByTestId("as-aba-gom").click();
-  await page.waitForTimeout(300);
-  ok(await page.getByTestId("as-aba-gom").getAttribute("aria-pressed") === "true" && /active/.test(await page.getByTestId("as-aba-gom").getAttribute("class")) && await page.getByTestId("as-aba-mural").getAttribute("aria-pressed") === "false", "a aba 'Pedidos GOM' fica marcada como ativa");
-  if (FOTOS) await page.screenshot({ path: `${FOTOS}/antisets-gom-fila-celular.png` });
-  ok(/Pedidos para a GOM \(2\)/i.test(await titulo(page)) && await cards(page).count() === 2, "a fila mostra só os sets com pedido enviado (o completo sem envio e o aberto ficam de fora)");
-  ok(/CLAIM TESTE/i.test(await cards(page).first().innerText()) && (await cards(page).first().getAttribute("data-set")) === uuid(21), "o pedido mais antigo vem primeiro");
-  await abrir(page, 21);
-  ok(/Pedido enviado para a GOM em/.test(await page.getByTestId("as-completo").innerText()) && /@bia_stay/.test(await page.getByTestId("as-vagas").innerText()), "a administradora vê o envio e quem reservou cada vaga");
-  ok(await page.getByTestId("as-enviar-gom").count() === 0 && await page.getByTestId("as-editar").count() === 0, "a administradora não envia nem edita em nome do responsável");
-  ok(await page.getByTestId("as-devolver").count() === 1 && await page.getByTestId("as-encerrar").count() === 1 && await page.getByTestId("as-copiar-resumo").count() === 1, "mas vê Devolver, Encerrar e Copiar resumo");
-  await page.getByTestId("as-devolver").click(); await espera(page);
-  ok(chamadas(reg, "antisets_desfazer_envio").length === 1 && chamadas(reg, "antisets_desfazer_envio")[0].args.p_set === uuid(21), "devolver chama a função da administradora");
-  await page.getByTestId("as-fechar").click();
-  ok(await cards(page).count() === 1 && /Pedidos GOM \(1\)/.test(await page.getByTestId("as-aba-gom").innerText()), "o pedido devolvido sai da fila");
-  await abrir(page, 20);
-  await page.getByTestId("as-encerrar").click(); await espera(page);
-  ok(chamadas(reg, "antisets_admin_status").length === 1 && chamadas(reg, "antisets_admin_status")[0].args.p_status === "encerrado", "encerrar (compra feita) chama o banco");
-  await page.getByTestId("as-fechar").click();
-  ok(await cards(page).count() === 0 && /Nenhum pedido aguardando a GOM/.test(await page.getByTestId("as-vazio").innerText()), "fila vazia: mensagem amigável");
+  // set antigo (sem ienes): o valor é digitado pela pessoa (continua sendo item do antiSETS)
+  const antigo = ot8(10, "SET ANTIGO", "ana", todas("bia_stay"), { verQuem: true, set: { status: "completo" } });
+  const { ctx, page } = await nova({ caminho: "/mercari", guardado: uuid(10), sets: [antigo] });
+  await page.getByTestId("mc-antiset-aviso").waitFor({ timeout: 8000 });
+  const jpy = page.locator(".mc-item-card input[type=number]").first();
+  ok(await jpy.getAttribute("readonly") === null && await jpy.inputValue() === "" && await page.getByTestId("mc-tag-antiset").count() === 1, "set antigo, sem ienes: a pessoa digita o valor (o resto vem pronto)");
   await ctx.close();
 }
 {
-  // a administradora também pode ser responsável por um set: envia o pedido dela e depois encerra (compra feita)
+  // "Meus pedidos" mostra a etiqueta antiSETS
+  const pedido = { id: 5, joiner_cog: "ana", joiner_nome: "Ana", status: "pendente", created_at: "2026-12-15T12:00:00Z", valor_jpy_total: 1000, valor_brl_total: 43.86, itens: [{ nome: "antiSETS · CLAIM TESTE", link: "https://jp.mercari.com/item/m00000000010", valor_jpy: 1000, valor_brl: 43.86, foto: "https://exemplo.test/f.jpg", antiset: uuid(10) }] };
+  const { ctx, page } = await nova({ caminho: "/mercari", pedidosDaAna: [pedido] });
+  await page.locator(".mc-tab-btn", { hasText: "Meus Pedidos" }).click(); await page.waitForTimeout(500);
+  ok(await page.locator(".mc-pedido-item .mc-tag-antiset").count() === 1, "em 'Meus Pedidos' o item aparece com a etiqueta antiSETS");
+  await ctx.close();
+}
+{
+  // a administradora (GOM): vê o envio e quem reservou cada vaga; devolve ou encerra; nada de fila dentro do antiSETS
+  const enviado = (id, quando, extra = {}) => completoDaAna(id, { responsavel: "carol", meu: false, enviado_gom_em: quando, ...extra });
+  const A = { admin: true, usuario: { cog: "nandaverseo_c", twitter: "@nandaverseo_c", email: "dona@exemplo.com" } };
+  const { ctx, page, reg } = await nova({ ...A, sets: [enviado(20, h(30)), ot8(22, "COMPLETO SEM ENVIO", "duda", todas("x"), { verQuem: true, set: { status: "completo" } })] });
+  ok(await page.getByTestId("as-aba-gom").count() === 0, "a administradora também não vê aba de fila (os pedidos chegam no painel do Mercari, com a etiqueta)");
+  await abrir(page, 20);
+  ok(/Pedido enviado para a GOM em/.test(await page.getByTestId("as-completo").innerText()) && /@bia_stay/.test(await page.getByTestId("as-vagas").innerText()), "a administradora vê o envio e quem reservou cada vaga");
+  ok(await page.getByTestId("as-enviar-gom").count() === 0 && await page.getByTestId("as-editar").count() === 0, "a administradora não envia nem edita em nome do responsável");
+  ok(await page.getByTestId("as-devolver").count() === 1 && await page.getByTestId("as-encerrar").count() === 1 && await page.getByTestId("as-copiar-resumo").count() === 0, "mas vê Devolver e Encerrar");
+  await page.getByTestId("as-devolver").click(); await espera(page);
+  ok(chamadas(reg, "antisets_desfazer_envio").length === 1 && chamadas(reg, "antisets_desfazer_envio")[0].args.p_set === uuid(20), "devolver chama a função da administradora");
+  ok(await page.getByTestId("as-devolver").count() === 0, "devolvido: o botão some (o set volta a ficar sem pedido enviado)");
+  await page.getByTestId("as-encerrar").click(); await espera(page);
+  ok(chamadas(reg, "antisets_admin_status").length === 1 && chamadas(reg, "antisets_admin_status")[0].args.p_status === "encerrado", "encerrar (compra feita) chama o banco");
+  await ctx.close();
+}
+{
+  // a administradora também pode ser responsável por um set: faz o pedido dela pelo mesmo formulário
   const dela = ot8(30, "CLAIM TESTE", "nandaverseo_c", todas("bia_stay"), { verQuem: true, set: { status: "completo", meu: true, valor_jpy: 1000, cambio: 29.25, total: 4386 } });
   dela.vagas[0].quem = "nandaverseo_c"; dela.vagas[0].minha = true;
-  const { ctx, page, reg } = await nova({ admin: true, usuario: { cog: "nandaverseo_c", twitter: "@nandaverseo_c", email: "dona@exemplo.com" }, sets: [dela] });
+  const { ctx, page } = await nova({ admin: true, usuario: { cog: "nandaverseo_c", twitter: "@nandaverseo_c", email: "dona@exemplo.com" }, sets: [dela] });
   ok(/Enviar pedido/.test(await cartao(page, 30).getByTestId("as-ver").innerText()), "o card do set completo da administradora oferece 'Enviar pedido'");
   await abrir(page, 30);
   ok(/Responsável e GOM/i.test(await page.getByTestId("as-dono").innerText()), "o painel mostra que ela é responsável e GOM");
   ok(await page.getByTestId("as-enviar-gom").count() === 1 && await page.getByTestId("as-encerrar").count() === 1, "ela vê Enviar pedido e Encerrar no próprio set");
   ok(await page.getByTestId("as-cancelar").count() + await page.getByTestId("as-admin-cancelar").count() === 1, "e só UM botão de cancelar (sem duplicar)");
-  await page.getByTestId("as-enviar-gom").click(); await espera(page);
-  ok(chamadas(reg, "antisets_enviar_gom").length === 1 && await page.getByTestId("as-devolver").count() === 1 && await page.getByTestId("as-enviar-gom").count() === 0, "enviou: agora aparece 'Devolver ao responsável' (e o botão de enviar some)");
-  await page.getByTestId("as-encerrar").click(); await espera(page);
-  ok(chamadas(reg, "antisets_admin_status").length === 1 && chamadas(reg, "antisets_admin_status")[0].args.p_set === uuid(30), "e ela encerra o próprio set");
+  await ctx.close();
+}
+
+// ── 9f) avisar quem deu claim ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+{
+  const { ctx, page, reg } = await nova({ usuario: { whatsapp: "(24) 99999-8888" }, sets: [completoDaAna(10), ot8(12, "SO COM A ANA", "ana", { 0: "ana" }, { set: { status: "completo" } })] });
+  await abrir(page, 10);
+  ok(await page.getByTestId("as-avisar").count() === 1 && /Avisar quem deu claim/.test(await page.getByTestId("as-avisar").innerText()), "a responsável vê 'Avisar quem deu claim' no set completo");
+  ok(/@bia_stay/.test(await page.getByTestId("as-aviso-dono").innerText()), "e a tela diz quem vai receber");
+  await page.getByTestId("as-avisar").click();
+  ok(await page.getByTestId("as-aviso-form").isVisible(), "abre o formulário do aviso");
+  ok(await page.getByTestId("as-aviso-nome").inputValue() === "Ana" && /99999-8888/.test(await page.getByTestId("as-aviso-fone").inputValue()), `nome e WhatsApp do perfil já vêm preenchidos (${await page.getByTestId("as-aviso-nome").inputValue()} / ${await page.getByTestId("as-aviso-fone").inputValue()})`);
+  ok(/Seu antiSET fechou! Entre em contato com a responsável Ana @ana no número \+55 \(24\) 99999-8888 para fazer o pagamento da sua parte\./.test(await page.getByTestId("as-aviso-previa").innerText()), "a prévia mostra a mensagem como as pessoas vão ver");
+  if (FOTOS) await page.screenshot({ path: `${FOTOS}/antisets-aviso-formulario-celular.png` });
+  await page.getByTestId("as-aviso-fone").fill("123"); await page.getByTestId("as-aviso-enviar").click(); await espera(page);
+  ok(/Confira o WhatsApp/.test(await page.getByTestId("as-msg").innerText()) && chamadas(reg, "antisets_avisar").length === 0, "WhatsApp inválido: avisa na tela e não chama o banco");
+  await page.getByTestId("as-aviso-fone").fill("(24) 99999-8888"); await page.getByTestId("as-aviso-nome").fill("Ana @ana"); await page.getByTestId("as-aviso-enviar").click(); await espera(page);
+  ok(/Confira o seu nome/.test(await page.getByTestId("as-msg").innerText()) && chamadas(reg, "antisets_avisar").length === 0, "nome com @: avisa na tela e não chama o banco");
+  await page.getByTestId("as-aviso-nome").fill("Ana S."); await page.getByTestId("as-aviso-enviar").click(); await espera(page);
+  const c = chamadas(reg, "antisets_avisar");
+  ok(c.length === 1 && c[0].args.p_set === uuid(10) && c[0].args.p_nome === "Ana S." && c[0].args.p_whatsapp === "5524999998888", `envia ao banco o nome e o número só com dígitos e o 55 (${JSON.stringify(c[0]?.args)})`);
+  ok(await page.getByTestId("as-aviso-form").count() === 0 && /Você avisou 1 pessoa/.test(await page.getByTestId("as-aviso-feito").innerText()) && /\+55 \(24\) 99999-8888/.test(await page.getByTestId("as-aviso-feito").innerText()), "depois de avisar: mostra que avisou e a mensagem enviada");
+  ok(/Corrigir o aviso/.test(await page.getByTestId("as-avisar").innerText()), "e deixa corrigir (o número, por exemplo)");
+  await page.getByTestId("as-avisar").click();
+  ok(await page.getByTestId("as-aviso-nome").inputValue() === "Ana S.", "ao corrigir, o formulário abre com o que já foi enviado");
+  await page.getByTestId("as-aviso-cancelar").click();
+  ok(await page.getByTestId("as-aviso-form").count() === 0, "Cancelar fecha o formulário sem enviar");
+  ok(await page.getByTestId("as-enviar-gom").count() === 1, "o aviso não impede de enviar o pedido (são ações separadas)");
+  await page.getByTestId("as-fechar").click();
+  await abrir(page, 12);
+  ok(await page.getByTestId("as-avisar").count() === 0, "set completo em que só a responsável tem vaga: ninguém para avisar, sem botão");
+  await ctx.close();
+}
+{
+  const { ctx, page, reg } = await nova({ sets: [completoDaAna(10)], falha: { antisets_avisar: "whatsapp_invalido" } });
+  await abrir(page, 10); await page.getByTestId("as-avisar").click();
+  await page.getByTestId("as-aviso-fone").fill("(24) 99999-8888"); await page.getByTestId("as-aviso-enviar").click(); await espera(page);
+  ok(/Confira o WhatsApp/.test(await page.getByTestId("as-msg").innerText()) && chamadas(reg, "antisets_avisar").length === 1, "se o banco recusar o número, a tela explica em português");
+  await ctx.close();
+}
+{
+  // quem deu claim: aviso no topo da página, no card e no set, com o "clique aqui" que abre o WhatsApp da responsável
+  const aviso = { em: h(20), nome: "Carol", whatsapp: "5524999998888" };
+  const dela = ot8(40, "SET DA CAROL", "carol", { 0: "carol", 1: "ana", 2: "duda", 3: "duda", 4: "duda", 5: "duda", 6: "duda", 7: "duda" }, { set: { status: "completo", aviso } });
+  const semAviso = ot8(41, "SEM AVISO AINDA", "duda", { 0: "duda", 1: "ana", 2: "x", 3: "x", 4: "x", 5: "x", 6: "x", 7: "x" }, { set: { status: "completo" } });
+  const encerrado = ot8(42, "JA ENCERRADO", "bia_stay", { 0: "bia_stay", 1: "ana", 2: "x", 3: "x", 4: "x", 5: "x", 6: "x", 7: "x" }, { set: { status: "encerrado", aviso } });
+  const { ctx, page } = await nova({ sets: [dela, semAviso, encerrado] });
+  ok(await page.getByTestId("as-avisos").count() === 1 && await page.locator('[data-testid="as-avisos"] li').count() === 1, "no topo da página aparece 1 aviso (só do set completo que tem aviso; encerrado e sem aviso ficam de fora)");
+  const txt = (await page.getByTestId("as-avisos").innerText()).replace(/\s+/g, " ");
+  ok(/SET DA CAROL/i.test(txt) && /Seu antiSET fechou! Entre em contato com a responsável Carol @carol no número \+55 \(24\) 99999-8888 para fazer o pagamento da sua parte\./.test(txt), `a mensagem pedida, com nome, @ e número (${txt.slice(0, 200)})`);
+  const href = await page.getByTestId("as-avisos-link").getAttribute("href");
+  ok(/^https:\/\/wa\.me\/5524999998888\?text=/.test(href) && /SET%20DA%20CAROL/.test(href) && /R%24%2040%2C00/.test(href), `'Clique aqui' abre o WhatsApp da responsável com a conversa começada (${href.slice(0, 90)}…)`);
+  ok(/Clique aqui/.test(await page.getByTestId("as-avisos-link").innerText()) && await page.getByTestId("as-avisos-link").getAttribute("target") === "_blank", "o link abre em outra aba");
+  ok(await page.getByTestId("as-card-aviso").count() === 1 && await cartao(page, 40).getByTestId("as-card-aviso").count() === 1, "o card do set também mostra que há aviso");
+  if (FOTOS) await page.screenshot({ path: `${FOTOS}/antisets-aviso-claim-celular.png` });
+  await abrir(page, 40);
+  ok(/Seu antiSET fechou!/.test(await page.getByTestId("as-aviso-claim").innerText()) && await page.getByTestId("as-aviso-link").getAttribute("href") === href, "dentro do set o aviso e o mesmo link aparecem");
+  ok(await page.getByTestId("as-avisar").count() === 0 && await page.getByTestId("as-enviar-gom").count() === 0, "quem deu claim não vê os botões da responsável");
+  await ctx.close();
+}
+{
+  // a administradora vê o aviso da responsável (moderação)
+  const aviso = { em: h(20), nome: "Carol", whatsapp: "5524999998888" };
+  const { ctx, page } = await nova({ admin: true, usuario: { cog: "nandaverseo_c", twitter: "@nandaverseo_c", email: "dona@exemplo.com" }, sets: [ot8(50, "CLAIM TESTE", "carol", { 0: "carol", 1: "bia_stay", 2: "bia_stay", 3: "bia_stay", 4: "bia_stay", 5: "bia_stay", 6: "bia_stay", 7: "bia_stay" }, { verQuem: true, set: { status: "completo", aviso } })] });
+  ok(await page.getByTestId("as-avisos").count() === 0, "a administradora não recebe o aviso no topo (ela não tem vaga)");
+  await abrir(page, 50);
+  ok(/Aviso da responsável enviado em/.test(await page.getByTestId("as-aviso-admin").innerText()) && /Carol/.test(await page.getByTestId("as-aviso-admin").innerText()), "mas vê, no set, o que a responsável enviou");
   await ctx.close();
 }
 
@@ -680,7 +841,7 @@ const completoDaAna = (id, extra = {}) => ot8(id, "CLAIM TESTE", "ana", todas("b
   const botao = page.getByTestId("mc-antisets");
   ok(await botao.count() === 1, "a caixinha Mercari tem o botão antiSETS");
   if (await botao.count()) {
-    await botao.click(); await page.waitForTimeout(800);
+    await botao.click(); await page.waitForURL(u => new URL(u).pathname === "/mercari/antisets", { timeout: 8000 }).catch(() => {}); await page.locator("h1").first().waitFor({ timeout: 8000 }).catch(() => {}); await page.waitForTimeout(300);
     ok(new URL(page.url()).pathname === "/mercari/antisets" && await page.locator("h1").count() > 0 && /anti\s*SETS/i.test(await page.locator("h1").first().innerText()), "o botão leva para /mercari/antisets");
   }
   await ctx.close();

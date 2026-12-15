@@ -15,6 +15,7 @@ import { AdminCoreia } from "./AdminCoreia.jsx";
 import { NaCoreiaPage, NaCoreiaOculta } from "./NaCoreia.jsx";
 import { CoolhuntingPage } from "./Coolhunting.jsx";
 import { AntiSetsPage } from "./AntiSets.jsx";
+import { prepararPedidoDoSet, marcarSetComoEnviado, limparSetDoPedido } from "./antisetsPedido.js";
 import { ANTISETS_CAMINHO } from "./antisetsDados.js";
 import { COOLHUNTING_CFG } from "./coolhuntingDados.js";
 import { CAMINHO_NA_COREIA, ehCaminho, NA_COREIA_SO_ADMIN, naCoreiaVisivel } from "./naCoreia.js";
@@ -14267,6 +14268,9 @@ function MercariTab({ user = null }) {
   const [pedidos, setPedidos] = useState(null);
   const [pedLoad, setPedLoad] = useState(false);
   const [pixCopied, setPixCopied] = useState(false);
+  const [antiset, setAntiset] = useState(null);         // set (do antiSETS) cujo pedido está sendo feito: o item já vem preenchido
+  const [antisetMsg, setAntisetMsg] = useState(null);   // { tipo: 'erro' | 'info', txt }
+  const [antisetMarcado, setAntisetMarcado] = useState(true);   // false = o pedido foi gravado, mas o set não conseguiu ser marcado como enviado
 
   const tmrRef  = useRef(null);
   const idRef   = useRef('');
@@ -14284,6 +14288,21 @@ function MercariTab({ user = null }) {
     loadPedidos(j);
   }, [contaLogada, user?.cog]);
   useEffect(() => { fxRef.current = fxVal; }, [fxVal]);
+  // veio do antiSETS ("Enviar pedido para a GOM"): o item chega pronto (link, valor e foto do set, com a etiqueta antiSETS) e a pessoa só confere
+  useEffect(() => {
+    if (!contaLogada) return undefined;
+    let vivo = true;
+    prepararPedidoDoSet(supabase, user.cog).then(r => {
+      if (!vivo || !r) return;
+      if (r.limpar) limparSetDoPedido();
+      if (r.erro) { setAntisetMsg({ tipo: 'erro', txt: r.erro }); return; }
+      if (r.jaEnviado) { setAntisetMsg({ tipo: 'info', txt: `O pedido do set “${r.set.nome}” já foi enviado para a GOM.` }); return; }
+      setAntiset(r.set);
+      setItems([{ id: 1, nome: r.item.nome, link: r.item.link, anuncio: r.item.anuncio, jpy: r.item.jpy, jpyTravado: r.item.jpyTravado, antiset: r.item.antiset, travado: true,
+        foto: r.item.foto, buscandoFoto: false, semFotoDoLink: !r.item.foto }]);
+    });
+    return () => { vivo = false; };
+  }, [contaLogada, user?.cog]);
 
   const calcBRL = (jpy) => { const s=jpy+100,f=Math.round(s*.08),c=s+f,p=Math.round(c*.08); return (c+p)*fxVal; };
   const fBRL = (v) => v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -14400,7 +14419,7 @@ function MercariTab({ user = null }) {
       }
       fotos.push(url);
     }
-    const itens=items.map((it,i)=>({foto:fotos[i],nome:it.nome.trim(),link:it.link.trim(),valor_jpy:it.jpy,valor_brl:parseFloat((it.jpy>0?(()=>{const s=it.jpy+100,f=Math.round(s*.08),c=s+f,p=Math.round(c*.08);return(c+p)*fxRef.current;})():0).toFixed(2))}));
+    const itens=items.map((it,i)=>({foto:fotos[i],nome:it.nome.trim(),link:it.link.trim(),valor_jpy:it.jpy,valor_brl:parseFloat((it.jpy>0?(()=>{const s=it.jpy+100,f=Math.round(s*.08),c=s+f,p=Math.round(c*.08);return(c+p)*fxRef.current;})():0).toFixed(2)),...(it.antiset?{antiset:it.antiset}:{})}));
     let totJ=0,totB=0; itens.forEach(it=>{totJ+=it.valor_jpy;totB+=it.valor_brl;});
     let comp=null;
     if(fileComp&&!semComp){
@@ -14417,6 +14436,7 @@ function MercariTab({ user = null }) {
     const comum={joiner_cog:j.cog,joiner_nome:j.nome||j.cog,taxa_cambio:fxRef.current,comprovante_url:comp,metodo_pagamento:'pix',id_transacao:idPix||null,status:'pendente'};
     const {error}=await supabase.from('mercari_pedidos').insert(linhasDaCompra(comum,itens,`${j.cog}-${Date.now()}`));
     if(error){setFormErr('Erro ao enviar. Tente novamente.');setSending(false);return;}
+    if(antiset){ setAntisetMarcado(await marcarSetComoEnviado(supabase,antiset.id)); limparSetDoPedido(); }
     const msg=encodeURIComponent(`Olá! Fiz meu pedido da Caixinha Mercari.\n\n${j.nome||j.cog} (@${j.cog})\n\n`+itens.map((it,i)=>`Item ${i+1}: ${it.nome||'—'}\n${it.link}\n¥${it.valor_jpy.toLocaleString('pt-BR')} → R$ ${fBRL(it.valor_brl)}`).join('\n\n')+`\n\nTotal: ¥${Math.round(totJ).toLocaleString('pt-BR')} · R$ ${fBRL(totB)}`+(comp?`\n\nComprovante: ${comp}`:'\n\nComprovante segue em anexo.'));
     setWaLink(`https://wa.me/${WA}?text=${msg}`);
     setDone(true); setSending(false);
@@ -14431,6 +14451,7 @@ function MercariTab({ user = null }) {
     setSemComp(false); setFileComp(null); setIdPix('');
     setChecks([false,false,false]);
     setFormErr(''); setDone(false); setPedidos(null);
+    setAntiset(null); setAntisetMsg(null); setAntisetMarcado(true);
     if(fileRef.current) fileRef.current.value='';
   };
 
@@ -14564,6 +14585,7 @@ function MercariTab({ user = null }) {
                                 {it.foto&&<FotoAnuncio foto={it.foto}/>}
                                 <div style={{minWidth:0}}>
                                   {it.cancelado&&<span className="mc-tag-cancelado">item cancelado</span>}
+                                  {it.antiset&&<span className="mc-tag-antiset">antiSETS</span>}
                                   {it.nome&&<div className="mc-pi-nome">{it.nome}</div>}
                                   {it.link&&<a className="mc-pi-link" href={it.link} target="_blank" rel="noopener noreferrer">{it.link}</a>}
                                 </div>
@@ -14610,28 +14632,40 @@ function MercariTab({ user = null }) {
 
             <div style={{height:22}}/>
 
+            {antisetMsg && (
+              <div className={`mc-antiset-box${antisetMsg.tipo==='erro'?' erro':''}`} role="status" data-testid="mc-antiset-msg">
+                {antisetMsg.txt} <a href={ANTISETS_CAMINHO}>Voltar ao antiSETS</a>
+              </div>
+            )}
+            {antiset && (
+              <div className="mc-antiset-box" role="status" data-testid="mc-antiset-aviso">
+                <strong>✦ Pedido do antiSET “{antiset.nome}”</strong><br/>
+                O item já veio preenchido (link, valor e foto do set). Confira, anexe o comprovante e envie. As pessoas que reservaram vaga pagam a parte delas a você.{' '}
+                <a href={ANTISETS_CAMINHO} onClick={()=>limparSetDoPedido()} data-testid="mc-antiset-voltar">Voltar ao antiSETS sem enviar</a>
+              </div>
+            )}
             <div className="mc-sec">Itens do pedido</div>
             <div className="mc-items-list">
               {items.map((it,idx)=>(
                 <div key={it.id} className="mc-item-card">
                   <div className="mc-item-num">
-                    <span>Item {idx+1}</span>
-                    <button className="mc-btn-rm" onClick={()=>rmIt(it.id)}>×</button>
+                    <span>Item {idx+1}{it.antiset&&<> <span className="mc-tag-antiset" data-testid="mc-tag-antiset">antiSETS</span></>}</span>
+                    {!it.travado&&<button className="mc-btn-rm" onClick={()=>rmIt(it.id)}>×</button>}
                   </div>
                   <div className="mc-item-row2">
                     <div className="mc-field">
                       <label>Nome do item</label>
-                      <input type="text" placeholder="ex: Photocard Felix" value={it.nome} onChange={e=>upIt(it.id,'nome',e.target.value)}/>
+                      <input type="text" placeholder="ex: Photocard Felix" value={it.nome} readOnly={!!it.travado} onChange={e=>upIt(it.id,'nome',e.target.value)}/>
                     </div>
                     <div className="mc-field">
                       <label>Link do Mercari *</label>
-                      <input type="url" placeholder="https://jp.mercari.com/item/..." value={it.link} onChange={e=>mudarLink(it.id,e.target.value)}/>
+                      <input type="url" placeholder="https://jp.mercari.com/item/..." value={it.link} readOnly={!!it.travado} onChange={e=>mudarLink(it.id,e.target.value)}/>
                     </div>
                   </div>
                   <div className="mc-price-row">
                     <div className="mc-field">
                       <label>Preço Mercari (¥) *</label>
-                      <input type="number" placeholder="ex: 3500" min="1" step="1" value={it.jpy||''} onChange={e=>upIt(it.id,'jpy',parseFloat(e.target.value)||0)}/>
+                      <input type="number" placeholder="ex: 3500" min="1" step="1" value={it.jpy||''} readOnly={!!it.jpyTravado} onChange={e=>upIt(it.id,'jpy',parseFloat(e.target.value)||0)}/>
                     </div>
                     <div className="mc-field">
                       <label>Calculadora (R$) <span style={{fontWeight:400,opacity:.5}}>incl. ¥100/link</span></label>
@@ -14663,7 +14697,7 @@ function MercariTab({ user = null }) {
               </div>
             )}
 
-            <button className="mc-btn-add" onClick={addIt}>＋ Adicionar outro item</button>
+            {!antiset&&<button className="mc-btn-add" onClick={addIt}>＋ Adicionar outro item</button>}
 
             <div className="mc-sec">Confirmações</div>
             {CTXT.map((txt,i)=>(
@@ -14728,6 +14762,14 @@ function MercariTab({ user = null }) {
             <div className="mc-success-icon">🎌</div>
             <div className="mc-success-title">Pedido enviado!</div>
             <div className="mc-success-sub">Sua solicitação foi recebida.<br/>A GOM vai verificar e entrar em contato para confirmar os valores.</div>
+            {antiset && (
+              <div className={`mc-antiset-box${antisetMarcado?'':' erro'}`} data-testid="mc-antiset-sucesso">
+                {antisetMarcado
+                  ? <>O pedido do set “{antiset.nome}” foi enviado para a GOM. Agora avise quem reservou vaga (no próprio set) de como pagar a parte de cada uma.</>
+                  : <>O pedido foi enviado, mas não consegui marcar o set como enviado. Abra o set no antiSETS e, se o botão de enviar ainda aparecer, abra o formulário de novo: o pedido não será duplicado.</>}{' '}
+                <a href={ANTISETS_CAMINHO} data-testid="mc-antiset-ir">Ir para o set</a>
+              </div>
+            )}
             <a href={waLink} target="_blank" rel="noopener noreferrer" className="mc-btn-wa">📲 Enviar comprovante pelo WhatsApp →</a>
             <button className="mc-btn-sec" style={{marginTop:10}} onClick={reset}>+ Fazer outro pedido</button>
           </div>
@@ -14943,6 +14985,7 @@ function AdminMercari({ pedidos = [], onUpdate, separarSozinho = false }) {
                   <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
                     <span style={{ fontSize:10, color:"rgba(245,240,232,.35)", fontFamily:"'DM Mono',monospace", fontWeight:700 }}>item {i+1}</span>
                     {it.cancelado && <span className="mc-tag-cancelado">cancelado</span>}
+                    {it.antiset && <span className="mc-tag-antiset" data-testid="mc-admin-tag-antiset">antiSETS</span>}
                     {it.nome && <span className="mc-admin-nome">{it.nome}</span>}
                     <span className="mc-admin-preco" style={{ fontSize:11, color:"var(--laranja)", fontFamily:"'DM Mono',monospace", fontWeight:700, marginLeft:"auto" }}>
                       ¥{(it.valor_jpy||0).toLocaleString("pt-BR")} → R$ {pf(it.valor_brl).toLocaleString("pt-BR",{minimumFractionDigits:2})}
@@ -29876,7 +29919,7 @@ function AppPrincipal() {
   if (ehCaminho(window.location.pathname, "/na-coreia/personal-shop")) return <ExigeContaAtiva><PersonalShopFormPage cabecalho={<CabecalhoSite usuario={user} ehAdmin={isAdminUser(user)} onlineUsers={onlineUsers} onSair={handleLogout} />} /></ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, "/na-coreia/winter-village-offline")) return <ExigeContaAtiva><SmolMerchFormPage pixKey={PIX_KEY} cfg={WINTER_VILLAGE_CFG} produtos={WINTER_VILLAGE_PRODUTOS} fotoDe={fotoWv} /></ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, "/na-coreia/pocamarket")) return <ExigeContaAtiva><PocamarketFormPage cabecalho={<CabecalhoSite usuario={user} ehAdmin={isAdminUser(user)} onlineUsers={onlineUsers} onSair={handleLogout} />} /></ExigeContaAtiva>;
-  if (ehCaminho(window.location.pathname, ANTISETS_CAMINHO)) return <ExigeContaAtiva><AntiSetsPage ehAdmin={isAdminUser(user)} cabecalho={<CabecalhoSite usuario={user} ehAdmin={isAdminUser(user)} onlineUsers={onlineUsers} onSair={handleLogout} />} /></ExigeContaAtiva>;
+  if (ehCaminho(window.location.pathname, ANTISETS_CAMINHO)) return <ExigeContaAtiva><AntiSetsPage ehAdmin={isAdminUser(user)} perfil={{ nome: user?.nome_site || String(user?.nome || "").split(" ")[0], whatsapp: user?.whatsapp || "" }} cabecalho={<CabecalhoSite usuario={user} ehAdmin={isAdminUser(user)} onlineUsers={onlineUsers} onSair={handleLogout} />} /></ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, COOLHUNTING_CFG.caminho)) return <ExigeContaAtiva><CoolhuntingPage meuCog={user?.cog} ehAdmin={isAdminUser(user)} cabecalho={<CabecalhoSite usuario={user} ehAdmin={isAdminUser(user)} onlineUsers={onlineUsers} onSair={handleLogout} />} /></ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, "/wrapped")) return <ExigeContaAtiva><Suspense fallback={null}><WrappedPage carregarBadges={badgesParaWrapped} /></Suspense></ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, CAMINHO_NA_COREIA)) {

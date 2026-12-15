@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  ienesDoTexto, contaDosIenes, ienes, abasDoUsuario, aguardaGom, podeEnviarGom, resumoDoPedido, dataCurta, centavosDoTexto, dividirIgual, linkDoMercari, conferirSet, filtrarSets, ofertaDoSet, situacaoDoSet, somaDasVagas, mensagemDoErro, reais, quandoFoi, listaDeSets, MEMBROS, ICONES,
+  ienesDoTexto, contaDosIenes, ienes, ABAS, podeEnviarGom, dataCurta, itemDoPedido, whatsappDoTexto, telefoneBonito, nomeDoAviso, podeAvisar, quemRecebe, avisoParaMim, mensagemDoAviso, linkDoWhatsapp, CHAVE_PEDIDO_DO_SET, centavosDoTexto, dividirIgual, linkDoMercari, conferirSet, filtrarSets, ofertaDoSet, situacaoDoSet, somaDasVagas, mensagemDoErro, reais, quandoFoi, listaDeSets, MEMBROS, ICONES,
 } from "../src/antisetsDados.js";
 
 test("centavosDoTexto entende o jeito brasileiro de digitar", () => {
@@ -209,46 +209,105 @@ test("podeEnviarGom: só o responsável, só com o set completo e ainda não env
   assert.equal(podeEnviarGom({ ...fechado(), vagas: oito([2]).map(([n, r], i) => ({ ordem: i, nome: n, valor: 4000, reservada: !!r })) }), false, "com vaga livre (mesmo se o status vier errado)");
 });
 
-test("aguardaGom e a situação 'Enviado à GOM'", () => {
-  assert.equal(aguardaGom(fechado()), false);
-  assert.equal(aguardaGom(fechado({ enviado_gom_em: "2026-12-15T21:40:00Z" })), true);
-  assert.equal(aguardaGom(fechado({ enviado_gom_em: "2026-12-15T21:40:00Z", status: "encerrado" })), false, "encerrado sai da fila");
+test("a situação 'Enviado à GOM' aparece depois que o pedido é feito no formulário do Mercari", () => {
   assert.deepEqual(situacaoDoSet(fechado()), { id: "completo", rotulo: "Completo" });
   assert.deepEqual(situacaoDoSet(fechado({ enviado_gom_em: "2026-12-15T21:40:00Z" })), { id: "enviado", rotulo: "Enviado à GOM" });
-});
-
-test("a aba 'Pedidos GOM' só existe para a administradora e mostra a fila do mais antigo para o mais novo", () => {
-  assert.deepEqual(abasDoUsuario(false).map(a => a[0]), ["mural", "meus", "favoritos"]);
-  assert.deepEqual(abasDoUsuario(true).map(a => a[0]), ["mural", "meus", "favoritos", "gom"]);
-  const a = fechado({ id: "a", enviado_gom_em: "2026-12-15T22:00:00Z" });
-  const b = fechado({ id: "b", enviado_gom_em: "2026-12-15T20:00:00Z" });
-  const c = fechado({ id: "c" });                                                       // completo, mas o responsável ainda não enviou
-  const d = fechado({ id: "d", enviado_gom_em: "2026-12-15T21:00:00Z", status: "encerrado" });   // compra feita
-  const e = set("e", "aberto", oito([1]), {});
-  assert.deepEqual(filtrarSets([a, b, c, d, e], { aba: "gom" }).map(x => x.id), ["b", "a"]);
-  assert.deepEqual(filtrarSets([a, b, c, d, e], { aba: "mural" }).map(x => x.id), ["a", "b", "c", "d", "e"], "o mural não é reordenado");
-});
-
-test("resumoDoPedido: texto para a GOM com o link, o valor e quem reservou cada vaga", () => {
-  const s = set("r", "HOP · Soundwave", MEMBROS.map((m, i) => [m, true]), { status: "completo", responsavel: "ana", anuncio: "m00000000001", valor_jpy: 1000, cambio: 29.25, total: 4386, enviado_gom_em: "2026-12-15T21:40:00Z" });
-  s.vagas.forEach((v, i) => { v.quem = i === 0 ? "bia" : "ana"; v.valor = i < 2 ? 549 : 548; });
-  const t = resumoDoPedido(s);
-  assert.match(t, /^antiSETS · pedido para a GOM\n/);
-  assert.match(t, /Set: HOP · Soundwave \(OT8\)/);
-  assert.match(t, /Responsável: @ana/);
-  assert.match(t, /Anúncio: https:\/\/jp\.mercari\.com\/item\/m00000000001\n/);
-  assert.match(t, /Valor: ¥ 1\.000 no anúncio \+ taxas = ¥ 1\.283 → R\$ 43,86 \(R\$ 1 = ¥ 29,25\)/);
-  assert.match(t, /- Bang Chan — @bia — R\$ 5,49\n- Lee Know — @ana — R\$ 5,49\n- Changbin — @ana — R\$ 5,48/);
-  assert.match(t, /Enviado em: \d\d\/\d\d, \d\d:\d\d$/);
-  assert.ok(!t.includes("\u00a0"), "sem espaço não separável (cola bem em qualquer lugar)");
-  const antigo = resumoDoPedido(set("o", "Antigo", oito([]), { responsavel: "bia", anuncio: "m00000000002", total: 32000 }));
-  assert.match(antigo, /Valor: R\$ 320,00\n/, "set antigo (sem ienes): só o total");
-  assert.match(antigo, /— reservada —/, "sem o @ de quem reservou (outra pessoa vendo), diz só 'reservada'");
   assert.equal(dataCurta("lixo"), "");
 });
 
-test("mensagens do envio para a GOM", () => {
+test("sem fila da GOM dentro do antiSETS: as abas são só mural, meus sets e favoritos", () => {
+  assert.deepEqual(ABAS.map(a => a[0]), ["mural", "meus", "favoritos"]);
+  const a = fechado({ id: "a", enviado_gom_em: "2026-12-15T22:00:00Z" });
+  const b = fechado({ id: "b" });
+  assert.deepEqual(filtrarSets([a, b], { aba: "mural" }).map(x => x.id), ["a", "b"], "o mural não é reordenado");
+});
+
+test("itemDoPedido: o item que o formulário do Mercari recebe (link, valor em ienes e a etiqueta antiSETS)", () => {
+  const s = fechado({ id: "11111111-1111-4111-8111-111111111111", nome: "  HOP ·  Soundwave ", anuncio: "m00000000001", valor_jpy: 8000 });
+  assert.deepEqual(itemDoPedido(s), { nome: "antiSETS · HOP · Soundwave", link: "https://jp.mercari.com/item/m00000000001", anuncio: "m00000000001", jpy: 8000, jpyTravado: true, antiset: s.id });
+  const antigo = itemDoPedido(fechado({ valor_jpy: null }));
+  assert.equal(antigo.jpy, 0, "set antigo (sem ienes): a pessoa digita o valor");
+  assert.equal(antigo.jpyTravado, false);
+  assert.ok(itemDoPedido(fechado({ nome: "x".repeat(200) })).nome.length <= 120, "nome com limite");
+  assert.equal(CHAVE_PEDIDO_DO_SET, "anticeg_antiset_pedido");
+});
+
+// ── aviso da responsável para quem deu claim ───────────────────────────────────────────────────────────────────────────
+const comClaims = (extra = {}) => {
+  const s = fechado({ meu: true, ...extra });
+  s.vagas[0].minha = true; s.vagas[0].quem = "ana";                  // a responsável
+  s.vagas[1].quem = "bia"; s.vagas[2].quem = "bia"; s.vagas[3].quem = "duda";
+  for (let i = 4; i < 8; i++) s.vagas[i].quem = "eva";
+  return s;
+};
+const aviso = { em: "2026-12-15T21:40:00Z", nome: "Ana", whatsapp: "5524999998888" };
+
+test("whatsappDoTexto: DDD + número ganha o 55; aceita +55, espaços e traços; recusa o que não é número", () => {
+  assert.equal(whatsappDoTexto("(24) 99999-8888"), "5524999998888");
+  assert.equal(whatsappDoTexto("24 3333-4444"), "552433334444", "fixo (10 dígitos)");
+  assert.equal(whatsappDoTexto("+55 24 99999-8888"), "5524999998888");
+  assert.equal(whatsappDoTexto("5524999998888"), "5524999998888");
+  assert.equal(whatsappDoTexto("+351 912 345 678"), "351912345678", "outro país, com o código");
+  for (const ruim of ["", null, undefined, "abc", "12345", "999999999", "9".repeat(16)]) assert.equal(whatsappDoTexto(ruim), null, String(ruim));
+});
+
+test("telefoneBonito", () => {
+  assert.equal(telefoneBonito("5524999998888"), "+55 (24) 99999-8888");
+  assert.equal(telefoneBonito("552433334444"), "+55 (24) 3333-4444");
+  assert.equal(telefoneBonito("351912345678"), "+351912345678");
+  assert.equal(telefoneBonito(""), "");
+  assert.equal(telefoneBonito(null), "");
+});
+
+test("nomeDoAviso: 1 a 60 letras, sem @ / \\ < > (igual ao banco)", () => {
+  assert.equal(nomeDoAviso("  Ana   Souza "), "Ana Souza");
+  for (const ruim of ["", "   ", null, "a@b", "http://x", "a\\b", "<b>x</b>", "A".repeat(61)]) assert.equal(nomeDoAviso(ruim), "", String(ruim));
+  assert.equal(nomeDoAviso("A".repeat(60)).length, 60);
+});
+
+test("podeAvisar: só a responsável, só com o set completo e com claim de outra pessoa", () => {
+  assert.equal(podeAvisar(comClaims()), true);
+  assert.equal(podeAvisar(comClaims({ meu: false })), false, "outra pessoa não");
+  assert.equal(podeAvisar(comClaims({ status: "aberto" })), false);
+  assert.equal(podeAvisar(comClaims({ status: "encerrado" })), false);
+  const sozinha = comClaims(); sozinha.vagas.forEach(v => { v.minha = true; });
+  assert.equal(podeAvisar(sozinha), false, "ninguém para avisar");
+  const livre = comClaims(); livre.vagas[7].reservada = false;
+  assert.equal(podeAvisar(livre), false, "ainda tem vaga livre");
+  assert.equal(podeEnviarGom(comClaims()), true, "e continua podendo fazer o pedido");
+});
+
+test("quemRecebe: as outras contas com vaga, sem repetir e sem a responsável", () => {
+  assert.deepEqual(quemRecebe(comClaims()), ["bia", "duda", "eva"]);
+  assert.deepEqual(quemRecebe(fechado()), [], "sem @ visível não há lista");
+});
+
+test("avisoParaMim: quem tem vaga num set completo com aviso (e não é a responsável)", () => {
+  const meu = comClaims({ meu: false, aviso }); meu.vagas[0].minha = false; meu.vagas[3].minha = true;
+  assert.equal(avisoParaMim(meu), true);
+  assert.equal(avisoParaMim({ ...meu, aviso: null }), false, "sem aviso");
+  assert.equal(avisoParaMim({ ...meu, status: "encerrado" }), false, "set encerrado: já pagou, o aviso sai");
+  assert.equal(avisoParaMim({ ...meu, meu: true }), false, "a própria responsável não recebe");
+  const semVaga = comClaims({ meu: false, aviso }); semVaga.vagas.forEach(v => { v.minha = false; });
+  assert.equal(avisoParaMim(semVaga), false, "sem vaga no set");
+});
+
+test("mensagemDoAviso e o 'clique aqui' (WhatsApp da responsável com a conversa já começada)", () => {
+  const s = comClaims({ meu: false, aviso, nome: "HOP · Soundwave", responsavel: "ana" }); s.vagas[0].minha = false; s.vagas[3].minha = true; s.vagas[3].valor = 4000;
+  assert.equal(mensagemDoAviso(s), "Seu antiSET fechou! Entre em contato com a responsável Ana @ana no número +55 (24) 99999-8888 para fazer o pagamento da sua parte.");
+  const url = new URL(linkDoWhatsapp(s));
+  assert.equal(url.origin + url.pathname, "https://wa.me/5524999998888");
+  const texto = url.searchParams.get("text");
+  assert.match(texto, /^Oi, Ana! Sou do antiSET “HOP · Soundwave” e vim combinar o pagamento da minha parte \(R\$ 40,00\)\.$/);
+  assert.ok(!texto.includes("\u00a0"), "sem espaço não separável");
+});
+
+test("mensagens do envio e do aviso", () => {
   assert.match(mensagemDoErro({ message: "nao_esta_completo" }), /todas as vagas/);
   assert.match(mensagemDoErro({ message: "ja_enviado" }), /já foi enviado para a GOM/);
   assert.match(mensagemDoErro({ message: "nao_enviado" }), /não tem pedido/);
+  assert.match(mensagemDoErro({ message: "nome_invalido" }), /nome do set/, "no formulário do set");
+  assert.match(mensagemDoErro({ message: "nome_invalido" }, "aviso"), /seu nome/);
+  assert.match(mensagemDoErro({ message: "whatsapp_invalido" }, "aviso"), /DDD/);
+  assert.match(mensagemDoErro({ message: "sem_claims" }, "aviso"), /Ninguém além de você/);
 });
