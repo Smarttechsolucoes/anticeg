@@ -1,6 +1,7 @@
 // Teste de navegador do antiSETS (/mercari/antisets). API SIMULADA (Playwright): NÃO toca no Supabase real, nada é gravado.
 // As regras de verdade (só o responsável edita, vaga nunca vai para duas pessoas, centavos) são do banco e estão em tests/sql/antisets.mjs;
-// aqui se confere a TELA: cabeçalho do site, filtros, quem vê qual botão, o que é enviado ao banco e como cada recusa aparece.
+// aqui se confere a TELA: cabeçalho do site, filtros, quem vê qual botão, o que é enviado ao banco e como cada recusa aparece, a conversão de ienes
+// (igual à calculadora da Caixinha Mercari) e a foto do anúncio (busca sozinha, anexo manual, envio ao Storage).
 // Uso: node tests/antisets.e2e.mjs [pasta-para-fotos]
 import { chromium } from "playwright";
 import { createServer } from "vite";
@@ -29,8 +30,9 @@ const variado = (id, nome, resp, linhas, extra = {}) => ({
   vagas: linhas.map(([n, v, quem], i) => ({ ordem: i, nome: n, valor: v, reservada: !!quem, minha: quem === "ana", quem: quem && (extra.verQuem || quem === "ana") ? quem : null })), ...extra.set,
 });
 const fixtures = () => [
-  ot8(1, "HOP · Soundwave LD", "bia_stay", { 0: "x", 3: "x", 4: "x", 5: "x", 6: "x", 7: "x" }),                       // livres: Lee Know, Changbin (2)
-  ot8(2, "ATE · Makestar POB", "carol", { 1: "x", 2: "x", 3: "x", 6: "x" }, { set: { favorito: true } }),            // livres: Bang Chan, Han, Felix, I.N (4)
+  ot8(1, "HOP · Soundwave LD", "bia_stay", { 0: "x", 3: "x", 4: "x", 5: "x", 6: "x", 7: "x" }, { set: { valor_jpy: 8000, cambio: 29.25, total: 32301, foto: "uid-da-bia/capa1.jpg" } }),   // livres: Lee Know, Changbin (2)
+  ot8(2, "ATE · Makestar POB", "carol", { 1: "x", 2: "x", 3: "x", 6: "x" }, { set: { favorito: true, foto: "uid-da-carol/quebrada.jpg" } }),            // livres: Bang Chan, Han, Felix, I.N (4); a foto não abre
+
   ot8(3, "KARMA · Lucky Draw", "duda", Object.fromEntries(MEMBROS.map((_, i) => [i, "x"])), { set: { status: "completo" } }),
   ot8(4, "DO IT · FANS Shop", "ana", { 0: "bia_stay", 6: "ana" }, { verQuem: true }),                                   // livres: 6; a bia_stay tem uma vaga
   variado(5, "Variado da Ana", "ana", [["Han + Felix", 10000, "ana"], ["Lee Know A", 5050, null], ["Lote extra", 4950, null]]),   // ninguém além dela: pode cancelar
@@ -40,6 +42,15 @@ const fixtures = () => [
 const servidor = await createServer({ server: { port: PORTA, strictPort: true }, logLevel: "error" });
 await servidor.listen();
 const browser = await chromium.launch();
+// uma foto JPEG de verdade (300×200), feita no próprio navegador, para o "Mercari" simulado devolver
+const JPEG = await (async () => {
+  const pg = await browser.newPage();
+  const b64 = await pg.evaluate(() => { const c = document.createElement("canvas"); c.width = 300; c.height = 200; const x = c.getContext("2d");
+    const g = x.createLinearGradient(0, 0, 300, 200); g.addColorStop(0, "#FF5C1A"); g.addColorStop(1, "#C9A8F0"); x.fillStyle = g; x.fillRect(0, 0, 300, 200);
+    x.fillStyle = "#1B1030"; x.font = "bold 40px sans-serif"; x.fillText("SET", 100, 115); return c.toDataURL("image/jpeg", 0.85).split(",")[1]; });
+  await pg.close(); return Buffer.from(b64, "base64");
+})();
+const CORS = { "access-control-allow-origin": "*" };
 
 async function nova(cen = {}) {
   const usuario = { ...ANA, ...(cen.usuario || {}) };
@@ -51,7 +62,7 @@ async function nova(cen = {}) {
     localStorage.setItem(`sb-${ref}-auth-token`, JSON.stringify(s));
   }, [usuario, REF, sessao(), Date.now()]);
   const banco = { sets: (cen.sets ?? fixtures()).map(s => JSON.parse(JSON.stringify(s))), muralFora: !!cen.muralFora };
-  const reg = { rpcs: [], escritas: [] };
+  const reg = { rpcs: [], escritas: [], uploads: [], fotosBuscadas: [] };
   const falha = cen.falha || {};
   let novoId = 100;
   await ctx.route("**/*", async route => {
@@ -59,6 +70,19 @@ async function nova(cen = {}) {
     if (u.startsWith(`http://localhost:${PORTA}`)) return route.continue();
     const json = (status, body, extra = {}) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body), headers: { "access-control-allow-origin": "*", ...extra } });
     if (FOTOS && /fonts\.(googleapis|gstatic)\.com/.test(u)) return route.continue();   // só para as fotos saírem com as fontes certas
+    if (u.includes("static.mercdn.net")) {   // a foto do anúncio no Mercari (simulada)
+      const id = /photos\/(m\d{11})_1/.exec(u)?.[1];
+      reg.fotosBuscadas.push(id);
+      if ((cen.semFotoMercari || []).includes(id)) return route.fulfill({ status: 403, body: "", headers: CORS });
+      return route.fulfill({ status: 200, contentType: "image/jpeg", body: JPEG, headers: CORS });
+    }
+    if (u.includes("/storage/v1/object/public/antisets-fotos/")) return /quebrada/.test(u) ? route.fulfill({ status: 404, body: "", headers: CORS }) : route.fulfill({ status: 200, contentType: "image/jpeg", body: JPEG, headers: CORS });
+    if (u.includes("/storage/v1/object/antisets-fotos/") && m === "POST") {   // envio da foto do set ao Storage (simulado)
+      if (cen.falhaUpload) return json(500, { statusCode: "500", error: "Internal", message: "erro" });
+      const caminho = decodeURIComponent(new URL(u).pathname.split("/storage/v1/object/antisets-fotos/")[1]);
+      reg.uploads.push({ caminho, bytes: req.postDataBuffer()?.length || 0, tipo: req.headers()["content-type"] || "" });
+      return json(200, { Key: `antisets-fotos/${caminho}`, Id: "u1" });
+    }
     if (!u.includes("supabase.co")) return route.fulfill({ status: 204, body: "" });
     if (m === "OPTIONS") return route.fulfill({ status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" } });
     const objeto = (req.headers()["accept"] || "").includes("pgrst.object");
@@ -84,6 +108,8 @@ async function nova(cen = {}) {
       if (nome === "antisets_admin_status") { if (args.p_status === "cancelado") banco.sets = banco.sets.filter(x => x.id !== args.p_set); else s.status = args.p_status; return json(200, null); }
       if (nome === "antisets_editar") {
         s.nome = args.p_nome; s.tema = args.p_tema; s.anuncio = args.p_anuncio; s.total = args.p_total_centavos;
+        if (args.p_valor_jpy) { s.valor_jpy = args.p_valor_jpy; s.cambio = args.p_cambio; }
+        if (args.p_foto) s.foto = args.p_foto;
         if (args.p_vagas) args.p_vagas.forEach((v, i) => { s.vagas[i].nome = v.nome; s.vagas[i].valor = v.valor_centavos; });
         return json(200, null);
       }
@@ -92,7 +118,8 @@ async function nova(cen = {}) {
         const vagas = args.p_tipo === "ot8"
           ? MEMBROS.map((mm, i) => ({ ordem: i, nome: mm, valor: Math.floor(args.p_total_centavos / 8) + (i < args.p_total_centavos % 8 ? 1 : 0), reservada: args.p_minhas.includes(i), minha: args.p_minhas.includes(i), quem: args.p_minhas.includes(i) ? "ana" : null }))
           : args.p_vagas.map((v, i) => ({ ordem: i, nome: v.nome, valor: v.valor_centavos, reservada: args.p_minhas.includes(i), minha: args.p_minhas.includes(i), quem: args.p_minhas.includes(i) ? "ana" : null }));
-        banco.sets.unshift({ id, responsavel: "ana", nome: args.p_nome, anuncio: args.p_anuncio, tipo: args.p_tipo, total: args.p_total_centavos, tema: args.p_tema, status: "aberto", criado: new Date().toISOString(), meu: true, favorito: false, vagas });
+        banco.sets.unshift({ id, responsavel: "ana", nome: args.p_nome, anuncio: args.p_anuncio, tipo: args.p_tipo, total: args.p_total_centavos, tema: args.p_tema, status: "aberto", criado: new Date().toISOString(), meu: true, favorito: false,
+          valor_jpy: args.p_valor_jpy, cambio: args.p_cambio, foto: args.p_foto, vagas });
         return json(200, id);
       }
     }
@@ -113,6 +140,8 @@ const titulo = async page => (await page.getByTestId("as-titulo-lista").innerTex
 const abrir = async (page, n) => { await cartao(page, n).getByTestId("as-ver").click(); await page.getByTestId("as-detalhe").waitFor(); };
 const chamadas = (reg, nome) => reg.rpcs.filter(r => r.nome === nome);
 const espera = page => page.waitForTimeout(350);
+const fotoPronta = page => page.locator('[data-testid="as-f-foto"][data-estado="ok"]').waitFor({ timeout: 6000 });
+const estadoFoto = page => page.getByTestId("as-f-foto").getAttribute("data-estado");
 
 // ── 1) a página abre em /mercari/antisets, com o cabeçalho real do site ─────────────────────────────────────────────────
 {
@@ -126,6 +155,14 @@ const espera = page => page.waitForTimeout(350);
   ok(/HOP · Soundwave LD/i.test(await cartao(page, 1).innerText()) && /@bia_stay/i.test(await cartao(page, 1).innerText()), "cartão mostra o nome e o @ do responsável");
   ok(/2\/8 claims|6\/8 claims/.test(await cartao(page, 1).innerText()) && /Restam 2/.test(await cartao(page, 1).innerText()), "cartão mostra o progresso e as vagas que restam");
   ok(/R\$\s40,00/.test(await cartao(page, 1).innerText()), "cartão mostra o preço da vaga");
+  ok(/¥\s8\.000 \+ taxas · R\$\s323,01 no total/.test(await cartao(page, 1).getByTestId("as-preco-set").innerText()), `cartão com ienes mostra o valor do anúncio e o total (${await cartao(page, 1).getByTestId("as-preco-set").innerText()})`);
+  { const t = await cartao(page, 3).getByTestId("as-preco-set").innerText(); ok(/R\$\s320,00 no total/.test(t) && !/¥/.test(t), `set antigo (sem ienes) mostra só o total (${t})`); }
+  await page.waitForTimeout(400);
+  const img1 = cartao(page, 1).getByTestId("as-foto");
+  ok(await img1.count() === 1 && /\/storage\/v1\/object\/public\/antisets-fotos\/uid-da-bia\/capa1\.jpg$/.test(await img1.getAttribute("src")) && await img1.evaluate(e => e.naturalWidth > 0), "o card com foto mostra a foto do anúncio (endereço público do bucket antisets-fotos)");
+  ok(await cartao(page, 1).locator(".as-arte").count() === 0, "…no lugar da arte dos quadradinhos");
+  ok(await cartao(page, 3).getByTestId("as-foto").count() === 0 && await cartao(page, 3).locator(".as-arte").count() === 1, "set antigo, sem foto, continua com a arte dos quadradinhos");
+  ok(await cartao(page, 2).getByTestId("as-foto").count() === 0 && await cartao(page, 2).locator(".as-arte").count() === 1, "foto que não abre: o card volta para a arte (sem imagem quebrada)");
   ok(/Completo/.test(await cartao(page, 3).innerText()) && /Fechado/.test(await cartao(page, 3).innerText()), "set completo aparece como completo/fechado");
   ok(/você/i.test(await cartao(page, 4).innerText()), "o meu set é marcado como 'você'");
   const fundo = await page.locator(".nc").evaluate(e => getComputedStyle(e).backgroundColor);
@@ -241,17 +278,20 @@ const espera = page => page.waitForTimeout(350);
   await page.getByTestId("as-editar").click();
   await page.getByTestId("as-form").waitFor();
   ok(/Editar set/.test(await page.locator("#as-form-t").innerText()) && await page.getByTestId("as-tipo-ot8").count() === 0, "formulário de edição (sem trocar o tipo)");
-  ok(await page.getByTestId("as-f-link").inputValue() === "https://jp.mercari.com/item/m00000000005" && await page.getByTestId("as-f-nome").inputValue() === "Variado da Ana" && await page.getByTestId("as-f-total").inputValue() === "200,00", "campos já vêm preenchidos");
+  ok(await page.getByTestId("as-f-link").inputValue() === "https://jp.mercari.com/item/m00000000005" && await page.getByTestId("as-f-nome").inputValue() === "Variado da Ana" && await page.getByTestId("as-f-ienes").inputValue() === "", "campos já vêm preenchidos (set antigo: sem ienes)");
+  ok(/criado antes da conversão em ienes: deixe vazio para manter R\$\s200,00/.test(await page.locator(".as-nota-ienes").innerText()), "set antigo: o formulário explica que dá para manter o total ou digitar os ienes");
   ok(await page.getByTestId("as-l-nome").count() === 3 && await page.getByTestId("as-l-meu").count() === 0 && await page.getByTestId("as-l-add").count() === 0, "edição: 3 linhas, sem marcar 'meu' e sem acrescentar linha");
   await page.getByTestId("as-f-nome").fill("Variado editado");
   await page.getByTestId("as-l-valor").nth(1).fill("40,50");
   ok(/Falta distribuir R\$\s10,00/.test(await page.getByTestId("as-calc").innerText()) && await page.getByTestId("as-f-enviar").isDisabled(), "soma errada: avisa quanto falta e trava o botão");
   await page.getByTestId("as-l-valor").nth(2).fill("59,50");
-  ok(/Total conferido/.test(await page.getByTestId("as-calc").innerText()) && await page.getByTestId("as-f-enviar").isEnabled(), "soma conferida: botão liberado");
+  ok(/Total conferido/.test(await page.getByTestId("as-calc").innerText()) && await page.getByTestId("as-f-enviar").isEnabled(), "soma conferida: botão liberado (sem pedir foto nova: o link é o mesmo)");
+  await fotoPronta(page);
   await page.getByTestId("as-f-enviar").click(); await espera(page);
   const c = chamadas(reg, "antisets_editar");
   ok(c.length === 1 && c[0].args.p_set === uuid(5) && c[0].args.p_nome === "Variado editado" && c[0].args.p_anuncio === "m00000000005" && c[0].args.p_total_centavos === 20000
-    && JSON.stringify(c[0].args.p_vagas.map(v => v.valor_centavos)) === "[10000,4050,5950]", `envia nome, link, total e as vagas ${JSON.stringify(c[0]?.args)}`);
+    && JSON.stringify(c[0].args.p_vagas.map(v => v.valor_centavos)) === "[10000,4050,5950]" && c[0].args.p_valor_jpy === null && c[0].args.p_cambio === null, `envia nome, link, total e as vagas, sem inventar ienes ${JSON.stringify(c[0]?.args)}`);
+  ok(reg.uploads.length === 1 && c[0].args.p_foto === reg.uploads[0].caminho && c[0].args.p_foto.startsWith(`${UID}/`) && /\.jpg$/.test(c[0].args.p_foto), "o set antigo ganhou a foto do anúncio (puxada sozinha e enviada para a pasta da própria pessoa)");
   ok(/Set atualizado/.test(await page.getByTestId("as-aviso").innerText()) && /Variado editado/.test(await cartao(page, 5).innerText()), "avisa e o cartão mostra o novo nome");
   await ctx.close();
 }
@@ -260,7 +300,7 @@ const espera = page => page.waitForTimeout(350);
   await abrir(page, 4);
   await page.getByTestId("as-editar").click();
   await page.getByTestId("as-form").waitFor();
-  ok(await page.getByTestId("as-f-link").isDisabled() && await page.getByTestId("as-f-total").isDisabled() && await page.getByTestId("as-f-nome").isEnabled(), "com vaga de outra pessoa: link e total travados, nome liberado");
+  ok(await page.getByTestId("as-f-link").isDisabled() && await page.getByTestId("as-f-ienes").isDisabled() && await page.getByTestId("as-f-nome").isEnabled(), "com vaga de outra pessoa: link e valor em ienes travados, nome liberado");
   ok(await page.getByTestId("as-f-enviar").isEnabled(), "dá para salvar o nome/cor mesmo assim");
   await ctx.close();
 }
@@ -293,27 +333,151 @@ const espera = page => page.waitForTimeout(350);
   await page.getByTestId("as-f-link").fill("https://google.com/item/m1");
   ok(/não parece um anúncio do Mercari JP/.test(await page.getByTestId("as-calc").innerText()), "link que não é do Mercari JP: aviso");
   await page.getByTestId("as-f-link").fill("https://jp.mercari.com/item/m99999999999?afid=123");
+  await fotoPronta(page);
+  ok(reg.fotosBuscadas.join() === "m99999999999" && await page.getByTestId("as-f-foto-img").evaluate(e => e.naturalWidth > 0 && /^blob:/.test(e.src)), "ao colar o link, a foto do anúncio é buscada sozinha e aparece na pré-visualização");
+  ok(/Foto puxada do anúncio/.test(await page.getByTestId("as-f-foto-msg").innerText()), "avisa que a foto veio do anúncio");
+  ok(/Dê um nome/.test(await page.getByTestId("as-calc").innerText()), "com o link e a foto prontos, falta o nome");
   await page.getByTestId("as-f-nome").fill("  HOP ·   Soundwave ");
-  await page.getByTestId("as-f-total").fill("320,01");
+  ok(/Digite o valor do anúncio em ienes/.test(await page.getByTestId("as-calc").innerText()), "falta o valor em ienes");
+  await page.getByTestId("as-f-ienes").fill("1000");
+  ok(/R\$\s43,86/.test(await page.getByTestId("as-conta-total").innerText()), "¥ 1.000 viram R$ 43,86 (a conta aparece na tela)");
   ok(/Escolha qual membro/.test(await page.getByTestId("as-calc").innerText()), "falta escolher o claim");
   await page.getByTestId("as-f-meu").selectOption("1");
-  ok(/de R\$\s40,00 a R\$\s40,01 por membro/.test(await page.getByTestId("as-calc").innerText()) && await enviar.isEnabled(), `mostra o valor por membro (${await page.getByTestId("as-calc").innerText()})`);
+  ok(/de R\$\s5,48 a R\$\s5,49 por membro/.test(await page.getByTestId("as-calc").innerText()) && await enviar.isEnabled(), `mostra o valor por membro (${await page.getByTestId("as-calc").innerText()})`);
   await page.getByTestId("as-f-tema").nth(2).check({ force: true });
+  if (FOTOS) { await page.getByTestId("as-formulario").evaluate(e => e.scrollIntoView()); await page.screenshot({ path: `${FOTOS}/antisets-criar-ienes-celular.png` }); await page.getByTestId("as-f-enviar").scrollIntoViewIfNeeded(); await page.screenshot({ path: `${FOTOS}/antisets-criar-ienes-celular-fim.png` }); }
   await enviar.click(); await espera(page);
   const c = chamadas(reg, "antisets_criar");
-  ok(c.length === 1 && c[0].args.p_nome === "  HOP ·   Soundwave " && c[0].args.p_anuncio === "m99999999999" && c[0].args.p_tipo === "ot8" && c[0].args.p_total_centavos === 32001
+  ok(c.length === 1 && c[0].args.p_nome === "  HOP ·   Soundwave " && c[0].args.p_anuncio === "m99999999999" && c[0].args.p_tipo === "ot8" && c[0].args.p_total_centavos === 4386
     && c[0].args.p_vagas === null && JSON.stringify(c[0].args.p_minhas) === "[1]" && c[0].args.p_tema === 2, `envia o set OT8 ${JSON.stringify(c[0]?.args)}`);
+  ok(c[0].args.p_valor_jpy === 1000 && c[0].args.p_cambio === 29.25, "envia os ienes e o câmbio usados na conta (¥ 1.000 · 29,25)");
+  ok(reg.uploads.length === 1 && c[0].args.p_foto === reg.uploads[0].caminho && new RegExp(`^${UID}/[0-9]+-[a-z0-9]+\\.jpg$`).test(c[0].args.p_foto), `a foto vai para a pasta da própria pessoa e o caminho dela segue para o banco (${c[0].args.p_foto})`);
+  ok(/multipart\/form-data/.test(reg.uploads[0].tipo) && reg.uploads[0].bytes > 500 && reg.uploads[0].bytes < 3 * 1024 * 1024, `o arquivo enviado é pequeno, bem abaixo do limite de 3 MB (${reg.uploads[0].bytes} bytes)`);
   ok(await page.getByTestId("as-form").count() === 0 && /Set publicado no mural/.test(await page.getByTestId("as-aviso").innerText()), "fecha o formulário e avisa");
   ok(await page.getByTestId("as-aba-meus").getAttribute("aria-pressed") === "true" && /HOP/.test(await cards(page).first().innerText()), "vai para 'Meus sets' e o set novo aparece");
   await ctx.close();
 }
 {
-  const { ctx, page } = await nova({ falha: { antisets_criar: "link_repetido" } });
+  const { ctx, page, reg } = await nova({ falha: { antisets_criar: "link_repetido" } });
   await page.getByTestId("as-criar").click();
-  await page.getByTestId("as-f-link").fill("https://jp.mercari.com/item/m00000000001");
-  await page.getByTestId("as-f-nome").fill("Repetido"); await page.getByTestId("as-f-total").fill("100"); await page.getByTestId("as-f-meu").selectOption("0");
+  await page.getByTestId("as-f-link").fill("https://jp.mercari.com/item/m00000000001"); await fotoPronta(page);
+  await page.getByTestId("as-f-nome").fill("Repetido"); await page.getByTestId("as-f-ienes").fill("1000"); await page.getByTestId("as-f-meu").selectOption("0");
   await page.getByTestId("as-f-enviar").click(); await espera(page);
   ok(/já está no mural/.test(await page.getByTestId("as-f-msg").innerText()) && await page.getByTestId("as-form").count() === 1, "link repetido: aviso e o formulário continua aberto");
+  await page.getByTestId("as-f-enviar").click(); await espera(page);
+  ok(reg.rpcs.filter(r => r.nome === "antisets_criar").length === 2 && reg.uploads.length === 1, "tentar de novo reaproveita a foto que já subiu (não sobe outra cópia)");
+  await ctx.close();
+}
+
+// ── 9b) a conversão em ienes é IGUAL à da calculadora da Caixinha Mercari ───────────────────────────────────────────────
+{
+  const calc = await nova({ caminho: "/mercari" });
+  await calc.page.getByRole("button", { name: /Calculadora/ }).click();
+  const naCalculadora = async jpy => { await calc.page.locator(".mc-input-wrap input").first().fill(String(jpy)); await calc.page.waitForTimeout(150); return (await calc.page.locator(".mc-sell-price .mc-amt").first().innerText()).trim(); };
+  const { ctx, page } = await nova();
+  await page.getByTestId("as-criar").click();
+  const naTela = async jpy => { await page.getByTestId("as-f-ienes").fill(String(jpy)); return (await page.getByTestId("as-conta-total").innerText()).replace(/R\$\s*/, "").trim(); };
+  let iguais = 0; const lista = [300, 1000, 1814, 2500, 4999, 12345, 98765];
+  for (const j of lista) { const a = await naCalculadora(j), b = await naTela(j); if (a === b) iguais++; else console.log(`  diferença em ¥ ${j}: calculadora ${a} × antiSETS ${b}`); }
+  ok(iguais === lista.length, `o total em reais do antiSETS é o mesmo da calculadora para ${lista.length} preços (${iguais}/${lista.length}): ${(await Promise.all([naCalculadora(1000), naTela(1000)])).join(" = ")}`);
+  await page.getByTestId("as-f-ienes").fill("1000");
+  const linhasConta = (await page.getByTestId("as-conta").innerText()).replace(/\s+/g, " ");
+  ok(/valor do item ¥ 1\.000/.test(linhasConta) && /taxa por link ¥ 100/.test(linhasConta) && /taxa de serviço 8% ¥ 88/.test(linhasConta) && /total em iene ¥ 1\.283/.test(linhasConta) && /câmbio aplicado R\$ 0,03419/.test(linhasConta),
+    `a tela mostra as mesmas linhas da calculadora (${linhasConta})`);
+  await page.getByTestId("as-f-link").fill("https://jp.mercari.com/item/m33333333333"); await fotoPronta(page);
+  await page.getByTestId("as-f-nome").fill("Valores errados");
+  await page.getByTestId("as-f-ienes").fill("12,5");
+  ok(/só números/i.test(await page.getByTestId("as-calc").innerText()) && await page.getByTestId("as-conta").count() === 0, "ienes com vírgula/centavos: avisa e não mostra conta");
+  await page.getByTestId("as-f-ienes").fill("250");
+  ok(/menor preço no Mercari é ¥\s300/.test(await page.getByTestId("as-calc").innerText()), "abaixo de ¥ 300: avisa");
+  await page.getByTestId("as-f-ienes").fill("R$ 40");
+  ok(/só números/i.test(await page.getByTestId("as-calc").innerText()), "valor em reais no campo de ienes: avisa");
+  await ctx.close(); await calc.ctx.close();
+}
+
+// ── 9c) foto: não achou sozinha → anexar na mão; trocar o link busca outra; falha ao enviar ──────────────────────────────
+{
+  const { ctx, page, reg } = await nova({ semFotoMercari: ["m77777777777"] });
+  await page.getByTestId("as-criar").click();
+  await page.getByTestId("as-f-link").fill("https://jp.mercari.com/item/m77777777777");
+  await page.getByTestId("as-f-foto").and(page.locator('[data-estado="falhou"]')).waitFor({ timeout: 6000 });
+  ok(/Não consegui puxar a foto sozinha/.test(await page.getByTestId("as-f-foto-msg").innerText()), "anúncio sem foto acessível: avisa que não conseguiu puxar sozinha");
+  await page.getByTestId("as-f-nome").fill("Sem foto sozinha"); await page.getByTestId("as-f-ienes").fill("1000"); await page.getByTestId("as-f-meu").selectOption("0");
+  ok(await page.getByTestId("as-f-enviar").isDisabled() && /Anexe a foto/.test(await page.getByTestId("as-calc").innerText()), "sem foto o set não pode ser publicado (botão travado e orientação)");
+  await page.getByTestId("as-f-foto-arquivo").setInputFiles({ name: "foto-do-celular.jpg", mimeType: "image/jpeg", buffer: JPEG });
+  await fotoPronta(page);
+  ok(/Foto anexada/.test(await page.getByTestId("as-f-foto-msg").innerText()) && await page.getByTestId("as-f-enviar").isEnabled(), "foto anexada na mão: libera o botão");
+  await page.getByTestId("as-f-foto-arquivo").setInputFiles({ name: "x.txt", mimeType: "text/plain", buffer: Buffer.from("não sou imagem") });
+  await page.waitForTimeout(300);
+  ok(/imagem/i.test(await page.getByTestId("as-f-msg").innerText()) && await estadoFoto(page) === "ok", "arquivo que não é imagem: avisa e mantém a foto que já estava boa");
+  // trocar o link busca a foto do novo anúncio e substitui a anexada
+  await page.getByTestId("as-f-link").fill("https://jp.mercari.com/item/m66666666666");
+  await fotoPronta(page);
+  ok(reg.fotosBuscadas.includes("m66666666666") && /Foto puxada do anúncio/.test(await page.getByTestId("as-f-foto-msg").innerText()), "link trocado: busca a foto do novo anúncio e deixa de usar a anexada");
+  await ctx.close();
+}
+{
+  const { ctx, page, reg } = await nova({ falhaUpload: true });
+  await page.getByTestId("as-criar").click();
+  await page.getByTestId("as-f-link").fill("https://jp.mercari.com/item/m55555555555"); await fotoPronta(page);
+  await page.getByTestId("as-f-nome").fill("Upload falha"); await page.getByTestId("as-f-ienes").fill("1000"); await page.getByTestId("as-f-meu").selectOption("0");
+  await page.getByTestId("as-f-enviar").click(); await espera(page);
+  ok(/Não consegui enviar a foto/.test(await page.getByTestId("as-f-msg").innerText()) && chamadas(reg, "antisets_criar").length === 0 && await page.getByTestId("as-form").count() === 1,
+    "se a foto não sobe, avisa, NÃO cria o set e o formulário continua aberto");
+  await ctx.close();
+}
+{
+  // o banco recusa a conta/foto (mensagens)
+  const { ctx, page } = await nova({ falha: { antisets_criar: "foto_invalida" } });
+  await page.getByTestId("as-criar").click();
+  await page.getByTestId("as-f-link").fill("https://jp.mercari.com/item/m44444444444"); await fotoPronta(page);
+  await page.getByTestId("as-f-nome").fill("Foto recusada"); await page.getByTestId("as-f-ienes").fill("1000"); await page.getByTestId("as-f-meu").selectOption("0");
+  await page.getByTestId("as-f-enviar").click(); await espera(page);
+  ok(/A foto não foi aceita/.test(await page.getByTestId("as-f-msg").innerText()), "o banco recusou a foto: mensagem em português");
+  await ctx.close();
+}
+
+// ── 9d) editar set com ienes e foto ─────────────────────────────────────────────────────────────────────────────────────
+{
+  const meu = ot8(7, "RUN IT", "ana", { 0: "ana" }, { set: { valor_jpy: 1000, cambio: 29.25, total: 4386, foto: `${UID}/capa7.jpg` } });
+  const { ctx, page, reg } = await nova({ sets: [meu] });
+  await abrir(page, 7);
+  ok(await page.getByTestId("as-detalhe").getByTestId("as-foto").count() === 1 && /¥\s1\.000 no anúncio \+ taxas/.test(await page.getByTestId("as-detalhe").innerText()) && /R\$\s43,86/.test(await page.getByTestId("as-detalhe").innerText()), "o detalhe mostra a foto, os ienes e o total");
+  await page.getByTestId("as-editar").click(); await page.getByTestId("as-form").waitFor();
+  ok(await page.getByTestId("as-f-ienes").inputValue() === "1000" && /R\$\s43,86/.test(await page.getByTestId("as-conta-total").innerText()), "editar: os ienes já vêm preenchidos e a conta aparece");
+  ok(await estadoFoto(page) === "atual" && await page.getByTestId("as-f-foto-img").evaluate(e => /\/antisets-fotos\/.+capa7\.jpg$/.test(e.src)), "editar: mostra a foto atual do set");
+  await page.waitForTimeout(500);
+  ok(reg.fotosBuscadas.length === 0 && await page.getByTestId("as-f-enviar").isEnabled(), "mesmo link e mesma foto: não busca outra foto e deixa salvar");
+  await page.getByTestId("as-f-ienes").fill("2000");
+  ok(/R\$\s83,73/.test(await page.getByTestId("as-conta-total").innerText()), "mudar os ienes recalcula o total (¥ 2.000 = R$ 83,73)");
+  await page.getByTestId("as-f-enviar").click(); await espera(page);
+  const c = chamadas(reg, "antisets_editar");
+  ok(c.length === 1 && c[0].args.p_valor_jpy === 2000 && c[0].args.p_cambio === 29.25 && c[0].args.p_total_centavos === 8373 && c[0].args.p_foto === null && reg.uploads.length === 0,
+    `salva os novos ienes e total, mantém a foto (p_foto vazio, nenhum envio) ${JSON.stringify(c[0]?.args)}`);
+  await ctx.close();
+}
+{
+  // mesmo valor: o câmbio guardado no set é o que vale (se o câmbio do site mudar depois, o total deste set não muda sozinho)
+  const meu = ot8(8, "CÂMBIO ANTIGO", "ana", { 0: "ana" }, { set: { valor_jpy: 1000, cambio: 30.75, total: 4172, foto: `${UID}/capa8.jpg` } });
+  const { ctx, page, reg } = await nova({ sets: [meu] });
+  await abrir(page, 8); await page.getByTestId("as-editar").click(); await page.getByTestId("as-form").waitFor();
+  ok(/R\$\s41,72/.test(await page.getByTestId("as-conta-total").innerText()) && /R\$ 0,03252/.test(await page.getByTestId("as-conta").innerText()), "set criado com outro câmbio continua com o total e o câmbio dele (R$ 41,72 · 30,75)");
+  await page.getByTestId("as-f-nome").fill("Só o nome"); await page.getByTestId("as-f-enviar").click(); await espera(page);
+  const c = chamadas(reg, "antisets_editar");
+  ok(c.length === 1 && c[0].args.p_total_centavos === 4172 && c[0].args.p_cambio === 30.75 && c[0].args.p_valor_jpy === 1000, "…e ao salvar só o nome, o total e o câmbio guardados são reenviados sem mudar");
+  await ctx.close();
+}
+{
+  // com vaga de outra pessoa: link e ienes travados, mas a foto pode ser trocada
+  const meu = ot8(9, "TRAVADO", "ana", { 0: "ana", 1: "bia_stay" }, { verQuem: true, set: { valor_jpy: 1000, cambio: 29.25, total: 4386, foto: `${UID}/capa9.jpg` } });
+  const { ctx, page, reg } = await nova({ sets: [meu] });
+  await abrir(page, 9); await page.getByTestId("as-editar").click(); await page.getByTestId("as-form").waitFor();
+  ok(await page.getByTestId("as-f-ienes").isDisabled() && await page.getByTestId("as-f-link").isDisabled(), "com vaga de outra pessoa: ienes e link travados");
+  await page.getByTestId("as-f-foto-arquivo").setInputFiles({ name: "nova.jpg", mimeType: "image/jpeg", buffer: JPEG });
+  await fotoPronta(page);
+  await page.getByTestId("as-f-enviar").click(); await espera(page);
+  const c = chamadas(reg, "antisets_editar");
+  ok(c.length === 1 && c[0].args.p_valor_jpy === 1000 && c[0].args.p_total_centavos === 4386 && reg.uploads.length === 1 && c[0].args.p_foto === reg.uploads[0].caminho, "trocar só a foto continua permitido e reenvia os mesmos ienes e total");
   await ctx.close();
 }
 
@@ -323,27 +487,28 @@ const espera = page => page.waitForTimeout(350);
   await page.getByTestId("as-criar").click();
   await page.getByTestId("as-tipo-variado").click();
   ok(await page.getByTestId("as-linha").count() === 2 && await page.getByTestId("as-l-remover").first().isDisabled(), "começa com 2 linhas e não deixa remover abaixo de 2");
-  await page.getByTestId("as-f-link").fill("https://jp.mercari.com/item/m88888888888");
+  await page.getByTestId("as-f-link").fill("https://jp.mercari.com/item/m88888888888"); await fotoPronta(page);
   await page.getByTestId("as-f-nome").fill("Variado novo");
-  await page.getByTestId("as-f-total").fill("200");
+  await page.getByTestId("as-f-ienes").fill("5.000");
+  ok(/R\$\s203,38/.test(await page.getByTestId("as-conta-total").innerText()), "¥ 5.000 (digitado com ponto de milhar) viram R$ 203,38");
   await page.getByTestId("as-l-nome").nth(0).fill("Han + Felix"); await page.getByTestId("as-l-valor").nth(0).fill("100");
   await page.getByTestId("as-l-nome").nth(1).fill("Lee Know A"); await page.getByTestId("as-l-valor").nth(1).fill("50");
-  ok(/Falta distribuir R\$\s50,00/.test(await page.getByTestId("as-calc").innerText()), "mostra quanto falta distribuir");
+  ok(/Falta distribuir R\$\s53,38/.test(await page.getByTestId("as-calc").innerText()), "mostra quanto falta distribuir");
   await page.getByTestId("as-l-valor").nth(1).fill("150");
-  ok(/Passou do total em R\$\s50,00/.test(await page.getByTestId("as-calc").innerText()), "mostra quanto passou");
+  ok(/Passou do total em R\$\s46,62/.test(await page.getByTestId("as-calc").innerText()), "mostra quanto passou");
   await page.getByTestId("as-l-add").click();
   await page.getByTestId("as-l-nome").nth(2).fill("Lote");
   await page.getByTestId("as-l-dividir").click();
-  ok(JSON.stringify(await page.getByTestId("as-l-valor").evaluateAll(l => l.map(e => e.value))) === JSON.stringify(["66,67", "66,67", "66,66"]), "Dividir igual reparte sem perder centavo (66,67 + 66,67 + 66,66)");
+  ok(JSON.stringify(await page.getByTestId("as-l-valor").evaluateAll(l => l.map(e => e.value))) === JSON.stringify(["67,80", "67,79", "67,79"]), "Dividir igual reparte o total convertido sem perder centavo (67,80 + 67,79 + 67,79 = R$ 203,38)");
   ok(/Marque ao menos uma/.test(await page.getByTestId("as-calc").innerText()) && await page.getByTestId("as-f-enviar").isDisabled(), "precisa marcar a própria linha");
   await page.getByTestId("as-l-meu").nth(0).check(); await page.getByTestId("as-l-meu").nth(1).check(); await page.getByTestId("as-l-meu").nth(2).check();
   ok(/vaga livre para a comunidade/.test(await page.getByTestId("as-calc").innerText()), "não deixa ficar com todas as vagas");
   await page.getByTestId("as-l-meu").nth(2).uncheck();
-  ok(/Total conferido · R\$\s200,00 · 1 vaga\(s\) livre/.test(await page.getByTestId("as-calc").innerText()), `confere o total (${await page.getByTestId("as-calc").innerText()})`);
+  ok(/Total conferido · R\$\s203,38 · 1 vaga\(s\) livre/.test(await page.getByTestId("as-calc").innerText()), `confere o total (${await page.getByTestId("as-calc").innerText()})`);
   await page.getByTestId("as-f-enviar").click(); await espera(page);
   const c = chamadas(reg, "antisets_criar");
-  ok(c.length === 1 && c[0].args.p_tipo === "variado" && c[0].args.p_total_centavos === 20000 && JSON.stringify(c[0].args.p_minhas) === "[0,1]"
-    && JSON.stringify(c[0].args.p_vagas.map(v => v.valor_centavos)) === "[6667,6667,6666]" && c[0].args.p_vagas[0].nome === "Han + Felix", `envia o variado ${JSON.stringify(c[0]?.args)}`);
+  ok(c.length === 1 && c[0].args.p_tipo === "variado" && c[0].args.p_total_centavos === 20338 && JSON.stringify(c[0].args.p_minhas) === "[0,1]" && c[0].args.p_valor_jpy === 5000
+    && JSON.stringify(c[0].args.p_vagas.map(v => v.valor_centavos)) === "[6780,6779,6779]" && c[0].args.p_vagas[0].nome === "Han + Felix", `envia o variado ${JSON.stringify(c[0]?.args)}`);
   ok(/Variado novo/.test(await cards(page).first().innerText()), "o set aparece em Meus sets");
   await ctx.close();
 }
@@ -416,6 +581,9 @@ const espera = page => page.waitForTimeout(350);
   await c.page.getByTestId("as-aba-mural").click();
   await abrir(c.page, 4);
   if (FOTOS) { await c.page.screenshot({ path: `${FOTOS}/antisets-detalhe-celular.png` }); }
+  await c.page.keyboard.press("Escape");
+  await abrir(c.page, 1);
+  if (FOTOS) { await c.page.screenshot({ path: `${FOTOS}/antisets-detalhe-foto-celular.png` }); }
   await c.ctx.close();
 }
 

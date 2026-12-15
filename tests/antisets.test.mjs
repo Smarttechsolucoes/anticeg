@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  centavosDoTexto, dividirIgual, linkDoMercari, conferirSet, filtrarSets, ofertaDoSet, situacaoDoSet, somaDasVagas, mensagemDoErro, reais, quandoFoi, listaDeSets, MEMBROS, ICONES,
+  ienesDoTexto, contaDosIenes, ienes, centavosDoTexto, dividirIgual, linkDoMercari, conferirSet, filtrarSets, ofertaDoSet, situacaoDoSet, somaDasVagas, mensagemDoErro, reais, quandoFoi, listaDeSets, MEMBROS, ICONES,
 } from "../src/antisetsDados.js";
 
 test("centavosDoTexto entende o jeito brasileiro de digitar", () => {
@@ -42,38 +42,90 @@ test("linkDoMercari só aceita anúncio do Mercari JP e devolve o endereço padr
   for (const ruim of ["", "https://exemplo.com/item/m12345678901", "https://jp.mercari.com/item/12345678901", "https://jp.mercari.com/item/m123", "mercari"]) assert.equal(linkDoMercari(ruim), null, ruim);
 });
 
+test("ienesDoTexto: só número inteiro de ienes, com ou sem separador de milhar", () => {
+  assert.equal(ienesDoTexto("1000"), 1000);
+  assert.equal(ienesDoTexto("1.000"), 1000);
+  assert.equal(ienesDoTexto("1,000"), 1000);
+  assert.equal(ienesDoTexto("¥ 12.345"), 12345);
+  assert.equal(ienesDoTexto("￥300"), 300);
+  assert.equal(ienesDoTexto("  2 500 "), 2500);
+  for (const ruim of ["", " ", "abc", "0", "-5", "12,5", "1.5", "1.00", "1000.50", "R$ 10", null, undefined]) assert.equal(ienesDoTexto(ruim), null, `"${ruim}" não é valor em ienes`);
+  assert.equal(ienes(1283).replace(/\s/g, " "), "¥ 1.283");
+});
+
+test("contaDosIenes: a MESMA conta da calculadora do Mercari (¥ 1.000 → R$ 43,86)", () => {
+  const c = contaDosIenes(1000);
+  assert.deepEqual([c.base, c.servico, c.subtotal, c.taxa, c.totalIenes, c.centavos], [1100, 88, 1188, 95, 1283, 4386]);
+  assert.equal(contaDosIenes(1814).centavos, 7631);
+  assert.equal(contaDosIenes(1000, 30.75).centavos, 4172, "com o câmbio antigo (30,75) dava R$ 41,72");
+  // a calculadora (src/App.jsx: calcBRL e fBRL) mostra o MESMO valor, centavo a centavo, para qualquer preço
+  const fx = 1 / 29.25;
+  const mostra = v => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  for (let j = 300; j <= 60000; j += 7) {
+    const s = j + 100, f = Math.round(s * 0.08), cc = s + f, p = Math.round(cc * 0.08);
+    assert.equal(mostra(contaDosIenes(j).centavos / 100), mostra((cc + p) * fx), `¥ ${j}`);
+  }
+});
+
 const LINK = "https://jp.mercari.com/item/m12345678901";
-const ot8 = (extra = {}) => ({ tipo: "ot8", nome: "HOP · Soundwave", link: LINK, total: "320,00", meuMembro: 1, ...extra });
+const ot8 = (extra = {}) => ({ tipo: "ot8", nome: "HOP · Soundwave", link: LINK, ienes: "7000", meuMembro: 1, exigeFoto: true, foto: "ok", ...extra });
 const linhas = (...a) => a.map(([nome, valor, meu]) => ({ nome, valor, meu: !!meu }));
 
-test("conferirSet (OT8)", () => {
+test("conferirSet (OT8): o total sai dos ienes", () => {
   const ok = conferirSet(ot8());
-  assert.equal(ok.erro, ""); assert.equal(ok.total, 32000); assert.equal(ok.anuncio, "m12345678901"); assert.deepEqual(ok.minhas, [1]);
+  assert.equal(ok.erro, ""); assert.equal(ok.jpy, 7000); assert.equal(ok.cambio, 29.25); assert.equal(ok.total, 28311); assert.equal(ok.anuncio, "m12345678901"); assert.deepEqual(ok.minhas, [1]);
+  assert.equal(ok.conta.totalIenes, 8281);
   assert.match(conferirSet(ot8({ link: "" })).erro, /Cole o link/);
   assert.match(conferirSet(ot8({ link: "https://google.com" })).erro, /Mercari JP/);
   assert.match(conferirSet(ot8({ nome: "   " })).erro, /nome/i);
   assert.match(conferirSet(ot8({ nome: "x".repeat(49) })).erro, /48/);
-  assert.match(conferirSet(ot8({ total: "" })).erro, /total/i);
-  assert.match(conferirSet(ot8({ total: "7,99" })).erro, /mínimo/);
-  assert.equal(conferirSet(ot8({ total: "8,00" })).erro, "");
-  assert.match(conferirSet(ot8({ total: "60.000,00" })).erro, /até/);
+  assert.match(conferirSet(ot8({ ienes: "" })).erro, /em ienes/);
+  assert.match(conferirSet(ot8({ ienes: "12,5" })).erro, /só números/i);
+  assert.match(conferirSet(ot8({ ienes: "R$ 70" })).erro, /só números/i);
+  assert.match(conferirSet(ot8({ ienes: "299" })).erro, /menor preço/);
+  assert.match(conferirSet(ot8({ ienes: "3000001" })).erro, /até ¥/);
+  assert.match(conferirSet(ot8({ ienes: "1500000" })).erro, /valor total pode ir até/, "o teto de R$ 50.000 também vale");
+  assert.equal(conferirSet(ot8({ ienes: "300" })).erro, "", "¥ 300 (o menor preço do Mercari) já dá R$ 15,97: mais de R$ 1,00 por membro");
+  assert.equal(conferirSet(ot8({ ienes: "300" })).total, 1597);
   assert.match(conferirSet(ot8({ meuMembro: "" })).erro, /membro/i);
   assert.match(conferirSet(ot8({ meuMembro: 9 })).erro, /membro/i);
 });
 
+test("conferirSet: a foto do anúncio é obrigatória em set novo", () => {
+  assert.match(conferirSet(ot8({ foto: "buscando" })).erro, /Buscando a foto/);
+  assert.match(conferirSet(ot8({ foto: "falhou" })).erro, /Anexe a foto/);
+  assert.match(conferirSet(ot8({ foto: "" })).erro, /Anexe a foto/);
+  assert.equal(conferirSet(ot8({ foto: "", exigeFoto: false })).erro, "", "editar sem trocar o link não pede foto nova");
+});
+
+test("conferirSet (editar): set com ienes e set antigo sem ienes", () => {
+  // set com ienes: mesmo valor → mesmo câmbio e mesmo total do que está guardado, mesmo que o câmbio do site mude depois
+  const mantem = conferirSet(ot8({ editando: true, exigeFoto: false, ienes: "1.000", jpyAtual: 1000, cambioAtual: 30.75, totalAtual: 4172 }));
+  assert.equal(mantem.erro, ""); assert.equal(mantem.total, 4172); assert.equal(mantem.cambio, 30.75);
+  const muda = conferirSet(ot8({ editando: true, exigeFoto: false, ienes: "2000", jpyAtual: 1000, cambioAtual: 30.75, totalAtual: 4172 }));
+  assert.equal(muda.cambio, 29.25); assert.equal(muda.total, contaDosIenes(2000).centavos);
+  // set antigo (sem ienes): ienes vazio mantém o total; digitando os ienes o total passa a sair deles
+  const velho = conferirSet(ot8({ editando: true, exigeFoto: false, ienes: "", totalAtual: 32000 }));
+  assert.equal(velho.erro, ""); assert.equal(velho.total, 32000); assert.equal(velho.jpy, null); assert.equal(velho.cambio, null);
+  assert.equal(conferirSet(ot8({ editando: true, exigeFoto: false, ienes: "7000", totalAtual: 32000 })).total, 28311);
+  assert.match(conferirSet(ot8({ ienes: "" })).erro, /em ienes/, "set novo nunca fica sem ienes");
+});
+
 test("conferirSet (variado): soma, vaga própria e vaga livre", () => {
-  const v = (l, extra = {}) => ({ tipo: "variado", nome: "Variado", link: LINK, total: "200,00", linhas: l, ...extra });
-  const certo = conferirSet(v(linhas(["Han + Felix", "100", true], ["Lee Know A", "50,50"], ["Lote", "49,50"])));
-  assert.equal(certo.erro, ""); assert.deepEqual(certo.minhas, [0]); assert.deepEqual(certo.vagas.map(x => x.valor_centavos), [10000, 5050, 4950]);
-  assert.match(conferirSet(v(linhas(["a", "100", true], ["b", "50"]))).erro, /Falta distribuir R\$\s50,00/);
-  assert.match(conferirSet(v(linhas(["a", "150", true], ["b", "70"]))).erro, /Passou do total em R\$\s20,00/);
+  // ¥ 5.000 = R$ 203,38
+  const v = (l, extra = {}) => ({ tipo: "variado", nome: "Variado", link: LINK, ienes: "5000", linhas: l, exigeFoto: true, foto: "ok", ...extra });
+  assert.equal(contaDosIenes(5000).centavos, 20338);
+  const certo = conferirSet(v(linhas(["Han + Felix", "100", true], ["Lee Know A", "50,50"], ["Lote", "52,88"])));
+  assert.equal(certo.erro, ""); assert.equal(certo.total, 20338); assert.deepEqual(certo.minhas, [0]); assert.deepEqual(certo.vagas.map(x => x.valor_centavos), [10000, 5050, 5288]);
+  assert.match(conferirSet(v(linhas(["a", "100", true], ["b", "50"]))).erro, /Falta distribuir R\$\s53,38/);
+  assert.match(conferirSet(v(linhas(["a", "150", true], ["b", "70"]))).erro, /Passou do total em R\$\s16,62/);
   assert.match(conferirSet(v(linhas(["a", "100", true]))).erro, /ao menos 2/);
-  assert.match(conferirSet(v(linhas(["a", "100"], ["b", "100"]))).erro, /Marque ao menos uma/);
-  assert.match(conferirSet(v(linhas(["a", "100", true], ["b", "100", true]))).erro, /vaga livre/);
-  assert.match(conferirSet(v(linhas(["", "100", true], ["b", "100"]))).erro, /nome/i);
-  assert.match(conferirSet(v(linhas(["a", "", true], ["b", "200"]))).erro, /valor/i);
-  assert.match(conferirSet(v(linhas(["a", "0,50", true], ["b", "199,50"]))).erro, /ao menos R\$\s1,00/);
-  assert.match(conferirSet(v(Array.from({ length: 17 }, (_, i) => ["x" + i, "1", i === 0]).map(([nome, valor, meu]) => ({ nome, valor, meu })), { total: "17,00" })).erro, /até 16/);
+  assert.match(conferirSet(v(linhas(["a", "100"], ["b", "103,38"]))).erro, /Marque ao menos uma/);
+  assert.match(conferirSet(v(linhas(["a", "100", true], ["b", "103,38", true]))).erro, /vaga livre/);
+  assert.match(conferirSet(v(linhas(["", "100", true], ["b", "103,38"]))).erro, /nome/i);
+  assert.match(conferirSet(v(linhas(["a", "", true], ["b", "203,38"]))).erro, /valor/i);
+  assert.match(conferirSet(v(linhas(["a", "0,50", true], ["b", "202,88"]))).erro, /ao menos R\$\s1,00/);
+  assert.match(conferirSet(v(Array.from({ length: 17 }, (_, i) => ["x" + i, "1", i === 0]).map(([nome, valor, meu]) => ({ nome, valor, meu })), { ienes: "5000" })).erro, /até 16/);
 });
 
 const set = (id, nome, vagas, extra = {}) => ({ id, nome, responsavel: "ana", tipo: "ot8", status: "aberto", total: 32000, favorito: false, meu: false, tema: 0,
@@ -125,6 +177,9 @@ test("mensagemDoErro traduz o que o banco devolve", () => {
   assert.match(mensagemDoErro({ message: "limite_diario" }), /24 horas/);
   assert.match(mensagemDoErro({ message: "sem_permissao" }), /Só quem criou/);
   assert.match(mensagemDoErro({ message: "travado_por_claims" }), /reserva/);
+  assert.match(mensagemDoErro({ message: "valor_ienes_invalido" }), /¥\s300 a ¥\s3\.000\.000/);
+  assert.match(mensagemDoErro({ message: "total_nao_confere" }), /conversão/);
+  assert.match(mensagemDoErro({ message: "foto_invalida" }), /foto/i);
   assert.match(mensagemDoErro({ message: "algo estranho" }), /Atualize a página/);
   assert.match(mensagemDoErro(null), /Atualize a página/);
 });

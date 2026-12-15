@@ -1,6 +1,6 @@
 // antiSETS (/mercari/antisets): regras que a tela usa e que não dependem do React.
 // O banco (supabase/sql/antisets.sql) confere TUDO de novo; aqui as mesmas regras servem para avisar a pessoa antes de enviar.
-import { idDoAnuncio } from "./mercariPuro.js";
+import { idDoAnuncio, CAMBIO_IENES_POR_REAL } from "./mercariPuro.js";
 
 export const ANTISETS_CAMINHO = "/mercari/antisets";
 
@@ -17,10 +17,31 @@ export const TEMAS = [
 ];
 export const temaDo = n => TEMAS[Number(n)] || TEMAS[0];
 
-export const LIMITES = { nomeMax: 48, vagasMin: 2, vagasMax: 16, valorMinimoCentavos: 100, totalMaxCentavos: 5000000, porDia: 5, abertos: 20 };
+export const LIMITES = { nomeMax: 48, vagasMin: 2, vagasMax: 16, valorMinimoCentavos: 100, totalMaxCentavos: 5000000, porDia: 5, abertos: 20, ienesMin: 300, ienesMax: 3000000 };
 
 /** 32001 → "R$ 320,01". */
 export const reais = centavos => (Number(centavos || 0) / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+/** 1283 → "¥ 1.283". */
+export const ienes = n => `¥ ${Math.round(Number(n || 0)).toLocaleString("pt-BR")}`;
+
+/** O que a pessoa digitou no campo de ienes ("1000", "1.000", "¥ 1,000", "￥1000") → ienes inteiros, ou null se não for um valor (iene não tem centavos). */
+export function ienesDoTexto(texto) {
+  const t = String(texto ?? "").trim().replace(/^[¥￥]\s*/, "").replace(/\s/g, "");
+  if (!t) return null;
+  if (!/^\d{1,3}([.,]\d{3})+$/.test(t) && !/^\d+$/.test(t)) return null;
+  const n = Number(t.replace(/[.,]/g, ""));
+  return Number.isSafeInteger(n) && n > 0 ? n : null;
+}
+
+/**
+ * A MESMA conta da calculadora do Mercari (src/App.jsx, calcBRL): ienes do anúncio + ¥ 100, taxa de serviço de 8% (arredondada), mais 8% sobre o resultado
+ * (arredondada); reais = total em ienes ÷ câmbio. `centavos` é o total do set. O banco refaz esta conta e recusa se não bater (±1 centavo).
+ */
+export function contaDosIenes(jpy, cambio = CAMBIO_IENES_POR_REAL) {
+  const base = jpy + 100, servico = Math.round(base * 0.08), subtotal = base + servico, taxa = Math.round(subtotal * 0.08), totalIenes = subtotal + taxa;
+  return { jpy, base, servico, subtotal, taxa, totalIenes, cambio, centavos: Math.round(totalIenes * 100 / cambio) };
+}
 
 /** O que a pessoa digitou ("320", "320,5", "1.234,56", "320.50") → centavos inteiros, ou null se não for um valor. */
 export function centavosDoTexto(texto) {
@@ -88,19 +109,32 @@ export function filtrarSets(sets, { aba = "mural", busca = "", membro = "", ulti
 }
 
 /**
- * Confere o formulário de criar/editar. `f` = { tipo, nome, link, total (texto), linhas: [{ nome, valor (texto), meu }], meuMembro (0..7), editando }.
- * Devolve { erro, total, vagas, minhas, anuncio } — `erro` é o texto para a pessoa (vazio = pode enviar); o resto já vem no formato do banco.
+ * Confere o formulário de criar/editar. `f` = { tipo, nome, link, ienes (texto), linhas: [{ nome, valor (texto), meu }], meuMembro (0..7), editando,
+ * totalAtual/jpyAtual/cambioAtual (o que o set em edição já guarda), exigeFoto, foto ("ok" | "buscando" | "falhou" | "") }.
+ * Devolve { erro, jpy, cambio, total, conta, vagas, minhas, anuncio } — `erro` é o texto para a pessoa (vazio = pode enviar); o resto já vem no formato do banco.
+ * O total em reais NÃO é digitado: sai dos ienes pela conta da calculadora do Mercari. (Set antigo, sem ienes, em edição: sem ienes novos o total fica como está.)
  */
 export function conferirSet(f) {
   const nome = limparNome(f.nome);
-  const total = centavosDoTexto(f.total);
   const l = linkDoMercari(f.link);
-  const base = { total, anuncio: l?.id || null, vagas: null, minhas: [] };
+  const texto = String(f.ienes ?? "").trim();
+  const jpy = ienesDoTexto(texto);
+  const manter = !texto && !!f.editando && Number(f.totalAtual) > 0;      // set antigo (sem ienes): mantém o total que já tem
+  // editando sem mexer nos ienes: vale o câmbio que o set já guarda (se o câmbio do site mudar depois, o total deste set não muda sozinho)
+  const cambio = f.editando && jpy && jpy === Number(f.jpyAtual) && Number(f.cambioAtual) > 0 ? Number(f.cambioAtual) : CAMBIO_IENES_POR_REAL;
+  const conta = jpy ? contaDosIenes(jpy, cambio) : null;
+  const total = conta ? conta.centavos : manter ? Number(f.totalAtual) : null;
+  const base = { jpy: jpy || null, cambio: jpy ? cambio : null, conta, total, anuncio: l?.id || null, vagas: null, minhas: [] };
   if (!String(f.link || "").trim()) return { ...base, erro: "Cole o link do anúncio no Mercari JP." };
   if (!l) return { ...base, erro: "Esse link não parece um anúncio do Mercari JP (jp.mercari.com/item/m…)." };
+  if (f.exigeFoto && f.foto === "buscando") return { ...base, erro: "Buscando a foto do anúncio…" };
+  if (f.exigeFoto && f.foto !== "ok") return { ...base, erro: "Anexe a foto do anúncio (não consegui puxar sozinha)." };
   if (!nome) return { ...base, erro: "Dê um nome para o set." };
   if (nome.length > LIMITES.nomeMax) return { ...base, erro: `O nome pode ter até ${LIMITES.nomeMax} letras.` };
-  if (!total) return { ...base, erro: "Informe o valor total do anúncio." };
+  if (!texto && !manter) return { ...base, erro: "Digite o valor do anúncio em ienes (¥)." };
+  if (texto && !jpy) return { ...base, erro: "Digite só números no valor em ienes (sem centavos), como aparece no Mercari." };
+  if (jpy && jpy < LIMITES.ienesMin) return { ...base, erro: `O menor preço no Mercari é ${ienes(LIMITES.ienesMin)}.` };
+  if (jpy && jpy > LIMITES.ienesMax) return { ...base, erro: `O valor pode ir até ${ienes(LIMITES.ienesMax)}.` };
   if (total > LIMITES.totalMaxCentavos) return { ...base, erro: `O valor total pode ir até ${reais(LIMITES.totalMaxCentavos)}.` };
 
   if (f.tipo !== "variado") {
@@ -138,7 +172,10 @@ export function mensagemDoErro(error) {
     [/link_repetido/, "Esse anúncio já está no mural. Procure por ele na busca."],
     [/link_invalido/, "Esse link não parece um anúncio do Mercari JP."],
     [/nome_invalido/, "Confira o nome do set (até 48 letras)."],
-    [/total_invalido/, "Confira o valor total do anúncio."],
+    [/total_invalido/, "Confira o valor do anúncio em ienes."],
+    [/valor_ienes_invalido/, `Confira o valor em ienes (de ${ienes(LIMITES.ienesMin)} a ${ienes(LIMITES.ienesMax)}).`],
+    [/cambio_invalido|total_nao_confere/, "A conversão de ienes para reais não bateu. Atualize a página e tente de novo."],
+    [/foto_invalida/, "A foto não foi aceita. Anexe a foto do anúncio e tente de novo."],
     [/valor_minimo/, `Cada vaga vale ao menos ${reais(LIMITES.valorMinimoCentavos)}.`],
     [/soma_diferente/, "A soma das vagas precisa ser igual ao total."],
     [/vagas_invalidas/, "Confira as linhas do set."],

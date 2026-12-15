@@ -3,11 +3,27 @@ import supabase from "./supabase.js";
 import "./NaCoreia.css";
 import "./AntiSets.css";
 import {
-  MEMBROS, TEMAS, LIMITES, ABAS, temaDo, reais, dividirIgual, centavosDoTexto, conferirSet, filtrarSets, ofertaDoSet, situacaoDoSet, somaDasVagas,
-  vagasLivres, vagasReservadas, icone, ehOT8, mensagemDoErro, listaDeSets,
+  MEMBROS, TEMAS, LIMITES, ABAS, temaDo, reais, ienes, dividirIgual, centavosDoTexto, conferirSet, filtrarSets, ofertaDoSet, situacaoDoSet, somaDasVagas,
+  vagasLivres, vagasReservadas, icone, ehOT8, mensagemDoErro, listaDeSets, linkDoMercari,
 } from "./antisetsDados.js";
+import { CAMBIO_IENES_POR_REAL, baixarFotoDoAnuncio } from "./mercariPuro.js";
+import { reduzirImagem } from "./reduzirImagem.js";
 
+const BUCKET_FOTOS = "antisets-fotos";
 const linkDoAnuncio = id => `https://jp.mercari.com/item/${id}`;
+// A foto do set fica num bucket público: o banco guarda só o caminho (<id do login>/<arquivo>.jpg) e a tela monta o endereço.
+const urlDaFoto = caminho => (caminho ? supabase.storage.from(BUCKET_FOTOS).getPublicUrl(caminho).data.publicUrl : "");
+
+// Sobe a foto (já reduzida) para a PRÓPRIA pasta da pessoa; devolve o caminho que o banco confere ao criar/editar o set.
+async function enviarFotoDoSet(blob) {
+  const { data } = await supabase.auth.getSession();
+  const uid = data?.session?.user?.id;
+  if (!uid) throw new Error("sem_login");
+  const caminho = `${uid}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+  const { error } = await supabase.storage.from(BUCKET_FOTOS).upload(caminho, blob, { contentType: "image/jpeg", upsert: false });
+  if (error) throw error;
+  return caminho;
+}
 const textoDoValor = c => (Number(c) / 100).toFixed(2).replace(".", ",");
 const quemMora = s => (s.vagas || []).some(v => v.reservada && !v.minha);   // alguém além de mim reservou?
 
@@ -50,6 +66,20 @@ function Arte({ s }) {
   );
 }
 
+// Foto do anúncio (capa do card). Sem foto (set antigo) ou se a imagem não abrir, entra a arte com os 8 quadradinhos.
+function Capa({ s, grande = false }) {
+  const [quebrou, setQuebrou] = useState(false);
+  if (!s.foto || quebrou) return grande ? null : <Arte s={s} />;
+  return (
+    <div className={`as-capa${grande ? " grande" : ""}`}>
+      <img src={urlDaFoto(s.foto)} alt={`Foto do anúncio: ${s.nome}`} loading="lazy" decoding="async" onError={() => setQuebrou(true)} data-testid="as-foto" />
+    </div>
+  );
+}
+
+// "¥ 1.000 no anúncio · R$ 43,86 no total" (set antigo, sem ienes: só o total)
+const precoDoSet = s => (s.valor_jpy ? `${ienes(s.valor_jpy)} + taxas · ${reais(s.total)} no total` : `${reais(s.total)} no total`);
+
 function CartaoDoSet({ s, onAbrir, onFavoritar }) {
   const total = s.vagas.length, ocupadas = vagasReservadas(s).length;
   const sit = situacaoDoSet(s);
@@ -57,12 +87,13 @@ function CartaoDoSet({ s, onAbrir, onFavoritar }) {
   const oferta = ofertaDoSet(s);
   return (
     <li className="as-card" style={{ "--c": temaDo(s.tema).fundo }} data-testid="as-card" data-set={s.id} data-situacao={sit.id}>
-      <Arte s={s} />
+      <Capa s={s} />
       <button type="button" className={`as-coracao${s.favorito ? " on" : ""}`} onClick={() => onFavoritar(s)} aria-pressed={!!s.favorito}
         aria-label={s.favorito ? `Tirar “${s.nome}” dos favoritos` : `Favoritar “${s.nome}”`} data-testid="as-favoritar">{s.favorito ? "♥" : "♡"}</button>
       <div className="as-pad">
         <div className="as-kicker">{ehOT8(s) ? "OT8" : "VARIADO"} · @{s.responsavel}{s.meu ? " · você" : ""}</div>
         <h3>{s.nome}</h3>
+        <div className="as-preco-set" data-testid="as-preco-set">{precoDoSet(s)}</div>
         <div className="as-linha">
           <b>{ocupadas}/{total} claims</b>
           <span className={`as-sit ${sit.id}`}>{sit.rotulo}</span>
@@ -133,7 +164,8 @@ function DetalheDoSet({ s, ehAdmin, onFechar, onAtualizar, onEditar, onAviso }) 
 
   return (
     <Janela id="as-detalhe" titulo={s.nome} onFechar={onFechar}>
-      <p className="as-sub">Set de <b>{reais(s.total)}</b> · @{s.responsavel}{s.meu ? " (você)" : ""} · <a href={linkDoAnuncio(s.anuncio)} target="_blank" rel="noopener noreferrer" data-testid="as-anuncio">↗ ver anúncio no Mercari</a></p>
+      <Capa s={s} grande />
+      <p className="as-sub">Set de <b>{reais(s.total)}</b>{s.valor_jpy ? <> ({ienes(s.valor_jpy)} no anúncio + taxas)</> : null} · @{s.responsavel}{s.meu ? " (você)" : ""} · <a href={linkDoAnuncio(s.anuncio)} target="_blank" rel="noopener noreferrer" data-testid="as-anuncio">↗ ver anúncio no Mercari</a></p>
 
       {feito ? (
         <div className="as-ok" role="status" data-testid="as-feito">
@@ -194,6 +226,7 @@ function DetalheDoSet({ s, ehAdmin, onFechar, onAtualizar, onEditar, onAviso }) 
 }
 
 const linhaVazia = () => ({ nome: "", valor: "", meu: false, trava: false });
+const cambioTexto = n => Number(n).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
 
 function FormularioDoSet({ editar, onFechar, onSalvo }) {
   const edit = !!editar;
@@ -201,18 +234,56 @@ function FormularioDoSet({ editar, onFechar, onSalvo }) {
   const [tipo, setTipo] = useState(edit ? editar.tipo : "ot8");
   const [link, setLink] = useState(edit ? linkDoAnuncio(editar.anuncio) : "");
   const [nome, setNome] = useState(edit ? editar.nome : "");
-  const [total, setTotal] = useState(edit ? textoDoValor(editar.total) : "");
+  const [ienesTxt, setIenesTxt] = useState(edit && editar.valor_jpy ? String(editar.valor_jpy) : "");
   const [meuMembro, setMeuMembro] = useState("");
   const [tema, setTema] = useState(edit ? Number(editar.tema) || 0 : 1);
   const [linhas, setLinhas] = useState(() => (edit && editar.tipo === "variado"
     ? editar.vagas.map(v => ({ nome: v.nome, valor: textoDoValor(v.valor), meu: v.minha, trava: v.reservada && !v.minha }))
     : [linhaVazia(), linhaVazia()]));
+  const [foto, setFoto] = useState({ id: null, estado: "", blob: null, url: "", manual: false });   // a foto que está pronta para subir (e de qual anúncio ela é)
   const [enviando, setEnviando] = useState(false);
   const [msg, setMsg] = useState(null);
+  const arquivo = useRef(null);
+  const enviada = useRef({ blob: null, caminho: "" });   // foto já subida (se o banco recusar o set, o novo clique não sobe outra cópia)
 
   const variado = tipo === "variado";
-  const r = useMemo(() => conferirSet({ tipo, nome, link, total, linhas, meuMembro, editando: edit }), [tipo, nome, link, total, linhas, meuMembro, edit]);
-  const totalC = centavosDoTexto(total);
+  const idLink = linkDoMercari(link)?.id || null;
+  const mesmoLink = edit && idLink === editar.anuncio;
+  const buscar = !!idLink && !(mesmoLink && !!editar.foto);   // com o link de sempre e a foto de sempre não há o que buscar
+  const exigeFoto = !edit || !mesmoLink;                       // set novo, ou link trocado: a foto do novo anúncio é obrigatória
+  const doLink = foto.id === idLink;
+  const estadoFoto = !idLink ? "" : doLink ? foto.estado : buscar ? "buscando" : "";
+  const fotoAtual = edit && mesmoLink && editar.foto ? urlDaFoto(editar.foto) : "";
+  const quadro = doLink && foto.estado === "ok" ? foto.url : fotoAtual;
+
+  // Foto sozinha: ao ter um link do Mercari válido, busca a 1ª foto do anúncio, reduz e deixa pronta (a joiner não precisa fazer nada).
+  useEffect(() => {
+    if (!idLink || !buscar) return undefined;
+    let vivo = true;
+    baixarFotoDoAnuncio(idLink)
+      .then(img => (img ? reduzirImagem(img) : null))
+      .catch(() => null)
+      .then(blob => { if (vivo) setFoto({ id: idLink, estado: blob ? "ok" : "falhou", blob, url: blob ? URL.createObjectURL(blob) : "", manual: false }); });
+    return () => { vivo = false; };
+  }, [idLink, buscar]);
+  useEffect(() => () => { if (foto.url) URL.revokeObjectURL(foto.url); }, [foto.url]);
+
+  async function anexar(e) {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (!f || !idLink) return;
+    setMsg(null);
+    try {
+      const blob = await reduzirImagem(f);
+      setFoto({ id: idLink, estado: "ok", blob, url: URL.createObjectURL(blob), manual: true });
+    } catch (err) { setMsg(err?.message || "Não consegui abrir essa imagem. Tente outra foto."); }
+  }
+
+  const r = useMemo(() => conferirSet({
+    tipo, nome, link, ienes: ienesTxt, linhas, meuMembro, editando: edit, exigeFoto, foto: estadoFoto,
+    totalAtual: edit ? editar.total : 0, jpyAtual: edit ? editar.valor_jpy : 0, cambioAtual: edit ? editar.cambio : 0,
+  }), [tipo, nome, link, ienesTxt, linhas, meuMembro, edit, exigeFoto, estadoFoto, editar]);
+  const totalC = r.total;
   const resumo = r.erro || (variado
     ? `✓ Total conferido · ${reais(totalC)} · ${linhas.filter(l => !l.meu && !l.trava).length} vaga(s) livre(s)`
     : edit ? `✓ ${MEMBROS.length} membros · ${reais(totalC)} no total`
@@ -232,14 +303,26 @@ function FormularioDoSet({ editar, onFechar, onSalvo }) {
     e.preventDefault();
     if (enviando || r.erro) return;
     setEnviando(true); setMsg(null);
+    let caminho = null;
+    if (doLink && foto.estado === "ok" && foto.blob) {
+      try {
+        if (enviada.current.blob !== foto.blob) enviada.current = { blob: foto.blob, caminho: await enviarFotoDoSet(foto.blob) };
+        caminho = enviada.current.caminho;
+      } catch {
+        setEnviando(false); setMsg("Não consegui enviar a foto agora. Confira a internet e tente de novo."); return;
+      }
+    }
     const vagas = variado ? r.vagas : null;
     const { error } = edit
-      ? await supabase.rpc("antisets_editar", { p_set: editar.id, p_nome: nome, p_anuncio: r.anuncio, p_tema: tema, p_total_centavos: r.total, p_vagas: vagas })
-      : await supabase.rpc("antisets_criar", { p_nome: nome, p_anuncio: r.anuncio, p_tipo: tipo, p_total_centavos: r.total, p_vagas: vagas, p_minhas: r.minhas, p_tema: tema });
+      ? await supabase.rpc("antisets_editar", { p_set: editar.id, p_nome: nome, p_anuncio: r.anuncio, p_tema: tema, p_total_centavos: r.total, p_vagas: vagas, p_valor_jpy: r.jpy, p_cambio: r.cambio, p_foto: caminho })
+      : await supabase.rpc("antisets_criar", { p_nome: nome, p_anuncio: r.anuncio, p_tipo: tipo, p_total_centavos: r.total, p_vagas: vagas, p_minhas: r.minhas, p_tema: tema, p_valor_jpy: r.jpy, p_cambio: r.cambio, p_foto: caminho });
     setEnviando(false);
     if (error) { setMsg(mensagemDoErro(error)); return; }
     onSalvo(edit);
   }
+
+  const aviso = { buscando: "Buscando a foto do anúncio no Mercari…", falhou: "Não consegui puxar a foto sozinha. Anexe a foto do anúncio.", ok: foto.manual ? "Foto anexada ☆" : "Foto puxada do anúncio ☆" }[estadoFoto]
+    || (fotoAtual ? "Esta é a foto atual do set." : idLink ? "" : "Cole o link e a foto aparece sozinha.");
 
   return (
     <Janela id="as-form" titulo={edit ? "Editar set ☆" : "Criar set ☆"} onFechar={onFechar}>
@@ -253,10 +336,38 @@ function FormularioDoSet({ editar, onFechar, onSalvo }) {
         <label htmlFor="as-link">Link do Mercari JP</label>
         <input id="as-link" type="url" inputMode="url" autoCapitalize="none" spellCheck={false} value={link} disabled={travado} onChange={e => { setLink(e.target.value); setMsg(null); }}
           placeholder="https://jp.mercari.com/item/m…" data-testid="as-f-link" />
+
+        <div className="as-foto" data-testid="as-f-foto" data-estado={estadoFoto || (fotoAtual ? "atual" : "")}>
+          <div className="as-foto-quadro">
+            {quadro ? <img src={quadro} alt="Foto do anúncio" data-testid="as-f-foto-img" /> : <span aria-hidden="true">{estadoFoto === "buscando" ? "…" : "☆"}</span>}
+          </div>
+          <div className="as-foto-info">
+            <b>Foto do anúncio</b>
+            {aviso && <p role="status" data-testid="as-f-foto-msg">{aviso}</p>}
+            {idLink && (
+              <>
+                <button type="button" className="as-btn" onClick={() => arquivo.current?.click()} data-testid="as-f-foto-anexar">{quadro ? "Trocar a foto" : "Anexar a foto"}</button>
+                <input ref={arquivo} type="file" accept="image/*" hidden onChange={anexar} data-testid="as-f-foto-arquivo" />
+              </>
+            )}
+          </div>
+        </div>
+
         <label htmlFor="as-nome">Nome do set</label>
         <input id="as-nome" maxLength={LIMITES.nomeMax} value={nome} onChange={e => { setNome(e.target.value); setMsg(null); }} placeholder="Ex.: HOP · Soundwave" data-testid="as-f-nome" />
-        <label htmlFor="as-total">Valor total em reais</label>
-        <input id="as-total" inputMode="decimal" value={total} disabled={travado} onChange={e => { setTotal(e.target.value); setMsg(null); }} placeholder="320,00" data-testid="as-f-total" />
+        <label htmlFor="as-ienes">Valor do anúncio em ienes (¥)</label>
+        <input id="as-ienes" inputMode="numeric" autoComplete="off" value={ienesTxt} disabled={travado} onChange={e => { setIenesTxt(e.target.value); setMsg(null); }} placeholder="1000" data-testid="as-f-ienes" />
+        <p className="as-nota as-nota-ienes">Digite o preço do anúncio em ienes, como aparece no Mercari. O site converte igual à calculadora da Caixinha (R$ 1 = ¥ {cambioTexto(CAMBIO_IENES_POR_REAL)}) e esse é o valor total do set.{edit && !editar.valor_jpy ? ` Este set foi criado antes da conversão em ienes: deixe vazio para manter ${reais(editar.total)} ou digite os ienes para recalcular.` : ""}</p>
+        {r.conta && (
+          <div className="as-conta" data-testid="as-conta">
+            <div><span>valor do item</span><b>{ienes(r.conta.jpy)}</b></div>
+            <div><span>taxa por link</span><b>¥ 100</b></div>
+            <div><span>taxa de serviço 8%</span><b>{ienes(r.conta.servico)}</b></div>
+            <div><span>total em iene</span><b>{ienes(r.conta.totalIenes)}</b></div>
+            <div><span>câmbio aplicado</span><b>R$ {(1 / r.conta.cambio).toFixed(5).replace(".", ",")}</b></div>
+            <div className="tot"><span>total do set</span><b data-testid="as-conta-total">{reais(r.conta.centavos)}</b></div>
+          </div>
+        )}
 
         {!variado && !edit && (
           <>
@@ -270,7 +381,7 @@ function FormularioDoSet({ editar, onFechar, onSalvo }) {
 
         {variado && (
           <div className="as-linhas" data-testid="as-linhas">
-            <p className="as-nota">{edit ? "Mude o nome e o valor das vagas livres e das suas. As reservadas por outras pessoas ficam travadas." : "Uma linha por vaga. Marque as suas."}</p>
+            <p className="as-nota">{edit ? "Mude o nome e o valor das vagas livres e das suas. As reservadas por outras pessoas ficam travadas." : "Uma linha por vaga, em reais. A soma precisa fechar o total do set."}</p>
             <div className={`as-linha-form cab${edit ? " sem-meu" : ""}`}><b>Item ou lote</b><b>Valor (R$)</b>{!edit && <b>Meu</b>}<span /></div>
             {linhas.map((l, i) => (
               <div key={i} className={`as-linha-form${edit ? " sem-meu" : ""}`} data-testid="as-linha">
@@ -302,7 +413,7 @@ function FormularioDoSet({ editar, onFechar, onSalvo }) {
         </fieldset>
 
         <div className="as-calc" aria-live="polite" data-testid="as-calc">{resumo}</div>
-        {edit && travado && <p className="as-nota">Como já há vagas reservadas, o link e o total não mudam. Nome, cor e as vagas livres ainda podem mudar.</p>}
+        {edit && travado && <p className="as-nota">Como já há vagas reservadas, o link e o valor em ienes não mudam. Nome, cor, foto e as vagas livres ainda podem mudar.</p>}
         {!edit && <p className="as-nota">Você fica com a(s) vaga(s) que marcar e as outras vão para a comunidade. Depois de criado, só você edita este set.</p>}
         <div aria-live="polite">{msg && <p className="as-erro" role="alert" data-testid="as-f-msg">{msg}</p>}</div>
         <button type="submit" className="as-btn primario largo" disabled={enviando || !!r.erro} data-testid="as-f-enviar">{enviando ? "Salvando…" : edit ? "Salvar alterações" : "Publicar set"}</button>
