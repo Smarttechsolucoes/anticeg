@@ -2,9 +2,9 @@
 // Cada pedido guarda os itens numa lista (coluna `itens`): { nome, link, valor_jpy, valor_brl, foto, cancelado?, cancelado_em? }.
 // Item cancelado continua na lista (histórico), mas sai dos totais do pedido.
 
-// Câmbio fixo da Caixinha Mercari: R$ 1 = ¥ CAMBIO_IENES_POR_REAL (ninguém altera pela tela). Era 31,62; em 15/12/2026 passou a 30,75, o que
-// acrescenta cerca de R$ 2 no item médio dos pedidos (¥ 1.814). Pedidos já feitos guardam o câmbio e o valor da época e não mudam.
-export const CAMBIO_IENES_POR_REAL = 30.75;
+// Câmbio fixo da Caixinha Mercari: R$ 1 = ¥ CAMBIO_IENES_POR_REAL (ninguém altera pela tela). Histórico: 31,62 → 30,75 → 29,25 (15/12/2026; o item de ¥ 1.000
+// passou de R$ 41,72 para R$ 43,86). Pedidos já feitos guardam o câmbio e o valor da época e não mudam.
+export const CAMBIO_IENES_POR_REAL = 29.25;
 
 const num = v => {
   const n = typeof v === "number" ? v : parseFloat(String(v ?? "").replace(",", "."));
