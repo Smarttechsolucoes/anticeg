@@ -392,7 +392,17 @@ const espera = page => page.waitForTimeout(350);
     await page.setViewportSize({ width: 1280, height: 900 });
   }
   await abrir(page, 4);
+  const centrada = async id => page.getByTestId(id).evaluate(e => { const r = e.getBoundingClientRect(); return { dx: Math.abs((r.left + r.right) / 2 - window.innerWidth / 2), dy: Math.abs((r.top + r.bottom) / 2 - window.innerHeight / 2), larg: r.width }; });
+  const c1 = await centrada("as-detalhe");
+  ok(c1.dx <= 2 && c1.dy <= 2 && c1.larg <= 481, `no computador a janela do set fica no CENTRO da tela (desvio ${c1.dx.toFixed(1)} × ${c1.dy.toFixed(1)}px, largura ${c1.larg})`);
   if (FOTOS) await page.screenshot({ path: `${FOTOS}/antisets-detalhe-computador.png` });
+  await page.keyboard.press("Escape");
+  await page.getByTestId("as-criar").click();
+  await page.getByTestId("as-form").waitFor();
+  const c2 = await centrada("as-form");
+  ok(c2.dx <= 2 && c2.dy <= 2, `no computador a janela de criar set também fica no centro (desvio ${c2.dx.toFixed(1)} × ${c2.dy.toFixed(1)}px)`);
+  if (FOTOS) await page.screenshot({ path: `${FOTOS}/antisets-criar-computador.png` });
+  await page.keyboard.press("Escape");
   ok(erros.length === 0, "sem erro de página");
   await ctx.close();
   const c = await nova();
