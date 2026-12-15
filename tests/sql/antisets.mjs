@@ -10,6 +10,7 @@ const RAIZ = new URL("../../supabase/sql/", import.meta.url);
 const SQL = readFileSync(process.argv[2] || new URL("antisets.sql", RAIZ), "utf8");
 const MIGRACAO = readFileSync(new URL("antisets_ienes_foto.sql", RAIZ), "utf8");
 const MIGRACAO2 = readFileSync(new URL("antisets_enviar_gom.sql", RAIZ), "utf8");
+const MIGRACAO3 = readFileSync(new URL("antisets_aviso.sql", RAIZ), "utf8");
 const REVERTER = readFileSync(new URL("antisets_reverter.sql", RAIZ), "utf8");
 let falhas = 0;
 const ok = (c, m) => { console.log((c ? "OK    " : "FALHOU ") + m); if (!c) falhas++; };
@@ -86,6 +87,9 @@ ok(/já foi aplicado/i.test(await erroDe(() => db.exec(MIGRACAO)) || ""), "aplic
 await erroDe(() => db.exec("rollback"));
 { const e = await erroDe(() => db.exec(MIGRACAO2)); if (e) await erroDe(() => db.exec("rollback")); ok(e === null, "a migração 'enviar pedido para a GOM' aplica sem erro" + (e ? " — " + e : "")); }
 ok(/já foi aplicado/i.test(await erroDe(() => db.exec(MIGRACAO2)) || ""), "aplicar de novo é recusado (nada é duplicado)");
+await erroDe(() => db.exec("rollback"));
+{ const e = await erroDe(() => db.exec(MIGRACAO3)); if (e) await erroDe(() => db.exec("rollback")); ok(e === null, "a migração 'avisar quem deu claim' aplica sem erro" + (e ? " — " + e : "")); }
+ok(/já tem colunas de aviso/i.test(await erroDe(() => db.exec(MIGRACAO3)) || ""), "aplicar de novo é recusado (nada é duplicado)");
 await erroDe(() => db.exec("rollback"));
 for (const q of Object.keys(UID)) await db.query("insert into storage.objects (bucket_id, name) values ('antisets-fotos', $1)", [FOTO(q)]);
 
@@ -414,7 +418,80 @@ ok(/status_invalido/.test(await codigo(() => rpc("admin", "antisets_admin_status
   ok((await visto("ana", idA)).status === "completo", "reservou a última vaga de novo: completo outra vez");
   // contagem de funções
   const nf = (await db.query("select count(*)::int n, count(*) filter (where has_function_privilege('authenticated', p.oid, 'EXECUTE'))::int a, count(*) filter (where has_function_privilege('anon', p.oid, 'EXECUTE'))::int v from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'public' and p.proname like 'antisets\\_%'")).rows[0];
-  ok(nf.n === 12 && nf.a === 10 && nf.v === 0, `12 funções antisets_*: a conta logada usa 10, o visitante nenhuma (${nf.n}/${nf.a}/${nf.v})`);
+  ok(nf.n === 13 && nf.a === 11 && nf.v === 0, `13 funções antisets_*: a conta logada usa 11, o visitante nenhuma (${nf.n}/${nf.a}/${nf.v})`);
+}
+
+// ── 12d) avisar quem deu claim ──────────────────────────────────────────────────────────────────────────────────────────
+{
+  const tenta = (quem, nome, ...a) => codigo(() => rpc(quem, nome, ...a));
+  const visto = async (quem, id) => (await sets(quem)).find(x => x.id === id);
+  // idA é um set COMPLETO da ana; ela tem 1 vaga, a duda e outras joiners têm as demais (a bia também tem vaga)
+  const vagasDe = async (quem, id) => (await visto(quem, id)).vagas.filter(v => v.minha).length;
+  await db.query("update public.antisets set created_at = created_at - interval '2 days'");   // o limite diário (5 sets por dia) não é o assunto aqui
+  ok((await visto("ana", idA)).aviso === null, "o set completo começa sem aviso (aviso vazio)");
+  ok(/sem_permissao/.test(await tenta("bia", "antisets_avisar", idA, "Bia", "24999998888") || ""), "outra joiner (mesmo com vaga no set) NÃO avisa em nome da responsável");
+  ok(/sem_permissao|conta_inativa/.test(await tenta("admin", "antisets_avisar", idA, "Adm", "24999998888") || ""), "nem a administradora avisa em nome do responsável");
+  ok(/conta_inativa/.test(await tenta("semcad", "antisets_avisar", idA, "X", "24999998888") || "") && /conta_inativa/.test(await tenta("cami", "antisets_avisar", idA, "X", "24999998888") || ""), "conta sem cadastro ou bloqueada não avisa");
+  ok(/permission denied/i.test(await codigo(() => como("anon", () => db.query("select public.antisets_avisar(null, 'a', '24999998888')"))) || ""), "visitante não executa a função");
+  const aberto = await rpc("ana", "antisets_criar", "Aberto para avisar", M(410), "ot8", 16000, null, [0], 0);
+  ok(/nao_esta_completo/.test(await tenta("ana", "antisets_avisar", aberto, "Ana", "24999998888") || ""), "set ainda ABERTO: não dá para avisar ('nao_esta_completo')");
+  ok(/sem_permissao/.test(await tenta("ana", "antisets_avisar", "00000000-0000-0000-0000-000000000000", "Ana", "24999998888") || ""), "set que não existe: recusado");
+  ok((await visto("ana", idA)).aviso === null, "…e nada mudou depois das tentativas");
+
+  // validações do nome e do número
+  for (const [nome, fone, cod] of [
+    ["", "24999998888", "nome_invalido"], ["   ", "24999998888", "nome_invalido"], [null, "24999998888", "nome_invalido"], ["A".repeat(61), "24999998888", "nome_invalido"],
+    ["Ana @ana", "24999998888", "nome_invalido"], ["ana/http://golpe", "24999998888", "nome_invalido"], ["<b>Ana</b>", "24999998888", "nome_invalido"],
+    ["Ana", "", "whatsapp_invalido"], ["Ana", null, "whatsapp_invalido"], ["Ana", "12345", "whatsapp_invalido"], ["Ana", "abc", "whatsapp_invalido"], ["Ana", "9".repeat(16), "whatsapp_invalido"],
+    ["Ana", "249999988", "whatsapp_invalido"],
+  ]) ok(new RegExp(cod).test(await tenta("ana", "antisets_avisar", idA, nome, fone) || ""), `aviso com nome ${JSON.stringify(nome)} e número ${JSON.stringify(fone)}: recusado ('${cod}')`);
+  ok((await visto("ana", idA)).aviso === null, "…nenhuma tentativa inválida gravou aviso");
+
+  // sem claim de outra pessoa não há a quem avisar
+  const so = await rpc("ana", "antisets_criar", "So da ana", M(411), "ot8", 16000, null, [0], 0);
+  await db.query("update public.antisets_vagas set cog = 'ana', reservado_em = now() where set_id = $1", [so]);   // (a tela não deixa; o banco precisa responder certo mesmo assim)
+  await db.query("update public.antisets set status = 'completo' where id = $1", [so]);
+  ok(/sem_claims/.test(await tenta("ana", "antisets_avisar", so, "Ana", "24999998888") || ""), "set completo em que só a responsável tem vaga: ninguém para avisar ('sem_claims')");
+
+  // aviso válido: o número com DDD ganha o 55; os espaços e símbolos saem
+  await rpc("ana", "antisets_avisar", idA, "  Ana   Souza ", "(24) 99999-8888");
+  const a1 = await visto("bia", idA);
+  ok(!!a1.aviso && a1.aviso.nome === "Ana Souza" && a1.aviso.whatsapp === "5524999998888" && !!a1.aviso.em, "a bia (que tem vaga no set) vê o aviso: nome sem espaços sobrando e número com 55");
+  ok(!!(await visto("duda", idA)).aviso && !!(await visto("ana", idA)).aviso && !!(await visto("admin", idA)).aviso, "a duda (com vaga), a responsável e a administradora também veem");
+  // quem NÃO tem vaga no set não vê o número (o mural é aberto a toda conta logada; o número não)
+  await rpc("ana", "antisets_criar", "Outro com aviso", M(412), "ot8", 16000, null, [0], 0);
+  const idB = (await sets("ana")).find(s => s.nome === "Outro com aviso").id;
+  await db.query("update public.antisets_vagas set cog = 'bia', reservado_em = now() where set_id = $1 and ordem > 0", [idB]);   // a bia completa o set da ana
+  await db.query("update public.antisets set status = 'completo' where id = $1", [idB]);
+  await rpc("ana", "antisets_avisar", idB, "Ana", "24999998888");
+  ok(!!(await visto("bia", idB)).aviso && (await visto("duda", idB)) !== undefined && (await visto("duda", idB)).aviso === null, "a duda, SEM vaga no set da ana, enxerga o set mas NÃO o nome nem o número do aviso");
+  ok(!!(await visto("admin", idB)).aviso, "a administradora vê (moderação)");
+  // reenviar corrige o número
+  await rpc("ana", "antisets_avisar", idA, "Ana S.", "+55 24 98888-7777");
+  const a2 = await visto("bia", idA);
+  ok(a2.aviso.whatsapp === "5524988887777" && a2.aviso.nome === "Ana S.", "o responsável pode avisar de novo para corrigir o número (aceita +55)");
+  ok((await vagasDe("bia", idA)) >= 1, "o aviso não mexe nas vagas de ninguém");
+  // com número de fora do Brasil (já com o código do país)
+  await rpc("ana", "antisets_avisar", idA, "Ana S.", "351912345678");
+  ok((await visto("ana", idA)).aviso.whatsapp === "351912345678", "número com código de outro país (12 a 15 dígitos) é aceito como está");
+
+  // travas do banco
+  ok(/violates check constraint/i.test(await codigo(() => db.query("update public.antisets set aviso_em = now(), aviso_nome = 'X', aviso_whatsapp = '5524999998888' where id = $1", [aberto])) || ""), "trava do banco: set 'aberto' não pode ter aviso");
+  ok(/violates check constraint/i.test(await codigo(() => db.query("update public.antisets set aviso_nome = null where id = $1", [idA])) || ""), "trava do banco: nome, número e data do aviso vêm juntos");
+  ok(/violates check constraint/i.test(await codigo(() => db.query("update public.antisets set aviso_whatsapp = '123' where id = $1", [idA])) || ""), "trava do banco: o número só tem dígitos (12 a 15)");
+  ok(/violates check constraint/i.test(await codigo(() => db.query("update public.antisets set aviso_nome = 'a@b' where id = $1", [idA])) || ""), "trava do banco: o nome não aceita @ / \\ < >");
+
+  // reabrir o set limpa o aviso (e o banco não deixa um set aberto ficar com aviso)
+  await db.query("update public.antisets_vagas set cog = null, reservado_em = null where set_id = $1 and ordem = 7", [idA]);
+  ok(/violates check constraint/i.test(await codigo(() => db.query("update public.antisets set status = 'aberto' where id = $1", [idA])) || ""), "…nem um set com aviso volta para 'aberto' sem passar pela função da administradora");
+  await rpc("admin", "antisets_admin_status", idA, "aberto");
+  const w = await visto("ana", idA);
+  ok(w.status === "aberto" && w.aviso === null, "a administradora reabre o set e o aviso é limpo");
+  ok(/nao_esta_completo/.test(await tenta("ana", "antisets_avisar", idA, "Ana", "24999998888") || ""), "reaberto (com vaga livre) não dá para avisar");
+  await rpc("duda", "antisets_reservar", idA, [7]);
+  ok((await visto("ana", idA)).status === "completo" && (await visto("ana", idA)).aviso === null, "reservou a última vaga de novo: completo outra vez, ainda sem aviso (a responsável avisa de novo)");
+  const nf = (await db.query("select count(*)::int n, count(*) filter (where has_function_privilege('authenticated', p.oid, 'EXECUTE'))::int a, count(*) filter (where has_function_privilege('anon', p.oid, 'EXECUTE'))::int v from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'public' and p.proname like 'antisets\\_%'")).rows[0];
+  ok(nf.n === 13 && nf.a === 11 && nf.v === 0, `13 funções antisets_*: a conta logada usa 11, o visitante nenhuma (${nf.n}/${nf.a}/${nf.v})`);
 }
 
 // ── 13) desfazer ────────────────────────────────────────────────────────────────────────────────────────────────────

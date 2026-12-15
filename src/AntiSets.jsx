@@ -3,8 +3,9 @@ import supabase from "./supabase.js";
 import "./NaCoreia.css";
 import "./AntiSets.css";
 import {
-  MEMBROS, TEMAS, LIMITES, abasDoUsuario, temaDo, reais, ienes, dividirIgual, centavosDoTexto, conferirSet, filtrarSets, ofertaDoSet, situacaoDoSet, somaDasVagas,
-  vagasLivres, vagasReservadas, icone, ehOT8, mensagemDoErro, listaDeSets, linkDoMercari, podeEnviarGom, aguardaGom, resumoDoPedido, dataCurta,
+  MEMBROS, TEMAS, LIMITES, ABAS, temaDo, reais, ienes, dividirIgual, centavosDoTexto, conferirSet, filtrarSets, ofertaDoSet, situacaoDoSet, somaDasVagas,
+  vagasLivres, vagasReservadas, icone, ehOT8, mensagemDoErro, listaDeSets, linkDoMercari, podeEnviarGom, dataCurta, CHAVE_PEDIDO_DO_SET, CAMINHO_MERCARI,
+  whatsappDoTexto, telefoneBonito, nomeDoAviso, podeAvisar, quemRecebe, avisoParaMim, mensagemDoAviso, linkDoWhatsapp,
 } from "./antisetsDados.js";
 import { CAMBIO_IENES_POR_REAL, baixarFotoDoAnuncio } from "./mercariPuro.js";
 import { reduzirImagem } from "./reduzirImagem.js";
@@ -103,6 +104,7 @@ function CartaoDoSet({ s, onAbrir, onFavoritar }) {
           {livres.slice(0, 6).map(v => <span key={v.ordem}>{v.nome}</span>)}
           {livres.length > 6 && <span>+{livres.length - 6}</span>}
         </div>
+        {avisoParaMim(s) && <div className="as-card-aviso" data-testid="as-card-aviso">☆ A responsável mandou um aviso para você</div>}
         <div className="as-linha">
           <b className="as-preco">{oferta.startsWith("Desde ") && <small>desde</small>}{oferta.replace("Desde ", "")}</b>
           <button type="button" className="as-btn" onClick={() => onAbrir(s)} data-testid="as-ver">{podeEnviarGom(s) ? "Enviar pedido →" : "Ver set →"}</button>
@@ -112,8 +114,12 @@ function CartaoDoSet({ s, onAbrir, onFavoritar }) {
   );
 }
 
-function DetalheDoSet({ s, ehAdmin, onFechar, onAtualizar, onEditar, onAviso }) {
+function DetalheDoSet({ s, ehAdmin, perfil, onFechar, onAtualizar, onEditar, onAviso }) {
   const [escolhidas, setEscolhidas] = useState([]);
+  const [avisando, setAvisando] = useState(false);          // formulário do aviso aberto
+  const [nomeAviso, setNomeAviso] = useState("");
+  const [foneAviso, setFoneAviso] = useState("");
+  const [salvandoAviso, setSalvandoAviso] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [msg, setMsg] = useState(null);
   const [feito, setFeito] = useState(null);
@@ -153,29 +159,41 @@ function DetalheDoSet({ s, ehAdmin, onFechar, onAtualizar, onEditar, onAviso }) 
     onAtualizar(true);
   }
 
-  async function enviarGom() {
-    if (enviando) return;
-    if (!window.confirm(`Enviar o pedido do set “${s.nome}” para a GOM? Depois de enviado, o set não muda mais e só a GOM mexe nele.`)) return;
-    setEnviando(true); setMsg(null);
-    const { error } = await supabase.rpc("antisets_enviar_gom", { p_set: s.id });
-    setEnviando(false);
-    if (error) { setMsg(mensagemDoErro(error)); onAtualizar(true); return; }
-    onAviso("Pedido enviado para a GOM ☆");
+  // O pedido vai pelo formulário padrão da Caixinha Mercari, já preenchido (link, valor e foto) e com a etiqueta antiSETS: a pessoa confere e envia.
+  // Só o id do set vai junto; o formulário busca o resto no banco e confere se o set é mesmo dela. Quem marca "enviado à GOM" é o próprio formulário, depois que o pedido é gravado.
+  function fazerPedido() {
+    try { sessionStorage.setItem(CHAVE_PEDIDO_DO_SET, s.id); } catch { setMsg("Seu navegador não deixou abrir o formulário do pedido. Libere o armazenamento do site e tente de novo."); return; }
+    window.location.href = CAMINHO_MERCARI;
+  }
+
+  function abrirAviso() {
+    setNomeAviso(s.aviso?.nome || perfil?.nome || "");
+    setFoneAviso(s.aviso ? telefoneBonito(s.aviso.whatsapp) : perfil?.whatsapp || "");
+    setMsg(null); setAvisando(true);
+  }
+
+  async function enviarAviso(e) {
+    e.preventDefault();
+    if (salvandoAviso) return;
+    const nome = nomeDoAviso(nomeAviso), fone = whatsappDoTexto(foneAviso);
+    if (!nome) { setMsg(mensagemDoErro({ message: "nome_invalido" }, "aviso")); return; }
+    if (!fone) { setMsg(mensagemDoErro({ message: "whatsapp_invalido" }, "aviso")); return; }
+    setSalvandoAviso(true); setMsg(null);
+    const { error } = await supabase.rpc("antisets_avisar", { p_set: s.id, p_nome: nome, p_whatsapp: fone });
+    setSalvandoAviso(false);
+    if (error) { setMsg(mensagemDoErro(error, "aviso")); onAtualizar(true); return; }
+    const n = quemRecebe(s).length;
+    setAvisando(false);
+    onAviso(`Aviso enviado para ${n === 1 ? "1 pessoa" : `${n} pessoas`} ☆`);
     onAtualizar(true);
   }
 
   async function devolver() {
-    if (!window.confirm(`Devolver o pedido do set “${s.nome}” para o responsável? Ele sai da fila da GOM.`)) return;
+    if (!window.confirm(`Devolver o pedido do set “${s.nome}” para o responsável? Ele poderá enviar o pedido de novo (o pedido que já foi feito no Mercari continua lá).`)) return;
     const { error } = await supabase.rpc("antisets_desfazer_envio", { p_set: s.id });
     if (error) { setMsg(mensagemDoErro(error)); onAtualizar(true); return; }
     onAviso("Pedido devolvido ao responsável.");
     onAtualizar(true);
-  }
-
-  async function copiarResumo() {
-    const texto = resumoDoPedido(s);
-    try { await navigator.clipboard.writeText(texto); onAviso("Resumo do pedido copiado ☆"); }
-    catch { setMsg("Não consegui copiar automaticamente. Selecione o texto do pedido e copie."); }
   }
 
   async function mudarStatus(status, rotulo) {
@@ -196,7 +214,7 @@ function DetalheDoSet({ s, ehAdmin, onFechar, onAtualizar, onEditar, onAviso }) 
         <div className="as-ok" role="status" data-testid="as-feito">
           <h4>Claim registrado ♡</h4>
           <p>{feito.nomes.join(", ")} · {reais(feito.valor)}</p>
-          <p>{feito.faltam ? `Ainda ${feito.faltam === 1 ? "falta 1 vaga" : `faltam ${feito.faltam} vagas`} para fechar.` : s.meu ? "Set completo! Agora é só enviar o pedido para a GOM, aqui no set." : "Set completo! A responsável vai enviar o pedido para a GOM."}</p>
+          <p>{feito.faltam ? `Ainda ${feito.faltam === 1 ? "falta 1 vaga" : `faltam ${feito.faltam} vagas`} para fechar.` : s.meu ? "Set completo! Agora é só enviar o pedido para a GOM e avisar quem reservou, aqui no set." : "Set completo! A responsável vai enviar o pedido para a GOM e avisar você de como pagar a sua parte."}</p>
           <button type="button" className="as-btn primario" onClick={onFechar}>Fechar</button>
         </div>
       ) : (
@@ -209,7 +227,41 @@ function DetalheDoSet({ s, ehAdmin, onFechar, onAtualizar, onEditar, onAviso }) 
             </p>
           )}
           {podeEnviarGom(s) && (
-            <button type="button" className="as-btn primario largo" disabled={enviando} onClick={enviarGom} data-testid="as-enviar-gom">{enviando ? "Enviando…" : "Enviar pedido para a GOM"}</button>
+            <>
+              <button type="button" className="as-btn primario largo" onClick={fazerPedido} data-testid="as-enviar-gom">Enviar pedido para a GOM</button>
+              <p className="as-nota" data-testid="as-enviar-nota">Abre o formulário do Mercari já preenchido (link, valor e foto) e com a etiqueta antiSETS. Você confere, anexa o comprovante e envia.</p>
+            </>
+          )}
+          {avisoParaMim(s) && (
+            <div className="as-aviso-claim" role="status" data-testid="as-aviso-claim">
+              <div className="as-kicker">Aviso da responsável · {dataCurta(s.aviso.em)}</div>
+              <p>{mensagemDoAviso(s)} <a href={linkDoWhatsapp(s)} target="_blank" rel="noopener noreferrer" data-testid="as-aviso-link">Clique aqui</a> para chamar no WhatsApp.</p>
+            </div>
+          )}
+          {podeAvisar(s) && !avisando && (
+            <div className="as-aviso-dono" data-testid="as-aviso-dono">
+              {s.aviso
+                ? <p className="as-nota" data-testid="as-aviso-feito">Você avisou {quemRecebe(s).length === 1 ? "1 pessoa" : `${quemRecebe(s).length} pessoas`} em {dataCurta(s.aviso.em)}: “{mensagemDoAviso(s)}”</p>
+                : <p className="as-nota">Avise quem reservou vaga neste set ({quemRecebe(s).map(q => `@${q}`).join(", ")}) de como pagar a parte de cada uma.</p>}
+              <button type="button" className={s.aviso ? "as-btn" : "as-btn primario largo"} onClick={abrirAviso} data-testid="as-avisar">{s.aviso ? "Corrigir o aviso" : "Avisar quem deu claim"}</button>
+            </div>
+          )}
+          {podeAvisar(s) && avisando && (
+            <form className="as-form as-aviso-form" onSubmit={enviarAviso} data-testid="as-aviso-form">
+              <div className="as-kicker">Aviso para quem deu claim</div>
+              <label>Seu nome (como aparece no aviso)
+                <input type="text" value={nomeAviso} maxLength={60} onChange={e => setNomeAviso(e.target.value)} autoComplete="name" data-testid="as-aviso-nome" />
+              </label>
+              <label>Seu WhatsApp (com DDD)
+                <input type="tel" inputMode="tel" value={foneAviso} placeholder="(24) 99999-8888" onChange={e => setFoneAviso(e.target.value)} autoComplete="tel" data-testid="as-aviso-fone" />
+              </label>
+              <p className="as-aviso-previa" data-testid="as-aviso-previa">Seu antiSET fechou! Entre em contato com a responsável {nomeDoAviso(nomeAviso) || "…"} @{s.responsavel} no número {telefoneBonito(whatsappDoTexto(foneAviso)) || "…"} para fazer o pagamento da sua parte.</p>
+              <p className="as-nota">Seu nome e seu WhatsApp ficam visíveis só para quem reservou vaga neste set ({quemRecebe(s).map(q => `@${q}`).join(", ")}) e para a GOM.</p>
+              <div className="as-dono-btns">
+                <button type="submit" className="as-btn primario" disabled={salvandoAviso} data-testid="as-aviso-enviar">{salvandoAviso ? "Enviando…" : "Enviar aviso"}</button>
+                <button type="button" className="as-btn" onClick={() => { setAvisando(false); setMsg(null); }} data-testid="as-aviso-cancelar">Cancelar</button>
+              </div>
+            </form>
           )}
           <ul className="as-vagas" data-testid="as-vagas">
             {s.vagas.map(v => (
@@ -247,12 +299,12 @@ function DetalheDoSet({ s, ehAdmin, onFechar, onAtualizar, onEditar, onAviso }) 
               <div className="as-dono-btns">
                 {s.meu && aberto && <button type="button" className="as-btn" onClick={() => onEditar(s)} data-testid="as-editar">Editar set</button>}
                 {s.meu && !quemMora(s) && !s.enviado_gom_em && s.status !== "cancelado" && <button type="button" className="as-btn perigo" onClick={cancelar} data-testid="as-cancelar">Cancelar set</button>}
-                {(s.status === "completo" || s.status === "encerrado") && <button type="button" className="as-btn" onClick={copiarResumo} data-testid="as-copiar-resumo">Copiar resumo do pedido</button>}
-                {ehAdmin && aguardaGom(s) && <button type="button" className="as-btn" onClick={devolver} data-testid="as-devolver">Devolver ao responsável</button>}
+                {ehAdmin && s.status === "completo" && s.enviado_gom_em && <button type="button" className="as-btn" onClick={devolver} data-testid="as-devolver">Devolver ao responsável</button>}
                 {ehAdmin && s.status !== "encerrado" && <button type="button" className="as-btn" onClick={() => mudarStatus("encerrado", "Encerrar")} data-testid="as-encerrar">Encerrar set</button>}
                 {ehAdmin && !(s.meu && !quemMora(s) && !s.enviado_gom_em) && <button type="button" className="as-btn perigo" onClick={() => mudarStatus("cancelado", "Cancelar")} data-testid="as-admin-cancelar">Cancelar set</button>}
               </div>
               {s.meu && s.enviado_gom_em && !ehAdmin && <p className="as-nota">Pedido enviado: daqui para frente só a GOM mexe neste set.</p>}
+              {ehAdmin && s.aviso && <p className="as-nota" data-testid="as-aviso-admin">Aviso da responsável enviado em {dataCurta(s.aviso.em)} ({s.aviso.nome}, {telefoneBonito(s.aviso.whatsapp)}).</p>}
               {s.meu && !s.enviado_gom_em && quemMora(s) && <p className="as-nota">Há vagas reservadas por outras pessoas: o link, o valor em ienes e essas vagas ficam travados, e o set só pode ser cancelado pela GOM.</p>}
             </div>
           )}
@@ -462,7 +514,7 @@ function FormularioDoSet({ editar, onFechar, onSalvo }) {
 // antiSETS: sets do Mercari JP divididos entre as joiners. Quem cria é a responsável e só ela edita; a lista vem sempre do banco
 // (ao abrir, ao voltar para a aba e a cada 2 minutos). Quem é a pessoa, o que é "seu" e o que ela pode fazer é decidido pelo banco (login):
 // a tela só mostra os botões que o banco aceitaria (Editar/Cancelar só para a responsável, moderação só para a administradora).
-export function AntiSetsPage({ cabecalho, ehAdmin = false }) {
+export function AntiSetsPage({ cabecalho, ehAdmin = false, perfil = null }) {
   const [sets, setSets] = useState([]);
   const [carregando, setCarregando] = useState(true);
   const [erroMural, setErroMural] = useState(false);
@@ -498,7 +550,7 @@ export function AntiSetsPage({ cabecalho, ehAdmin = false }) {
   useEffect(() => { if (!aviso) return undefined; const t = setTimeout(() => setAviso(null), 6000); return () => clearTimeout(t); }, [aviso]);
 
   const visiveis = useMemo(() => filtrarSets(sets, { aba, busca, membro, ultimas }), [sets, aba, busca, membro, ultimas]);
-  const naFila = useMemo(() => sets.filter(aguardaGom).length, [sets]);
+  const avisosParaMim = useMemo(() => sets.filter(avisoParaMim), [sets]);
   const aberto_ = aberto ? sets.find(s => s.id === aberto) : null;
 
   async function favoritar(s) {
@@ -509,7 +561,7 @@ export function AntiSetsPage({ cabecalho, ehAdmin = false }) {
   }
 
   function trocarAba(id) { setAba(id); setUltimas(false); setBusca(""); setMembro(""); }
-  const titulo = ({ mural: "Explorar sets", meus: "Meus sets", favoritos: "Favoritos", gom: "Pedidos para a GOM" })[aba];
+  const titulo = ({ mural: "Explorar sets", meus: "Meus sets", favoritos: "Favoritos" })[aba];
 
   return (
     <>
@@ -528,12 +580,22 @@ export function AntiSetsPage({ cabecalho, ehAdmin = false }) {
             </div>
 
             <nav className="mc-tab-bar" aria-label="Seções do antiSETS">
-              {abasDoUsuario(ehAdmin).map(([id, nome]) => (
-                <button key={id} type="button" className={`mc-tab-btn${aba === id ? " active" : ""}`} aria-pressed={aba === id} onClick={() => trocarAba(id)} data-testid={`as-aba-${id}`}>{id === "gom" ? `${nome} (${naFila})` : nome}</button>
+              {ABAS.map(([id, nome]) => (
+                <button key={id} type="button" className={`mc-tab-btn${aba === id ? " active" : ""}`} aria-pressed={aba === id} onClick={() => trocarAba(id)} data-testid={`as-aba-${id}`}>{nome}</button>
               ))}
             </nav>
 
             <div className="mc-main as-main">
+              {avisosParaMim.length > 0 && (
+                <ul className="as-avisos" data-testid="as-avisos" aria-label="Avisos das responsáveis">
+                  {avisosParaMim.map(s => (
+                    <li key={s.id} data-set={s.id}>
+                      <div className="as-kicker">{s.nome}</div>
+                      <p>{mensagemDoAviso(s)} <a href={linkDoWhatsapp(s)} target="_blank" rel="noopener noreferrer" data-testid="as-avisos-link">Clique aqui</a> · <button type="button" className="as-link" onClick={() => setAberto(s.id)}>ver o set</button></p>
+                    </li>
+                  ))}
+                </ul>
+              )}
               <div className="as-filtros">
                 <input type="search" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar set ou membro" aria-label="Buscar set ou membro" data-testid="as-busca" />
                 <select value={membro} onChange={e => setMembro(e.target.value)} aria-label="Filtrar por membro" data-testid="as-membro">
@@ -553,7 +615,7 @@ export function AntiSetsPage({ cabecalho, ehAdmin = false }) {
                 <p className="as-vazio">Carregando os sets…</p>
               ) : visiveis.length === 0 ? (
                 <p className="as-vazio" data-testid="as-vazio">
-                  {aba === "meus" ? "Você ainda não criou nem reservou nenhum set." : aba === "gom" ? "Nenhum pedido aguardando a GOM." : aba === "favoritos" ? "Nenhum favorito ainda: toque no ♡ de um set." : sets.length ? "Nenhum set com esses filtros." : "Ainda não há sets no mural. Crie o primeiro!"} ♡
+                  {aba === "meus" ? "Você ainda não criou nem reservou nenhum set." : aba === "favoritos" ? "Nenhum favorito ainda: toque no ♡ de um set." : sets.length ? "Nenhum set com esses filtros." : "Ainda não há sets no mural. Crie o primeiro!"} ♡
                 </p>
               ) : (
                 <ul className="as-grade" data-testid="as-grade">
@@ -569,7 +631,7 @@ export function AntiSetsPage({ cabecalho, ehAdmin = false }) {
         </div>
       </div>
 
-      {aberto_ && <DetalheDoSet s={aberto_} ehAdmin={ehAdmin} onFechar={() => setAberto(null)} onAtualizar={carregar} onEditar={s => { setAberto(null); setForm({ editar: s }); }} onAviso={txt => setAviso({ tipo: "ok", txt })} />}
+      {aberto_ && <DetalheDoSet s={aberto_} ehAdmin={ehAdmin} perfil={perfil} onFechar={() => setAberto(null)} onAtualizar={carregar} onEditar={s => { setAberto(null); setForm({ editar: s }); }} onAviso={txt => setAviso({ tipo: "ok", txt })} />}
       {form && (
         <FormularioDoSet editar={form.editar} onFechar={() => setForm(null)}
           onSalvo={edit => { setForm(null); setAviso({ tipo: "ok", txt: edit ? "Set atualizado ☆" : "Set publicado no mural ♡" }); if (!edit) trocarAba("meus"); carregar(true); }} />
