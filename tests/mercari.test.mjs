@@ -1,7 +1,7 @@
 // Caixinha Mercari: cancelar/reativar um item, totais e fotos. Uso: node --test tests/mercari.test.mjs
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { itensAtivos, totaisCancelados, marcarItem, fotosDosPedidos, filtrarFotos, caminhoDaFoto, linhasDaCompra, planoDeSeparacao, copiasRepetidas, itensDoStorage, faltaFoto, comFoto, caminhoDaFotoInterna, idDoAnuncio, enderecoDaFoto, baixarFotoDoAnuncio } from "../src/mercariPuro.js";
+import { CAMBIO_IENES_POR_REAL, itensAtivos, totaisCancelados, marcarItem, fotosDosPedidos, filtrarFotos, caminhoDaFoto, linhasDaCompra, planoDeSeparacao, copiasRepetidas, itensDoStorage, faltaFoto, comFoto, caminhoDaFotoInterna, idDoAnuncio, enderecoDaFoto, baixarFotoDoAnuncio } from "../src/mercariPuro.js";
 
 test("reconhece o anúncio no link do Mercari Japão e recusa o resto", () => {
   for (const link of ["https://jp.mercari.com/item/m15169238126", "https://jp.mercari.com/item/m15169238126?afid=1", "https://jp.mercari.com/en/item/m15169238126",
@@ -122,4 +122,22 @@ test("Meu Storage: sem cancelados, com os itens ainda sem foto, mais novos prime
 test("caminho da foto fica na pasta do próprio @", () => {
   assert.equal(caminhoDaFoto("ana.skz_", 0, 1765500000000, "abc123"), "ana.skz_/anuncios/1765500000000-1-abc123.jpg");
   for (const estranho of ["joão", "ana silva", "..x", ""]) assert.equal(caminhoDaFoto(estranho, 1, 5, "z"), "mercari-anuncios/5-2-z.jpg");
+});
+
+// ── Câmbio fixo (15/12/2026): R$ 1 = ¥ 30,75, para o item médio (¥ 1.814) custar cerca de R$ 2 a mais ──
+test("câmbio fixo do Mercari é R$ 1 = ¥ 30,75 e acrescenta cerca de R$ 2 no item médio", () => {
+  assert.equal(CAMBIO_IENES_POR_REAL, 30.75);
+  const totalIenes = x => { const s = x + 100, f = Math.round(s * .08), c = s + f, p = Math.round(c * .08); return c + p; };   // mesma conta do site: +¥100, +8%, +8%
+  const antes = totalIenes(1814) / 31.62, depois = totalIenes(1814) / CAMBIO_IENES_POR_REAL;
+  assert.ok(Math.abs((depois - antes) - 2) < 0.05, "item médio: +R$ " + (depois - antes).toFixed(2));
+  assert.ok(Math.abs(antes - 70.59) < 0.05 && Math.abs(depois - 72.59) < 0.05, "R$ " + antes.toFixed(2) + " → R$ " + depois.toFixed(2));
+  assert.ok(Math.abs((totalIenes(1000) / CAMBIO_IENES_POR_REAL - totalIenes(1000) / 31.62) - 1.15) < 0.05, "item de ¥1.000: +R$ 1,15");
+});
+
+test("o site usa o câmbio nomeado (não sobrou 31,62 escrito à mão) nos três pontos da conta", async () => {
+  const { readFileSync } = await import("node:fs");
+  const app = readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
+  assert.ok(!/31[.,]62/.test(app), "sobrou o câmbio antigo no App.jsx");
+  assert.ok(app.includes("const fxVal = 1/CAMBIO_IENES_POR_REAL") && app.includes("useRef(1/CAMBIO_IENES_POR_REAL)"), "o câmbio deve vir da constante");
+  assert.equal((app.match(/\(c\+p\)\*fxRef\.current|\(c\+p\)\*fxVal/g) || []).length, 2, "pedido novo e lista usam o câmbio (a calculadora usa t*fxVal)");
 });
