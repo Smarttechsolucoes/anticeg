@@ -14,6 +14,8 @@ import { PocamarketFormPage } from "./Pocamarket.jsx";
 import { AdminCoreia } from "./AdminCoreia.jsx";
 import { NaCoreiaPage, NaCoreiaOculta } from "./NaCoreia.jsx";
 import { CoolhuntingPage } from "./Coolhunting.jsx";
+import { AntiSetsPage } from "./AntiSets.jsx";
+import { ANTISETS_CAMINHO } from "./antisetsDados.js";
 import { COOLHUNTING_CFG } from "./coolhuntingDados.js";
 import { CAMINHO_NA_COREIA, ehCaminho, NA_COREIA_SO_ADMIN, naCoreiaVisivel } from "./naCoreia.js";
 import { MAKESTAR_GRUPOS, MAKESTAR_CFG, makestarLinhas } from "./promoMakestarDados.js";
@@ -14476,6 +14478,7 @@ function MercariTab({ user = null }) {
         {[['pedido','◈ Fazer Pedido'],['meus','☰ Meus Pedidos'],['storage','◧ Meu Storage'],['calc','⬡ Calculadora']].map(([k,l])=>(
           <button key={k} className={`mc-tab-btn${itab===k?' active':''}`} onClick={()=>setItab(k)}>{l}</button>
         ))}
+        <button className="mc-tab-btn" onClick={()=>{ window.location.href = ANTISETS_CAMINHO; }} data-testid="mc-antisets">✦ antiSETS</button>
       </div>
 
       <div className="mc-main">
@@ -29873,6 +29876,7 @@ function AppPrincipal() {
   if (ehCaminho(window.location.pathname, "/na-coreia/personal-shop")) return <ExigeContaAtiva><PersonalShopFormPage cabecalho={<CabecalhoSite usuario={user} ehAdmin={isAdminUser(user)} onlineUsers={onlineUsers} onSair={handleLogout} />} /></ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, "/na-coreia/winter-village-offline")) return <ExigeContaAtiva><SmolMerchFormPage pixKey={PIX_KEY} cfg={WINTER_VILLAGE_CFG} produtos={WINTER_VILLAGE_PRODUTOS} fotoDe={fotoWv} /></ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, "/na-coreia/pocamarket")) return <ExigeContaAtiva><PocamarketFormPage cabecalho={<CabecalhoSite usuario={user} ehAdmin={isAdminUser(user)} onlineUsers={onlineUsers} onSair={handleLogout} />} /></ExigeContaAtiva>;
+  if (ehCaminho(window.location.pathname, ANTISETS_CAMINHO)) return <ExigeContaAtiva><AntiSetsPage ehAdmin={isAdminUser(user)} cabecalho={<CabecalhoSite usuario={user} ehAdmin={isAdminUser(user)} onlineUsers={onlineUsers} onSair={handleLogout} />} /></ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, COOLHUNTING_CFG.caminho)) return <ExigeContaAtiva><CoolhuntingPage meuCog={user?.cog} ehAdmin={isAdminUser(user)} cabecalho={<CabecalhoSite usuario={user} ehAdmin={isAdminUser(user)} onlineUsers={onlineUsers} onSair={handleLogout} />} /></ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, "/wrapped")) return <ExigeContaAtiva><Suspense fallback={null}><WrappedPage carregarBadges={badgesParaWrapped} /></Suspense></ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, CAMINHO_NA_COREIA)) {
