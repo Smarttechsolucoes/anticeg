@@ -370,9 +370,11 @@ export function AntiSetsPage({ cabecalho, ehAdmin = false }) {
           <a className="as-voltar" href="/mercari">← CAIXINHA MERCARI</a>
 
           <section className="nc-hero" aria-labelledby="as-titulo">
-            <div className="nc-eyebrow">antiCEG Mercari Japão ☆ espaço colaborativo</div>
-            <h1 id="as-titulo">anti<span>SETS</span></h1>
-            <p>Achou um set? Divida com a comunidade ♡ Quem cria o set é a responsável por ele; as outras joiners reservam as vagas que quiserem.</p>
+            <div className="as-capa-texto">
+              <div className="nc-eyebrow">antiCEG Mercari Japão ☆ espaço colaborativo</div>
+              <h1 id="as-titulo">anti<span>SETS</span></h1>
+              <p>Achou um set? Divida com a comunidade&nbsp;♡</p>
+            </div>
             <button type="button" className="as-btn grande" onClick={() => setForm({ editar: null })} data-testid="as-criar">＋ CRIAR SET</button>
           </section>
 

@@ -58,6 +58,7 @@ async function nova(cen = {}) {
     const req = route.request(), u = req.url(), m = req.method();
     if (u.startsWith(`http://localhost:${PORTA}`)) return route.continue();
     const json = (status, body, extra = {}) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body), headers: { "access-control-allow-origin": "*", ...extra } });
+    if (FOTOS && /fonts\.(googleapis|gstatic)\.com/.test(u)) return route.continue();   // só para as fotos saírem com as fontes certas
     if (!u.includes("supabase.co")) return route.fulfill({ status: 204, body: "" });
     if (m === "OPTIONS") return route.fulfill({ status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" } });
     const objeto = (req.headers()["accept"] || "").includes("pgrst.object");
