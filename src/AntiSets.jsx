@@ -1,0 +1,424 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import supabase from "./supabase.js";
+import "./NaCoreia.css";
+import "./AntiSets.css";
+import {
+  MEMBROS, TEMAS, LIMITES, ABAS, temaDo, reais, dividirIgual, centavosDoTexto, conferirSet, filtrarSets, ofertaDoSet, situacaoDoSet, somaDasVagas,
+  vagasLivres, vagasReservadas, icone, ehOT8, mensagemDoErro, listaDeSets,
+} from "./antisetsDados.js";
+
+const linkDoAnuncio = id => `https://jp.mercari.com/item/${id}`;
+const textoDoValor = c => (Number(c) / 100).toFixed(2).replace(".", ",");
+const quemMora = s => (s.vagas || []).some(v => v.reservada && !v.minha);   // alguém além de mim reservou?
+
+// Janela (dialog nativo: foca, prende o Tab e fecha com Esc). Clicar fora fecha.
+function Janela({ id, titulo, onFechar, children }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return undefined;
+    if (!d.open) d.showModal();
+    const antes = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { document.body.style.overflow = antes; if (d.open) d.close(); };
+  }, []);
+  return (
+    <dialog ref={ref} className="as-janela" aria-labelledby={`${id}-t`} data-testid={id}
+      onCancel={e => { e.preventDefault(); onFechar(); }} onClick={e => { if (e.target === ref.current) onFechar(); }}>
+      <div className="as-janela-in">
+        <div className="as-janela-topo">
+          <h3 id={`${id}-t`}>{titulo}</h3>
+          <button type="button" className="as-x" onClick={onFechar} aria-label="Fechar" data-testid="as-fechar">✕</button>
+        </div>
+        {children}
+      </div>
+    </dialog>
+  );
+}
+
+function Arte({ s }) {
+  const t = temaDo(s.tema);
+  return (
+    <div className="as-arte" style={{ "--fundo": t.fundo, "--tinta": t.tinta }} aria-hidden="true">
+      {(s.vagas || []).slice(0, 8).map((v, i) => (
+        <i key={v.ordem} className={v.reservada ? "ocupada" : ""} style={{ "--giro": `${i % 2 ? 6 : -5}deg` }}>
+          <b>{v.reservada ? "✓" : icone(s, i)}</b>
+          <span>{v.nome}</span>
+        </i>
+      ))}
+    </div>
+  );
+}
+
+function CartaoDoSet({ s, onAbrir, onFavoritar }) {
+  const total = s.vagas.length, ocupadas = vagasReservadas(s).length;
+  const sit = situacaoDoSet(s);
+  const livres = vagasLivres(s);
+  const oferta = ofertaDoSet(s);
+  return (
+    <li className="as-card" data-testid="as-card" data-set={s.id} data-situacao={sit.id}>
+      <Arte s={s} />
+      <button type="button" className={`as-coracao${s.favorito ? " on" : ""}`} onClick={() => onFavoritar(s)} aria-pressed={!!s.favorito}
+        aria-label={s.favorito ? `Tirar “${s.nome}” dos favoritos` : `Favoritar “${s.nome}”`} data-testid="as-favoritar">{s.favorito ? "♥" : "♡"}</button>
+      <div className="as-pad">
+        <div className="as-kicker">{ehOT8(s) ? "OT8" : "VARIADO"} · @{s.responsavel}{s.meu ? " · você" : ""}</div>
+        <h3>{s.nome}</h3>
+        <div className="as-linha">
+          <b>{ocupadas}/{total} claims</b>
+          <span className={`as-sit ${sit.id}`}>{sit.rotulo}</span>
+        </div>
+        <div className="as-barra" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={ocupadas} aria-label="Vagas reservadas"><i style={{ width: `${(ocupadas / total) * 100}%` }} /></div>
+        <div className="as-tags">
+          {livres.slice(0, 6).map(v => <span key={v.ordem}>{v.nome}</span>)}
+          {livres.length > 6 && <span>+{livres.length - 6}</span>}
+        </div>
+        <div className="as-linha">
+          <b className="as-preco">{oferta.startsWith("Desde ") && <small>desde</small>}{oferta.replace("Desde ", "")}</b>
+          <button type="button" className="as-btn" onClick={() => onAbrir(s)} data-testid="as-ver">Ver set →</button>
+        </div>
+      </div>
+    </li>
+  );
+}
+
+function DetalheDoSet({ s, ehAdmin, onFechar, onAtualizar, onEditar, onAviso }) {
+  const [escolhidas, setEscolhidas] = useState([]);
+  const [enviando, setEnviando] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const [feito, setFeito] = useState(null);
+  const livres = vagasLivres(s);
+  const marcadas = escolhidas.filter(o => livres.some(v => v.ordem === o));
+  const aberto = s.status === "aberto";
+  const soMinha = (s.vagas || []).filter(v => v.minha).length <= 1;
+
+  const alternar = o => setEscolhidas(l => (l.includes(o) ? l.filter(x => x !== o) : [...l, o]));
+
+  async function reservar() {
+    if (enviando || !marcadas.length) return;
+    setEnviando(true); setMsg(null);
+    const nomes = s.vagas.filter(v => marcadas.includes(v.ordem)).map(v => v.nome), valor = somaDasVagas(s, marcadas), faltam = livres.length - marcadas.length;
+    const { error } = await supabase.rpc("antisets_reservar", { p_set: s.id, p_ordens: marcadas });
+    setEnviando(false);
+    if (error) { setMsg(mensagemDoErro(error)); setEscolhidas([]); onAtualizar(true); return; }
+    setFeito({ nomes, valor, faltam });
+    setEscolhidas([]);
+    onAtualizar(true);
+  }
+
+  async function desistir(v) {
+    if (!window.confirm(`Desistir da vaga “${v.nome}” (${reais(v.valor)})?`)) return;
+    setMsg(null);
+    const { error } = await supabase.rpc("antisets_liberar", { p_set: s.id, p_ordem: v.ordem });
+    if (error) setMsg(mensagemDoErro(error)); else onAviso("Vaga liberada.");
+    onAtualizar(true);
+  }
+
+  async function cancelar() {
+    if (!window.confirm(`Cancelar o set “${s.nome}”? Ele some do mural.`)) return;
+    const { error } = await supabase.rpc("antisets_cancelar", { p_set: s.id });
+    if (error) { setMsg(mensagemDoErro(error)); onAtualizar(true); return; }
+    onAviso("Set cancelado.");
+    onFechar();
+    onAtualizar(true);
+  }
+
+  async function mudarStatus(status, rotulo) {
+    if (!window.confirm(`${rotulo} o set “${s.nome}”?`)) return;
+    const { error } = await supabase.rpc("antisets_admin_status", { p_set: s.id, p_status: status });
+    if (error) { setMsg(mensagemDoErro(error)); onAtualizar(true); return; }
+    onAviso(status === "cancelado" ? "Set cancelado." : "Set encerrado.");
+    if (status === "cancelado") onFechar();
+    onAtualizar(true);
+  }
+
+  return (
+    <Janela id="as-detalhe" titulo={s.nome} onFechar={onFechar}>
+      <p className="as-sub">Set de <b>{reais(s.total)}</b> · @{s.responsavel}{s.meu ? " (você)" : ""} · <a href={linkDoAnuncio(s.anuncio)} target="_blank" rel="noopener noreferrer" data-testid="as-anuncio">↗ ver anúncio no Mercari</a></p>
+
+      {feito ? (
+        <div className="as-ok" role="status" data-testid="as-feito">
+          <h4>Claim registrado ♡</h4>
+          <p>{feito.nomes.join(", ")} · {reais(feito.valor)}</p>
+          <p>{feito.faltam ? `Ainda ${feito.faltam === 1 ? "falta 1 vaga" : `faltam ${feito.faltam} vagas`} para fechar.` : "Set completo! Aguardando conferência da ANTIGOM."}</p>
+          <button type="button" className="as-btn primario" onClick={onFechar}>Fechar</button>
+        </div>
+      ) : (
+        <>
+          <ul className="as-vagas" data-testid="as-vagas">
+            {s.vagas.map(v => (
+              <li key={v.ordem} data-ordem={v.ordem} className={v.minha ? "minha" : v.reservada ? "ocupada" : ""}>
+                {!v.reservada && aberto ? (
+                  <label>
+                    <span className="as-vaga-nome">{icone(s, v.ordem)} {v.nome}</span>
+                    <span className="as-vaga-dir">{reais(v.valor)} <input type="checkbox" checked={marcadas.includes(v.ordem)} onChange={() => alternar(v.ordem)} data-testid="as-escolher" aria-label={`Reservar ${v.nome}`} /></span>
+                  </label>
+                ) : (
+                  <div>
+                    <span className="as-vaga-nome">{icone(s, v.ordem)} {v.nome}</span>
+                    <span className="as-vaga-dir">
+                      {reais(v.valor)}{" "}
+                      {v.minha ? <em>Seu claim ♡</em> : v.reservada ? <em className="outra" data-testid="as-reservado">{v.quem ? `@${v.quem}` : "Reservado"}</em> : <em className="outra">Livre</em>}
+                      {v.minha && aberto && !(s.meu && soMinha) && <button type="button" className="as-link" onClick={() => desistir(v)} data-testid="as-desistir">desistir</button>}
+                    </span>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+          <p className="as-nota">Fretes e taxas à parte. A compra depende do fechamento e do estoque no Mercari.</p>
+          {s.status === "completo" && <p className="as-aviso-set" data-testid="as-completo">Set completo! Aguardando conferência da ANTIGOM.</p>}
+          {s.status === "encerrado" && <p className="as-aviso-set">Este set foi encerrado.</p>}
+          {aberto && (
+            <button type="button" className="as-btn primario largo" disabled={!marcadas.length || enviando} onClick={reservar} data-testid="as-confirmar">
+              {enviando ? "Reservando…" : marcadas.length ? `Confirmar claim · ${reais(somaDasVagas(s, marcadas))}` : "Selecione uma vaga"}
+            </button>
+          )}
+          <div aria-live="polite">{msg && <p className="as-erro" role="alert" data-testid="as-msg">{msg}</p>}</div>
+
+          {(s.meu || ehAdmin) && (
+            <div className="as-dono" data-testid="as-dono">
+              <div className="as-kicker">{s.meu ? "Você é a responsável por este set" : "Moderação"}</div>
+              <div className="as-dono-btns">
+                {s.meu && aberto && <button type="button" className="as-btn" onClick={() => onEditar(s)} data-testid="as-editar">Editar set</button>}
+                {s.meu && !quemMora(s) && s.status !== "cancelado" && <button type="button" className="as-btn perigo" onClick={cancelar} data-testid="as-cancelar">Cancelar set</button>}
+                {ehAdmin && !s.meu && s.status !== "encerrado" && <button type="button" className="as-btn" onClick={() => mudarStatus("encerrado", "Encerrar")} data-testid="as-encerrar">Encerrar set</button>}
+                {ehAdmin && !s.meu && <button type="button" className="as-btn perigo" onClick={() => mudarStatus("cancelado", "Cancelar")} data-testid="as-admin-cancelar">Cancelar set</button>}
+              </div>
+              {s.meu && quemMora(s) && <p className="as-nota">Há vagas reservadas por outras pessoas: o link, o total e essas vagas ficam travados, e o set só pode ser cancelado pela ANTIGOM.</p>}
+            </div>
+          )}
+        </>
+      )}
+    </Janela>
+  );
+}
+
+const linhaVazia = () => ({ nome: "", valor: "", meu: false, trava: false });
+
+function FormularioDoSet({ editar, onFechar, onSalvo }) {
+  const edit = !!editar;
+  const travado = edit && quemMora(editar);
+  const [tipo, setTipo] = useState(edit ? editar.tipo : "ot8");
+  const [link, setLink] = useState(edit ? linkDoAnuncio(editar.anuncio) : "");
+  const [nome, setNome] = useState(edit ? editar.nome : "");
+  const [total, setTotal] = useState(edit ? textoDoValor(editar.total) : "");
+  const [meuMembro, setMeuMembro] = useState("");
+  const [tema, setTema] = useState(edit ? Number(editar.tema) || 0 : 1);
+  const [linhas, setLinhas] = useState(() => (edit && editar.tipo === "variado"
+    ? editar.vagas.map(v => ({ nome: v.nome, valor: textoDoValor(v.valor), meu: v.minha, trava: v.reservada && !v.minha }))
+    : [linhaVazia(), linhaVazia()]));
+  const [enviando, setEnviando] = useState(false);
+  const [msg, setMsg] = useState(null);
+
+  const variado = tipo === "variado";
+  const r = useMemo(() => conferirSet({ tipo, nome, link, total, linhas, meuMembro, editando: edit }), [tipo, nome, link, total, linhas, meuMembro, edit]);
+  const totalC = centavosDoTexto(total);
+  const resumo = r.erro || (variado
+    ? `✓ Total conferido · ${reais(totalC)} · ${linhas.filter(l => !l.meu && !l.trava).length} vaga(s) livre(s)`
+    : edit ? `✓ ${MEMBROS.length} membros · ${reais(totalC)} no total`
+      : `${MEMBROS.length} membros · ${totalC % 8 === 0 ? `${reais(totalC / 8)} por membro` : `de ${reais(Math.floor(totalC / 8))} a ${reais(Math.floor(totalC / 8) + 1)} por membro`}`);
+
+  const mudaLinha = (i, campo, v) => { setMsg(null); setLinhas(l => l.map((x, j) => (j === i ? { ...x, [campo]: v } : x))); };
+  const tiraLinha = i => setLinhas(l => l.filter((_, j) => j !== i));
+  function dividir() {
+    if (!totalC) return;
+    const livres = linhas.map((l, i) => (l.trava ? -1 : i)).filter(i => i >= 0);
+    const fixo = linhas.reduce((a, l) => a + (l.trava ? centavosDoTexto(l.valor) || 0 : 0), 0);
+    const partes = dividirIgual(Math.max(0, totalC - fixo), livres.length);
+    setLinhas(l => l.map((x, i) => (livres.includes(i) ? { ...x, valor: textoDoValor(partes[livres.indexOf(i)]) } : x)));
+  }
+
+  async function enviar(e) {
+    e.preventDefault();
+    if (enviando || r.erro) return;
+    setEnviando(true); setMsg(null);
+    const vagas = variado ? r.vagas : null;
+    const { error } = edit
+      ? await supabase.rpc("antisets_editar", { p_set: editar.id, p_nome: nome, p_anuncio: r.anuncio, p_tema: tema, p_total_centavos: r.total, p_vagas: vagas })
+      : await supabase.rpc("antisets_criar", { p_nome: nome, p_anuncio: r.anuncio, p_tipo: tipo, p_total_centavos: r.total, p_vagas: vagas, p_minhas: r.minhas, p_tema: tema });
+    setEnviando(false);
+    if (error) { setMsg(mensagemDoErro(error)); return; }
+    onSalvo(edit);
+  }
+
+  return (
+    <Janela id="as-form" titulo={edit ? "Editar set ☆" : "Criar set ☆"} onFechar={onFechar}>
+      {!edit && (
+        <div className="as-troca" role="group" aria-label="Tipo de set">
+          <button type="button" className={!variado ? "on" : ""} aria-pressed={!variado} onClick={() => { setTipo("ot8"); setMsg(null); }} data-testid="as-tipo-ot8">Set OT8</button>
+          <button type="button" className={variado ? "on" : ""} aria-pressed={variado} onClick={() => { setTipo("variado"); setMsg(null); }} data-testid="as-tipo-variado">Set variado</button>
+        </div>
+      )}
+      <form className="as-form" onSubmit={enviar} noValidate data-testid="as-formulario">
+        <label htmlFor="as-link">Link do Mercari JP</label>
+        <input id="as-link" type="url" inputMode="url" autoCapitalize="none" spellCheck={false} value={link} disabled={travado} onChange={e => { setLink(e.target.value); setMsg(null); }}
+          placeholder="https://jp.mercari.com/item/m…" data-testid="as-f-link" />
+        <label htmlFor="as-nome">Nome do set</label>
+        <input id="as-nome" maxLength={LIMITES.nomeMax} value={nome} onChange={e => { setNome(e.target.value); setMsg(null); }} placeholder="Ex.: HOP · Soundwave" data-testid="as-f-nome" />
+        <label htmlFor="as-total">Valor total em reais</label>
+        <input id="as-total" inputMode="decimal" value={total} disabled={travado} onChange={e => { setTotal(e.target.value); setMsg(null); }} placeholder="320,00" data-testid="as-f-total" />
+
+        {!variado && !edit && (
+          <>
+            <label htmlFor="as-meu">Seu claim</label>
+            <select id="as-meu" value={meuMembro} onChange={e => setMeuMembro(e.target.value)} data-testid="as-f-meu">
+              <option value="">Escolha o membro</option>
+              {MEMBROS.map((m, i) => <option key={m} value={i}>{m}</option>)}
+            </select>
+          </>
+        )}
+
+        {variado && (
+          <div className="as-linhas" data-testid="as-linhas">
+            <p className="as-nota">{edit ? "Mude o nome e o valor das vagas livres e das suas. As reservadas por outras pessoas ficam travadas." : "Uma linha por vaga. Marque as suas."}</p>
+            <div className={`as-linha-form cab${edit ? " sem-meu" : ""}`}><b>Item ou lote</b><b>Valor (R$)</b>{!edit && <b>Meu</b>}<span /></div>
+            {linhas.map((l, i) => (
+              <div key={i} className={`as-linha-form${edit ? " sem-meu" : ""}`} data-testid="as-linha">
+                <input aria-label={`Item da linha ${i + 1}`} maxLength={LIMITES.nomeMax} value={l.nome} disabled={l.trava} onChange={e => mudaLinha(i, "nome", e.target.value)}
+                  placeholder={i ? "Ex.: Han + Felix" : "Ex.: Lee Know A"} data-testid="as-l-nome" />
+                <input aria-label={`Valor da linha ${i + 1}`} inputMode="decimal" value={l.valor} disabled={l.trava} onChange={e => mudaLinha(i, "valor", e.target.value)} placeholder="0,00" data-testid="as-l-valor" />
+                {!edit && <input type="checkbox" aria-label={`A linha ${i + 1} é minha`} checked={l.meu} onChange={e => mudaLinha(i, "meu", e.target.checked)} data-testid="as-l-meu" />}
+                {edit ? <span className="as-trava" title={l.trava ? "Reservada por outra pessoa" : ""}>{l.trava ? "🔒" : ""}</span>
+                  : <button type="button" aria-label={`Remover a linha ${i + 1}`} disabled={linhas.length <= LIMITES.vagasMin} onClick={() => tiraLinha(i)} data-testid="as-l-remover">×</button>}
+              </div>
+            ))}
+            <div className="as-linha-btns">
+              {!edit && <button type="button" className="as-btn" disabled={linhas.length >= LIMITES.vagasMax} onClick={() => setLinhas(l => [...l, linhaVazia()])} data-testid="as-l-add">＋ Adicionar linha</button>}
+              <button type="button" className="as-btn" onClick={dividir} data-testid="as-l-dividir">Dividir igual</button>
+            </div>
+          </div>
+        )}
+
+        <fieldset className="as-temas">
+          <legend>Cor do card</legend>
+          <div>
+            {TEMAS.map(t => (
+              <label key={t.id} className={tema === t.id ? "sel" : ""} style={{ "--fundo": t.fundo }} title={t.nome}>
+                <input type="radio" name="as-tema" checked={tema === t.id} onChange={() => setTema(t.id)} data-testid="as-f-tema" />
+                <span className="as-sr">{t.nome}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <div className="as-calc" aria-live="polite" data-testid="as-calc">{resumo}</div>
+        {edit && travado && <p className="as-nota">Como já há vagas reservadas, o link e o total não mudam. Nome, cor e as vagas livres ainda podem mudar.</p>}
+        {!edit && <p className="as-nota">Você fica com a(s) vaga(s) que marcar e as outras vão para a comunidade. Depois de criado, só você edita este set.</p>}
+        <div aria-live="polite">{msg && <p className="as-erro" role="alert" data-testid="as-f-msg">{msg}</p>}</div>
+        <button type="submit" className="as-btn primario largo" disabled={enviando || !!r.erro} data-testid="as-f-enviar">{enviando ? "Salvando…" : edit ? "Salvar alterações" : "Publicar set"}</button>
+      </form>
+    </Janela>
+  );
+}
+
+// antiSETS: sets do Mercari JP divididos entre as joiners. Quem cria é a responsável e só ela edita; a lista vem sempre do banco
+// (ao abrir, ao voltar para a aba e a cada 2 minutos). Quem é a pessoa, o que é "seu" e o que ela pode fazer é decidido pelo banco (login):
+// a tela só mostra os botões que o banco aceitaria (Editar/Cancelar só para a responsável, moderação só para a administradora).
+export function AntiSetsPage({ cabecalho, ehAdmin = false }) {
+  const [sets, setSets] = useState([]);
+  const [carregando, setCarregando] = useState(true);
+  const [erroMural, setErroMural] = useState(false);
+  const [aba, setAba] = useState("mural");
+  const [busca, setBusca] = useState("");
+  const [membro, setMembro] = useState("");
+  const [ultimas, setUltimas] = useState(false);
+  const [aberto, setAberto] = useState(null);           // id do set aberto no detalhe
+  const [form, setForm] = useState(null);               // null | { editar: set | null }
+  const [aviso, setAviso] = useState(null);
+  const pedido = useRef(0);
+  const jaCarregou = useRef(false);
+
+  function carregar(silencioso = false) {
+    const n = ++pedido.current;   // só vale a resposta mais recente (a antiga não sobrescreve a nova)
+    return supabase.rpc("antisets_mural").then(({ data, error }) => {
+      if (n !== pedido.current) return;
+      if (error) { if (!silencioso || !jaCarregou.current) setErroMural(true); }
+      else { jaCarregou.current = true; setSets(listaDeSets(data)); setErroMural(false); }
+      setCarregando(false);
+    });
+  }
+
+  useEffect(() => {
+    carregar();
+    const volta = () => { if (document.visibilityState === "visible") carregar(true); };
+    document.addEventListener("visibilitychange", volta);
+    window.addEventListener("focus", volta);
+    const relogio = setInterval(volta, 120000);
+    return () => { document.removeEventListener("visibilitychange", volta); window.removeEventListener("focus", volta); clearInterval(relogio); };
+  }, []);
+
+  useEffect(() => { if (!aviso) return undefined; const t = setTimeout(() => setAviso(null), 6000); return () => clearTimeout(t); }, [aviso]);
+
+  const visiveis = useMemo(() => filtrarSets(sets, { aba, busca, membro, ultimas }), [sets, aba, busca, membro, ultimas]);
+  const aberto_ = aberto ? sets.find(s => s.id === aberto) : null;
+
+  async function favoritar(s) {
+    const novo = !s.favorito;
+    setSets(l => l.map(x => (x.id === s.id ? { ...x, favorito: novo } : x)));
+    const { error } = await supabase.rpc("antisets_favoritar", { p_set: s.id, p_ligado: novo });
+    if (error) { setSets(l => l.map(x => (x.id === s.id ? { ...x, favorito: !novo } : x))); setAviso({ tipo: "erro", txt: mensagemDoErro(error) }); }
+  }
+
+  function trocarAba(id) { setAba(id); setUltimas(false); setBusca(""); setMembro(""); }
+  const titulo = ({ mural: "Explorar sets", meus: "Meus sets", favoritos: "Favoritos" })[aba];
+
+  return (
+    <>
+      {cabecalho}
+      <div className="nc as">
+        <div className="nc-wrap">
+          <a className="as-voltar" href="/mercari">← CAIXINHA MERCARI</a>
+
+          <section className="nc-hero" aria-labelledby="as-titulo">
+            <div className="nc-eyebrow">antiCEG Mercari Japão ☆ espaço colaborativo</div>
+            <h1 id="as-titulo">anti<span>SETS</span></h1>
+            <p>Achou um set? Divida com a comunidade ♡ Quem cria o set é a responsável por ele; as outras joiners reservam as vagas que quiserem.</p>
+            <button type="button" className="as-btn grande" onClick={() => setForm({ editar: null })} data-testid="as-criar">＋ CRIAR SET</button>
+          </section>
+
+          <nav className="as-abas" aria-label="Seções do antiSETS">
+            {ABAS.map(([id, nome]) => (
+              <button key={id} type="button" className={aba === id ? "on" : ""} aria-pressed={aba === id} onClick={() => trocarAba(id)} data-testid={`as-aba-${id}`}>{nome}</button>
+            ))}
+            <input type="search" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar set ou membro" aria-label="Buscar set ou membro" data-testid="as-busca" />
+            <select value={membro} onChange={e => setMembro(e.target.value)} aria-label="Filtrar por membro" data-testid="as-membro">
+              <option value="">Todos os membros</option>
+              {MEMBROS.map(m => <option key={m} value={m}>{m}</option>)}
+            </select>
+          </nav>
+
+          <div className="as-topo">
+            <h2 data-testid="as-titulo-lista">{titulo} ({visiveis.length})</h2>
+            <button type="button" className={`as-btn${ultimas ? " on" : ""}`} aria-pressed={ultimas} onClick={() => setUltimas(v => !v)} data-testid="as-ultimas">Últimas vagas</button>
+          </div>
+
+          <div aria-live="polite">{aviso && <p className={`as-aviso ${aviso.tipo || "ok"}`} data-testid="as-aviso">{aviso.txt}</p>}</div>
+
+          {erroMural ? (
+            <p className="as-vazio" data-testid="as-erro-mural">Não consegui carregar os sets agora. <button type="button" className="as-link" onClick={() => { setErroMural(false); setCarregando(true); carregar(); }}>Tentar de novo</button></p>
+          ) : carregando ? (
+            <p className="as-vazio">Carregando os sets…</p>
+          ) : visiveis.length === 0 ? (
+            <p className="as-vazio" data-testid="as-vazio">
+              {aba === "meus" ? "Você ainda não criou nem reservou nenhum set." : aba === "favoritos" ? "Nenhum favorito ainda: toque no ♡ de um set." : sets.length ? "Nenhum set com esses filtros." : "Ainda não há sets no mural. Crie o primeiro!"} ♡
+            </p>
+          ) : (
+            <ul className="as-grade" data-testid="as-grade">
+              {visiveis.map(s => <CartaoDoSet key={s.id} s={s} onAbrir={x => setAberto(x.id)} onFavoritar={favoritar} />)}
+            </ul>
+          )}
+
+          <footer className="nc-rodape">
+            ANTICEG ☆ MERCARI JAPÃO · Fretes e taxas à parte. A compra depende do fechamento e do estoque no Mercari. · <a href="/mercari" style={{ color: "inherit" }}>VOLTAR</a>
+          </footer>
+        </div>
+      </div>
+
+      {aberto_ && <DetalheDoSet s={aberto_} ehAdmin={ehAdmin} onFechar={() => setAberto(null)} onAtualizar={carregar} onEditar={s => { setAberto(null); setForm({ editar: s }); }} onAviso={txt => setAviso({ tipo: "ok", txt })} />}
+      {form && (
+        <FormularioDoSet editar={form.editar} onFechar={() => setForm(null)}
+          onSalvo={edit => { setForm(null); setAviso({ tipo: "ok", txt: edit ? "Set atualizado ☆" : "Set publicado no mural ♡" }); if (!edit) trocarAba("meus"); carregar(true); }} />
+      )}
+    </>
+  );
+}
