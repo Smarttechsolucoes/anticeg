@@ -86,7 +86,8 @@ export const WINTER_VILLAGE_ONLINE_CFG = {
   // fundo azul (o azul-gelo da arte do evento, mais forte), com a mesma neve; aviso = caixa de AVISOS IMPORTANTES em azul sólido
   tema: { escuro: true, fundo: "linear-gradient(180deg,#2f7be0 0%,#1f5fbf 45%,#123f87 100%)", preco: "#cfe6ff", aviso: "#1a56b0" },
   fotoQuadrada: "#f5f5f5",      // as fotos da loja online são quadradas com fundo cinza-claro
-  pob: null,                     // a POB OFFLINE é só da compra presencial
+  // POB ONLINE: arte enviada pela dona em 16/12 (a regra é a mesma da POB OFFLINE, o photocard é outro); a POB OFFLINE é só da compra presencial
+  pob: { titulo: "POB ONLINE", foto: "pob-online.jpg" },
   // todos os itens são comprados no dia 8 de janeiro: o formulário fecha na véspera (7/01, fim do dia, horário de Brasília)
   deadline: new Date("2027-01-07T23:59:59-03:00"), pedidosAte: "07/01",
   // duas opções de pagamento (herdadas do Offline: pagamentoAgora): pagar agora (PIX ou cartão, com comprovante) ou pagar depois.
@@ -101,6 +102,9 @@ export const WINTER_VILLAGE_ONLINE_CFG = {
     "Os itens com **preço em breve** ainda não podem ser pedidos: eles são liberados quando o preço for definido.",
     "Os itens **Secret** são aleatórios: não dá para escolher o design.",
     "**Pagamento:** você pode pagar **agora** (PIX ou cartão, com comprovante) ou **depois** (até **7 de janeiro**, junto com o fechamento do formulário).",
+    "O envio da **ONLINE** está previsto pela JYPE para **meados de abril** (JYP > WH).",
+    "**Envio internacional** apenas em **maio**.",
+    "**POB ONLINE:** gastar aprox. **R$200** e ganha **2 photocards ALEATÓRIOS**.",
   ],
 };
 

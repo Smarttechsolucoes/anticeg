@@ -78,8 +78,10 @@ test("Winter Village Online: toda foto existe na pasta e a capa vem da pasta do 
   assert.equal(fotoWvOnline("mug.jpg"), "/winter-village-online/mug.jpg");
 });
 
-test("Winter Village Online: fundo azul, sem POB OFFLINE, pagar agora ou depois, pedidos até 07/01 (compra em 8/01)", () => {
-  assert.equal(ON.pob, null);
+test("Winter Village Online: fundo azul, POB ONLINE (não a OFFLINE), envio, pagar agora ou depois, pedidos até 07/01 (compra em 8/01)", () => {
+  assert.deepEqual(ON.pob, { titulo: "POB ONLINE", foto: "pob-online.jpg" }, "a POB do Online é a própria, não a do Offline");
+  assert.notDeepEqual(ON.pob, WINTER_VILLAGE_CFG.pob);
+  assert.ok(fs.existsSync(new URL(ON.pob.foto, PASTA)), "a imagem da POB ONLINE existe na pasta do Online");
   assert.match(ON.tema.fundo, /#2f7be0/i);
   assert.ok(!/0f7a52|0b6444|07452f/i.test(ON.tema.fundo), "sem o verde do Offline");
   assert.equal(ON.tema.aviso, "#1a56b0");
@@ -92,7 +94,10 @@ test("Winter Village Online: fundo azul, sem POB OFFLINE, pagar agora ou depois,
   assert.equal(ON.deadline.getTime(), FIM);
   assert.equal(ON.pedidosAte, "07/01");
   assert.ok(ON.avisos.some(a => /8 de janeiro/.test(a)), "avisa a data da compra");
-  assert.ok(ON.avisos.every(a => !/OFFLINE|presencial|POB|leva/i.test(a)), "nenhum aviso do presencial nem de leva");
+  assert.ok(ON.avisos.every(a => !/OFFLINE|presencial|POB OFF|leva/i.test(a)), "nenhum aviso do presencial, da POB OFFLINE nem de leva");
+  assert.ok(ON.avisos.includes("**POB ONLINE:** gastar aprox. **R$200** e ganha **2 photocards ALEATÓRIOS**."), "mesma regra da POB do Offline");
+  assert.ok(ON.avisos.includes("O envio da **ONLINE** está previsto pela JYPE para **meados de abril** (JYP > WH)."), "envio previsto");
+  assert.ok(ON.avisos.includes("**Envio internacional** apenas em **maio**."), "envio internacional só em maio");
   assert.ok(!ON.bloqueado);
 });
 
