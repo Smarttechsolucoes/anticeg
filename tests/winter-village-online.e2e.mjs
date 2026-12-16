@@ -1,4 +1,4 @@
-// Teste de navegador do formulário WINTER VILLAGE POP-UP ONLINE (/na-coreia/winter-village-online): 34 itens da loja online (21 com preço do Offline, 13 novos sem preço, Handwarmer indisponível), compra em 8/01, pedidos até 07/01, fundo azul, só pagamento imediato.
+// Teste de navegador do formulário WINTER VILLAGE POP-UP ONLINE (/na-coreia/winter-village-online): 34 itens da loja online (todos com preço; Handwarmer indisponível), compra em 8/01, pedidos até 07/01, fundo azul, só pagamento imediato.
 // API SIMULADA (Playwright): NÃO toca no Supabase real, nada é enviado. O relógio do navegador é fixado, para o teste não depender do dia em que roda.
 // Uso: node tests/winter-village-online.e2e.mjs [pasta-para-capturas-de-tela]
 import { chromium } from "playwright";
@@ -68,7 +68,7 @@ const card = (page, n) => page.locator("div").filter({ has: page.getByText(n, { 
   if (TELAS) { await page.getByText("AVISOS IMPORTANTES").scrollIntoViewIfNeeded(); await page.waitForTimeout(300); await page.screenshot({ path: TELAS + "/wvo-celular-avisos.png" }); await pob.scrollIntoViewIfNeeded(); await page.waitForTimeout(300); await page.screenshot({ path: TELAS + "/wvo-celular-pob.png" }); }
   const fundo = await page.evaluate(() => { const d = [...document.querySelectorAll("div[aria-hidden='true']")].find(e => /gradient/.test(getComputedStyle(e).backgroundImage)); return d ? getComputedStyle(d).backgroundImage : ""; });
   ok(/rgb\(47, 123, 224\)/.test(fundo) && !/rgb\(15, 122, 82\)/.test(fundo), "fundo azul (e não o verde do Offline)");
-  for (const a of ["Compra ONLINE do Winter Village Pop-up.", "Todos os itens serão comprados no dia 8 de janeiro", "Forms aberto até o dia 7 de janeiro", "preço em breve ainda não podem ser pedidos", "Os itens Secret são aleatórios", "O envio da ONLINE está previsto pela JYPE para meados de abril (JYP > WH).", "Envio internacional apenas em maio.", "POB ONLINE: gastar aprox. R$200 e ganha 2 photocards ALEATÓRIOS.", "pagar agora", "até 7 de janeiro, junto com o fechamento do formulário"])
+  for (const a of ["Compra ONLINE do Winter Village Pop-up.", "Todos os itens serão comprados no dia 8 de janeiro", "Forms aberto até o dia 7 de janeiro", "Os itens Secret são aleatórios", "O envio da ONLINE está previsto pela JYPE para meados de abril (JYP > WH).", "Envio internacional apenas em maio.", "POB ONLINE: gastar aprox. R$200 e ganha 2 photocards ALEATÓRIOS.", "pagar agora", "até 7 de janeiro, junto com o fechamento do formulário"])
     ok(corpo.includes(a), "aviso na tela: " + a);
   ok(!/leva/i.test(corpo) && !/VENDA ATÉ|VENDA ENCERRADA/.test(corpo), "nada de leva 1 e 2 nem de janela de venda na tela");
   ok(/PEDIDOS ATÉ 07\/01/.test(corpo), "faixa 'PEDIDOS ATÉ 07/01'");
@@ -79,14 +79,15 @@ const card = (page, n) => page.locator("div").filter({ has: page.getByText(n, { 
   for (const nome of ["SKZOO Plush Giant Ver.", "Silver Pin Badge Set by I.N", "Soon-Doong-Dori Cutlery by Lee Know", "BbokAri Plush Shoes by Felix", "SKZOO Secret Clicker Keyring", "SKZOO Reusable Bag"]) ok(corpo.includes(nome), "produto na tela: " + nome);
   ok(!corpo.includes("Reusable Bag M") && !corpo.includes("Reusable Bag XL"), "a bolsa é um item só (M e XL como tamanho)");
   ok(corpo.includes(fmt(606)) && corpo.includes(fmt(45)) && corpo.includes(fmt(105)) && corpo.includes("a partir de " + fmt(84)), "preços em R$ iguais aos do Offline (Giant 606, Roll Sticker 45, Ornament 105, bolsa a partir de 84)");
-  ok(await page.getByText("preço em breve", { exact: true }).count() === 13 + 1 /* + o destaque no aviso */ && await page.getByText("AINDA NÃO DÁ PARA PEDIR", { exact: true }).count() === 11, "13 itens novos mostram 'preço em breve'; os 11 de opção única têm a pastilha 'AINDA NÃO DÁ PARA PEDIR' (os 2 com membros mostram na janela do membro)");
+  ok(!/preço em breve/i.test(corpo) && await page.getByText("AINDA NÃO DÁ PARA PEDIR", { exact: true }).count() === 0, "nenhum item ficou com 'preço em breve' nem travado por falta de preço");
+  ok([132, 80, 64, 227, 306, 290, 206, 396, 185, 417, 475, 190].every(p => corpo.includes(fmt(p))), "preços dos itens novos aparecem em R$ (Glasses Case 132 … Silver Pin 475)");
   ok(await page.getByText("INDISPONÍVEL PARA COMPRA", { exact: true }).count() === 1, "o Rechargeable Handwarmer tem a etiqueta 'INDISPONÍVEL PARA COMPRA'");
   ok(await page.getByRole("button", { name: "Pagar agora" }).isVisible() && await page.getByRole("button", { name: "Pagar depois" }).isVisible() && await page.getByRole("button", { name: "PIX" }).isVisible() && await page.getByRole("button", { name: "Cartão" }).isVisible(), "pagamento: 'Pagar agora' (PIX e Cartão) e 'Pagar depois'");
   if (TELAS) { await page.screenshot({ path: TELAS + "/wvo-celular-topo.png" }); await page.getByText("SKZOO Plush Giant Ver.", { exact: true }).scrollIntoViewIfNeeded(); await page.evaluate(() => window.scrollBy(0, -140)); await page.waitForTimeout(300); await page.screenshot({ path: TELAS + "/wvo-celular-produtos.png" }); await page.getByText("Long Sleeve", { exact: true }).scrollIntoViewIfNeeded(); await page.evaluate(() => window.scrollBy(0, -140)); await page.waitForTimeout(300); await page.screenshot({ path: TELAS + "/wvo-celular-sem-preco.png" }); }
 
-  // item novo sem preço: aparece com "preço em breve", mas não dá para pedir
+  // item novo (preço que ela mandou): aparece com o preço e dá para pedir
   const ls = card(page, "Long Sleeve");
-  ok(/preço em breve/i.test(await ls.innerText()) && /AINDA NÃO DÁ PARA PEDIR/.test(await ls.innerText()) && await ls.getByLabel("aumentar").isDisabled(), "item novo (Long Sleeve): 'preço em breve', pastilha de aviso e botão + desligado");
+  ok(/R\$306,00/.test(await ls.innerText()) && !/preço em breve/i.test(await ls.innerText()) && await ls.getByLabel("aumentar").isEnabled(), "item novo (Long Sleeve): R$306,00 e botão + liberado");
   // Handwarmer: indisponível, os 8 membros travados
   const hand = page.locator("div").filter({ has: page.getByText("SKZOO Rechargeable Handwarmer", { exact: true }) }).filter({ has: page.getByRole("button", { name: /ESCOLHER MEMBRO/ }) }).last();
   if (TELAS) { await hand.scrollIntoViewIfNeeded(); await page.waitForTimeout(300); await page.screenshot({ path: TELAS + "/wvo-celular-handwarmer.png" }); }
@@ -104,18 +105,19 @@ const card = (page, n) => page.locator("div").filter({ has: page.getByText(n, { 
   ok(/Tamanho M R\$84,00/.test(tam) && /Tamanho XL R\$94,00/.test(tam), "bolsa: Tamanho M R$84,00 e Tamanho XL R$94,00");
   await page.getByRole("button", { name: /CONCLU/ }).click().catch(() => {}); await page.waitForTimeout(200);
 
-  // pedido: 2 × Roll Sticker + 1 × Music Box
+  // pedido: 2 × Roll Sticker + 1 × Music Box + 1 × Long Sleeve (item novo)
   await card(page, "SKZOO Roll Sticker").getByLabel("aumentar").click(); await page.waitForTimeout(80); await card(page, "SKZOO Roll Sticker").getByLabel("aumentar").click(); await page.waitForTimeout(80);
-  await card(page, "SKZOO Music Box").getByLabel("aumentar").click(); await page.waitForTimeout(150);
-  const esperado = 2 * 45 + 606;
+  await card(page, "SKZOO Music Box").getByLabel("aumentar").click(); await page.waitForTimeout(80);
+  await card(page, "Long Sleeve").getByLabel("aumentar").click(); await page.waitForTimeout(150);
+  const esperado = 2 * 45 + 606 + 306;
   const comCarrinho = await texto(page);
-  ok(new RegExp("3 unidades " + fmt(esperado).replace(/\$/g, "\\$")).test(comCarrinho), "total do carrinho: 2 × Roll Sticker + Music Box = " + fmt(esperado) + " (visto: " + (/Total a pagar[^R]{0,30}R\$[\d.,]+/.exec(comCarrinho) || ["?"])[0] + ")");
+  ok(new RegExp("4 unidades " + fmt(esperado).replace(/\$/g, "\\$")).test(comCarrinho), "total do carrinho: 2 × Roll Sticker + Music Box + Long Sleeve = " + fmt(esperado) + " (visto: " + (/Total a pagar[^R]{0,30}R\$[\d.,]+/.exec(comCarrinho) || ["?"])[0] + ")");
   await page.locator("input[type=file]").first().setInputFiles({ name: "pix.png", mimeType: "image/png", buffer: PNG });
   await page.getByRole("button", { name: /CONFIRMAR PEDIDO/ }).click(); await page.waitForTimeout(1200);
   const e = reg.pedidos[0], d = e?.p_dados || {};
   ok(reg.pedidos.length === 1 && e.p_tabela === "pedidos_winter_village_online", "o pedido foi para pedidos_winter_village_online (API simulada)");
-  ok(d.valor_total === esperado && d.qtd_total === 3 && d.forma_pagamento === "pix" && d.status === "aguardando", "pedido: 3 unidades, " + fmt(esperado) + ", PIX, aguardando");
-  ok(d.itens?.some(i => i.produto === "SKZOO Roll Sticker" && i.qtd === 2 && i.preco === 45) && d.itens?.some(i => i.produto === "SKZOO Music Box" && i.qtd === 1 && i.preco === 606), "itens gravados com nome, quantidade e preço em R$");
+  ok(d.valor_total === esperado && d.qtd_total === 4 && d.forma_pagamento === "pix" && d.status === "aguardando", "pedido: 4 unidades, " + fmt(esperado) + ", PIX, aguardando");
+  ok(d.itens?.some(i => i.produto === "SKZOO Roll Sticker" && i.qtd === 2 && i.preco === 45) && d.itens?.some(i => i.produto === "SKZOO Music Box" && i.qtd === 1 && i.preco === 606) && d.itens?.some(i => i.produto === "Long Sleeve" && i.qtd === 1 && i.preco === 306), "itens gravados com nome, quantidade e preço em R$ (inclui um item novo)");
   ok(reg.uploads.length === 1 && /winter-village-online\//.test(reg.uploads[0].path), "comprovante enviado para a pasta winter-village-online");
   ok(/Pedido registrado!/.test(await texto(page)), "tela de sucesso");
   ok(reg.escritas.filter(x => !/^PATCH joiners$/.test(x)).length === 0, "nenhuma outra escrita no banco além do pedido (API simulada)");

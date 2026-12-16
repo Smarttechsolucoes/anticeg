@@ -28361,7 +28361,7 @@ function PrevendaTab({ user }) {
       url: "/na-coreia/winter-village-online",
       img: fotoWv("card.jpg"),
       tags: ["Pedidos até 07/01", "Compra em 8 de janeiro", "Pagar agora ou depois", "ONLINE"],
-      info: `${WINTER_VILLAGE_ONLINE_PRODUTOS.length} itens · de R$ ${WINTER_VILLAGE_ONLINE_FAIXA.min} a R$ ${WINTER_VILLAGE_ONLINE_FAIXA.max} · itens novos com preço em breve`,
+      info: `${WINTER_VILLAGE_ONLINE_PRODUTOS.length} itens · de R$ ${WINTER_VILLAGE_ONLINE_FAIXA.min} a R$ ${WINTER_VILLAGE_ONLINE_FAIXA.max} · pague agora ou depois`,
     },
     {
       key: "skzoo-bubble",
