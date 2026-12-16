@@ -54,6 +54,7 @@ import { JOINERS_AUTH_ATIVO, criarJoinerAuth, itensDoCeg, resumoDosCegs, vencime
 import { resolverRecrutador, contarRecrutados, buscarLinkComunidade } from "./recrutador.js";
 import { reduzirImagem } from "./reduzirImagem.js";
 import { FotoAnuncio, EspacoDeFoto, MeuStorage, StorageMercari } from "./MercariFotos.jsx";
+import { mercariFechado, MERCARI_AVISO_TITULO, MERCARI_AVISO_TEXTO, MERCARI_BOTAO_FECHADO, MERCARI_CARD_TAGS_FECHADO, MERCARI_CARD_INFO_FECHADO } from "./mercariAbertura.js";
 import { CAMBIO_IENES_POR_REAL, itensAtivos, totaisCancelados, marcarItem, caminhoDaFoto, linhasDaCompra, planoDeSeparacao, copiasRepetidas, faltaFoto, comFoto, caminhoDaFotoInterna, idDoAnuncio, baixarFotoDoAnuncio } from "./mercariPuro.js";
 import { escolherJoiner, escaparLike } from "./escolherJoiner.js";
 import bonequinha from "./assets/bonequinha.png";
@@ -14418,7 +14419,10 @@ function MercariTab({ user = null }) {
     setItems(p=>p.map(x=>x.id===id&&x.anuncio===anuncio&&x.buscandoFoto?{...x,foto,buscandoFoto:false,semFotoDoLink:!foto,erroFoto:''}:x));
   };
 
+  const FECHADO = mercariFechado(import.meta.env);
+
   const enviar = async () => {
+    if(FECHADO) return;
     setSending(true); setFormErr('');
     const fotos=[];
     for(let i=0;i<items.length;i++){
@@ -14486,8 +14490,6 @@ function MercariTab({ user = null }) {
     <span key="c3">Estou ciente que a GOM é responsável por <strong>intermediar</strong> o processo de compra.</span>,
   ];
 
-  const FECHADO = false;
-
   return (
     <div className="mc-wrap">
       <div className="mc-top">
@@ -14504,8 +14506,8 @@ function MercariTab({ user = null }) {
         <div style={{ margin:"16px 0", background:"rgba(255,107,107,.08)", border:"1px solid rgba(255,107,107,.35)", borderRadius:10, padding:"14px 18px", display:"flex", alignItems:"center", gap:12 }}>
           <span style={{ fontSize:18 }}>🔒</span>
           <div>
-            <div style={{ fontFamily:"'Bebas Neue',sans-serif", fontSize:16, letterSpacing:1, color:"#ff6b6b" }}>TEMPORARIAMENTE FECHADO</div>
-            <div style={{ fontFamily:"'DM Mono',monospace", fontSize:11, color:"rgba(245,240,232,.5)", marginTop:2 }}>A caixinha Mercari está pausada no momento. Fique de olho nos avisos para a reabertura.</div>
+            <div style={{ fontFamily:"'Bebas Neue',sans-serif", fontSize:16, letterSpacing:1, color:"#ff6b6b" }}>{MERCARI_AVISO_TITULO}</div>
+            <div style={{ fontFamily:"'DM Mono',monospace", fontSize:11, color:"rgba(245,240,232,.5)", marginTop:2 }}>{MERCARI_AVISO_TEXTO}</div>
           </div>
         </div>
       )}
@@ -14767,7 +14769,7 @@ function MercariTab({ user = null }) {
 
             {formErr&&<div className="mc-err">{formErr}</div>}
             <button className="mc-btn-primary" onClick={enviar} disabled={FECHADO||!formOk||sending}>
-              {FECHADO?'Caixinha fechada temporariamente':sending?'Enviando...':'Enviar pedido →'}
+              {FECHADO?MERCARI_BOTAO_FECHADO:sending?'Enviando...':'Enviar pedido →'}
             </button>
             {items.some(it=>!it.foto&&!it.buscandoFoto)&&<div className="mc-foto-falta">Falta a foto do anúncio {items.length>1?`no item ${items.map((it,i)=>it.foto||it.buscandoFoto?null:i+1).filter(Boolean).join(', ')}`:'do item'}.</div>}
           </div>
@@ -28685,15 +28687,15 @@ function PrevendaTab({ user }) {
     {
       key: "mercari",
       ativo: true,
-      fechado: false,
+      fechado: mercariFechado(import.meta.env),
       cor: "verde",
       titulo: "MERCARI",
       subtitulo: "Compras no Japão",
       url: null,
       tab: "mercari",
       img: null,
-      tags: ["Pedidos abertos"],
-      info: "Encontrou algo no Mercari Japão? Manda o link e a gente compra pra você.",
+      tags: mercariFechado(import.meta.env) ? MERCARI_CARD_TAGS_FECHADO : ["Pedidos abertos"],
+      info: mercariFechado(import.meta.env) ? MERCARI_CARD_INFO_FECHADO : "Encontrou algo no Mercari Japão? Manda o link e a gente compra pra você.",
     },
     {
       key: "wmag-hyunjin",
