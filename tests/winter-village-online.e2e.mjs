@@ -62,14 +62,17 @@ const card = (page, n) => page.locator("div").filter({ has: page.getByText(n, { 
   const { ctx, page, reg, erros } = await nova(ABERTO);
   const corpo = await texto(page);
   ok(await page.getByAltText("Winter Village Pop-up Online").isVisible() && /compra ONLINE/.test(corpo), "título (arte) e subtítulo 'compra ONLINE'");
-  ok(await page.getByTestId("pob").count() === 0 && !/POB/.test(corpo), "sem a POB OFFLINE");
+  const pob = page.getByTestId("pob");
+  ok(await pob.count() === 1 && /POB ONLINE/.test(await pob.innerText()) && !/POB OFFLINE/.test(corpo), "POB ONLINE (e não a POB OFFLINE): título aparece");
+  ok(await pob.locator("img").evaluate(i => i.complete && i.naturalWidth > 300 && i.src.endsWith("/winter-village-online/pob-online.jpg")), "POB ONLINE: a imagem carrega");
+  if (TELAS) { await page.getByText("AVISOS IMPORTANTES").scrollIntoViewIfNeeded(); await page.waitForTimeout(300); await page.screenshot({ path: TELAS + "/wvo-celular-avisos.png" }); await pob.scrollIntoViewIfNeeded(); await page.waitForTimeout(300); await page.screenshot({ path: TELAS + "/wvo-celular-pob.png" }); }
   const fundo = await page.evaluate(() => { const d = [...document.querySelectorAll("div[aria-hidden='true']")].find(e => /gradient/.test(getComputedStyle(e).backgroundImage)); return d ? getComputedStyle(d).backgroundImage : ""; });
   ok(/rgb\(47, 123, 224\)/.test(fundo) && !/rgb\(15, 122, 82\)/.test(fundo), "fundo azul (e não o verde do Offline)");
-  for (const a of ["Compra ONLINE do Winter Village Pop-up.", "Todos os itens serão comprados no dia 8 de janeiro", "Forms aberto até o dia 7 de janeiro", "preço em breve ainda não podem ser pedidos", "Os itens Secret são aleatórios", "pagar agora", "até 7 de janeiro, junto com o fechamento do formulário"])
+  for (const a of ["Compra ONLINE do Winter Village Pop-up.", "Todos os itens serão comprados no dia 8 de janeiro", "Forms aberto até o dia 7 de janeiro", "preço em breve ainda não podem ser pedidos", "Os itens Secret são aleatórios", "O envio da ONLINE está previsto pela JYPE para meados de abril (JYP > WH).", "Envio internacional apenas em maio.", "POB ONLINE: gastar aprox. R$200 e ganha 2 photocards ALEATÓRIOS.", "pagar agora", "até 7 de janeiro, junto com o fechamento do formulário"])
     ok(corpo.includes(a), "aviso na tela: " + a);
   ok(!/leva/i.test(corpo) && !/VENDA ATÉ|VENDA ENCERRADA/.test(corpo), "nada de leva 1 e 2 nem de janela de venda na tela");
   ok(/PEDIDOS ATÉ 07\/01/.test(corpo), "faixa 'PEDIDOS ATÉ 07/01'");
-  const fotos = await page.locator("img[src^='/winter-village-online/']").evaluateAll(l => l.map(i => ({ src: i.getAttribute("src"), quebrada: i.complete && i.naturalWidth === 0 })));
+  const fotos = await page.locator("img[src^='/winter-village-online/']:not([src$='pob-online.jpg'])").evaluateAll(l => l.map(i => ({ src: i.getAttribute("src"), quebrada: i.complete && i.naturalWidth === 0 })));
   ok(fotos.length >= 34 && fotos.every(f => !f.quebrada), "34 fotos dos produtos na página, nenhuma quebrada (" + fotos.length + ")");
   const respostas = await Promise.all([...new Set(fotos.map(f => f.src))].map(async s => { const r = await page.request.get("http://localhost:" + PORTA + s); return { s, ok: r.status() === 200 && /image\/jpeg/.test(r.headers()["content-type"] || "") }; }));
   ok(respostas.length === 34 && respostas.every(r => r.ok), "cada uma das 34 fotos é servida como JPEG (" + respostas.filter(r => !r.ok).map(r => r.s).join(", ") + ")");
