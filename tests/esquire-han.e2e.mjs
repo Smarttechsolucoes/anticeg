@@ -95,6 +95,7 @@ const texto = async page => (await page.locator("body").innerText()).replace(/\s
   ok(!("capa_d" in d) && !("capa_e" in d), "só existem as colunas capa_a, capa_b e capa_c");
   const sucesso = await texto(page);
   ok(/Pedido registrado!/.test(sucesso) && /#321/.test(sucesso), "tela de sucesso com o número do pedido");
+  ok(await page.getByRole("link", { name: /Entrar no grupo de atualizações/ }).getAttribute("href") === "https://chat.whatsapp.com/EIsVZIvTU817HMwvN44nKz", "o botão 'Entrar no grupo de atualizações' leva ao grupo certo do WhatsApp");
   ok(reg.escritas.filter(x => !/^PATCH joiners$/.test(x)).length === 0, "nenhuma outra escrita no banco além do pedido (API simulada)");
   ok(!erros.length, "sem erro de página" + (erros.length ? ": " + erros.join(" | ") : "")); await ctx.close();
 }

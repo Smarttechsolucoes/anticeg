@@ -28,6 +28,7 @@ test("Esquire Han: a configuração do site bate com o combinado (R$ 70, 20/12 �
   assert.match(cfg, /preco: 70\b/);
   assert.match(cfg, /deadline: new Date\("2026-12-20T23:59:59-03:00"\)/);
   assert.match(cfg, /pagamentoImediato: true/);
+  assert.ok(cfg.includes('grupoWpp: "https://chat.whatsapp.com/EIsVZIvTU817HMwvN44nKz"'), "o botão do fim do pedido leva ao grupo certo do WhatsApp");
   assert.match(APP, /window\.location\.pathname === "\/esquire-han"\) return <ExigeContaAtiva><WMagFormPage cfg=\{ESQUIRE_HAN_CFG\}/, "a rota só abre para conta ativada");
   assert.match(APP, /"esquire-han": \{ tabela:"pedidos_esquire_han"/, "a exportação do painel conhece a tabela");
   const capas = /const ESQUIRE_HAN_CAPAS = \[([\s\S]*?)\];/.exec(APP)?.[1] || "";
