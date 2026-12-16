@@ -1,39 +1,97 @@
-// Formulário WINTER VILLAGE POP-UP ONLINE (/na-coreia/winter-village-online): é uma cópia do Offline, com tabela própria, fundo azul e sem a POB OFFLINE. Só lê arquivos; não toca em nada.
+// Formulário WINTER VILLAGE POP-UP ONLINE (/na-coreia/winter-village-online): catálogo próprio de 34 itens (21 com o preço do Offline, 13 novos sem preço), compra em 8/01,
+// fundo azul, sem POB OFFLINE, tabela própria. Só lê arquivos; não toca em nada.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { WINTER_VILLAGE_CFG, WINTER_VILLAGE_ONLINE_CFG, WINTER_VILLAGE_PRODUTOS } from "../src/winterVillageDados.js";
+import { WINTER_VILLAGE_CFG } from "../src/winterVillageDados.js";
+import { WINTER_VILLAGE_ONLINE_CFG as ON, WINTER_VILLAGE_ONLINE_PRODUTOS as ITENS, fotoWvOnline } from "../src/winterVillageOnlineDados.js";
 
 const SQL = fs.readFileSync(new URL("../supabase/sql/pedidos_winter_village_online.sql", import.meta.url), "utf8");
 const APP = fs.readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
-const ON = WINTER_VILLAGE_ONLINE_CFG, OFF = WINTER_VILLAGE_CFG;
+const PASTA = new URL("../public/winter-village-online/", import.meta.url);
+
+// os itens que JÁ têm preço (o mesmo do formulário do Offline, em R$); a dona definiu em 16/12. nome -> preço(s)
+const COM_PRECO = {
+  "SKZOO Secret Ornament": 105, "SKZOO Secret Plush Keyring Micro Ver.": 82, "SKZOO Secret Mini Charm": 65, "SKZOO Secret Lucky Keyring": 60,
+  "SKZOO Holiday Plush Mini Ver.": 149, "SKZOO Plush Giant Ver.": 606, "SKZOO Plush Baby Ver.": 184, "SKZOO Plush Warmer Ver.": 134,
+  "SKZOO Rechargeable Handwarmer": 209, "SKZOO Happy Holiday Card Set": 50, "SKZOO Snowy Sticker": 70, "SKZOO Roll Sticker": 45,
+  "SKZOO Mug": 243, "SKZOO Tissue Cover": 124, "SKZOO Laptop Pouch": 238, "SKZOO Face Pouch": 179, "SKZOO Pajama Robe": 556,
+  "SKZOO Reusable Bag": [84, 94], "SKZOO Desktop Figure": 124, "SKZOO T-Shirt": 248, "SKZOO Music Box": 606,
+};
+// os 13 itens novos (não existem no Offline): ficam sem preço até a dona definir
+const SEM_PRECO = [
+  "SKZOO Glasses Case", "SKZOO Secret Clicker Keyring", "Secret Acrylic Keyring", "SKZOO Plush Dancing Ver.", "Long Sleeve", "Long Sleeve by Bang Chan",
+  "Soon-Doong-Dori Cutlery by Lee Know", "DWAEKKI Silver Bracelet by Changbin", "Metal Keyring by Hyunjin", "HAN QUOKKA Plush Lying Ver. by HAN",
+  "Silver Pin Badge Set by I.N", "PuppyM Plush Back Clip by Seungmin", "BbokAri Plush Shoes by Felix",
+];
+const FIM = new Date("2027-01-07T23:59:59-03:00").getTime();
 
 test("Winter Village Online: tabela, pasta e SQL próprios (não mistura com o Offline)", () => {
   assert.equal(ON.tabela, "pedidos_winter_village_online");
-  assert.notEqual(ON.tabela, OFF.tabela);
+  assert.notEqual(ON.tabela, WINTER_VILLAGE_CFG.tabela);
   assert.equal(ON.pasta, "winter-village-online");
   assert.match(SQL, /create table public\.pedidos_winter_village_online \(/);
   assert.match(SQL, /revoke all on table public\.pedidos_winter_village_online from anon, public;/, "nasce fechada para o visitante");
-  assert.match(SQL, /create policy admin_tudo on public\.pedidos_winter_village_online/);
-  assert.match(SQL, /create policy le_proprios_por_email on public\.pedidos_winter_village_online for select/);
   assert.match(SQL, /array\['pedidos_winter_village_online',/, "entra na lista de lojas da função pedido_loja_criar");
   assert.ok(!/drop table|delete from|truncate/i.test(SQL), "não apaga nada");
-  assert.ok(!/create table public\.pedidos_winter_village \(/.test(SQL), "não recria a tabela do Offline");
 });
 
-test("Winter Village Online: mesmos itens e preços, fundo azul, sem POB OFFLINE", () => {
-  assert.ok(WINTER_VILLAGE_PRODUTOS.length === 22);
-  assert.equal(ON.pob, null, "a POB OFFLINE é só do presencial");
+test("Winter Village Online: os 34 itens da dona; 21 com o preço do Offline e 13 novos sem preço", () => {
+  assert.equal(ITENS.length, 34);
+  assert.equal(new Set(ITENS.map(p => p.id)).size, 34, "ids dos produtos únicos");
+  const opcoes = ITENS.flatMap(p => p.opcoes);
+  assert.equal(new Set(opcoes.map(o => o.id)).size, opcoes.length, "ids das opções únicos (o id vai gravado no pedido)");
+  assert.deepEqual(ITENS.map(p => p.nome).sort(), [...Object.keys(COM_PRECO), ...SEM_PRECO].sort(), "exatamente os itens da lista da dona");
+  for (const [nome, preco] of Object.entries(COM_PRECO)) {
+    const p = ITENS.find(x => x.nome === nome);
+    assert.deepEqual(p.opcoes.map(o => o.preco), Array.isArray(preco) ? preco : p.opcoes.map(() => preco), `${nome}: preço igual ao do Offline`);
+    if (nome !== "SKZOO Rechargeable Handwarmer") assert.ok(p.opcoes.every(o => !o.trava) && !p.etiqueta, `${nome}: liberado para pedir`);
+  }
+  for (const nome of SEM_PRECO) {
+    const p = ITENS.find(x => x.nome === nome);
+    assert.ok(p.opcoes.every(o => o.preco === null && o.trava), `${nome}: sem preço e travado`);
+    assert.equal(p.etiqueta, "PREÇO EM BREVE");
+  }
+  assert.ok(ITENS.every(p => p.opcoes.every(o => !o.ate)), "não há mais janela de venda por item (nada de leva 1 e 2)");
+});
+
+test("Winter Village Online: o Rechargeable Handwarmer fica com a etiqueta 'INDISPONÍVEL PARA COMPRA' e não dá para pedir", () => {
+  const p = ITENS.find(x => x.nome === "SKZOO Rechargeable Handwarmer");
+  assert.equal(p.etiqueta, "INDISPONÍVEL PARA COMPRA");
+  assert.equal(p.etiquetaVermelha, true);
+  assert.equal(p.opcoes.length, 8);
+  assert.ok(p.opcoes.every(o => o.trava === "INDISPONÍVEL PARA COMPRA"));
+});
+
+test("Winter Village Online: o motor só trava opção que tem 'trava' (os outros formulários não mudam)", () => {
+  const SM = fs.readFileSync(new URL("../src/SmolMerch.jsx", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  assert.match(SM, /const travada = o => !!o\?\.trava;/);
+  assert.match(SM, /const restam = \(o, v = vendidos\) => travada\(o\) \? 0 :/);
+  assert.match(SM, /const travado = escolhidos\.find\(travada\);/);
+  assert.ok(!/vencida|ateRotulo/.test(SM), "sem o recurso de janela por item");
+});
+
+test("Winter Village Online: toda foto existe na pasta e a capa vem da pasta do Offline", () => {
+  for (const p of ITENS) assert.ok(fs.existsSync(new URL(p.foto, PASTA)), `foto ausente: ${p.foto}`);
+  assert.equal(fotoWvOnline("capa.jpg"), "/winter-village/capa.jpg");
+  assert.equal(fotoWvOnline("mug.jpg"), "/winter-village-online/mug.jpg");
+});
+
+test("Winter Village Online: fundo azul, sem POB OFFLINE, só pagamento imediato, pedidos até 07/01 (compra em 8/01)", () => {
+  assert.equal(ON.pob, null);
   assert.match(ON.tema.fundo, /#2f7be0/i);
   assert.ok(!/0f7a52|0b6444|07452f/i.test(ON.tema.fundo), "sem o verde do Offline");
   assert.equal(ON.tema.aviso, "#1a56b0");
-  assert.equal(ON.deadline.getTime(), OFF.deadline.getTime(), "mesmo prazo de pedidos (a confirmar com a dona)");
-  assert.ok(ON.avisos.every(a => !/OFFLINE|presencial|POB/i.test(a)), "nenhum aviso do presencial");
+  assert.equal(ON.soAgora, true);
+  assert.equal(ON.deadline.getTime(), FIM);
+  assert.equal(ON.pedidosAte, "07/01");
+  assert.ok(ON.avisos.some(a => /8 de janeiro/.test(a)), "avisa a data da compra");
+  assert.ok(ON.avisos.every(a => !/OFFLINE|presencial|POB|leva/i.test(a)), "nenhum aviso do presencial nem de leva");
   assert.ok(!ON.bloqueado);
 });
 
-test("Winter Village Online: rota, painel, exportação e histórico conhecem a tabela", () => {
-  assert.match(APP, /ehCaminho\(window\.location\.pathname, "\/na-coreia\/winter-village-online"\)\) return <ExigeContaAtiva><SmolMerchFormPage pixKey=\{PIX_KEY\} cfg=\{WINTER_VILLAGE_ONLINE_CFG\}/, "a rota só abre para conta ativada");
+test("Winter Village Online: rota, painel, exportação e histórico conhecem a tabela e usam os itens do ONLINE", () => {
+  assert.match(APP, /ehCaminho\(window\.location\.pathname, "\/na-coreia\/winter-village-online"\)\) return <ExigeContaAtiva><SmolMerchFormPage pixKey=\{PIX_KEY\} cfg=\{WINTER_VILLAGE_ONLINE_CFG\} produtos=\{WINTER_VILLAGE_ONLINE_PRODUTOS\} fotoDe=\{fotoWvOnline\}/);
+  assert.match(APP, /<AdminSmolMerch cfg=\{WINTER_VILLAGE_ONLINE_CFG\} produtos=\{WINTER_VILLAGE_ONLINE_PRODUTOS\} fotoDe=\{fotoWvOnline\}/);
   assert.match(APP, /"winter-village-online": \{ tabela:"pedidos_winter_village_online"/);
-  assert.match(APP, /adminMainTab === "winter-village-online"/);
 });

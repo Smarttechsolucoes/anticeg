@@ -24,7 +24,8 @@ import { PROMO_50_MURCEKALY_PRODUTOS, PROMO_50_MURCEKALY_CFG, PROMO_50_MURCEKALY
 import { WBF_PRODUTOS, WBF_CFG, fotoWbf } from "./weverseBlackFridayDados.js";
 import { FANS_PRODUTOS, FANS_PROMO_CFG, FANS_FAIXA, fotoFans } from "./fansPromoDados.js";
 import { SKZOO_BUBBLE_PRODUTOS, SKZOO_BUBBLE_CFG, fotoBubble } from "./skzooBubbleDados.js";
-import { WINTER_VILLAGE_PRODUTOS, WINTER_VILLAGE_CFG, WINTER_VILLAGE_ONLINE_CFG, WINTER_VILLAGE_FAIXA, fotoWv } from "./winterVillageDados.js";
+import { WINTER_VILLAGE_PRODUTOS, WINTER_VILLAGE_CFG, WINTER_VILLAGE_FAIXA, fotoWv } from "./winterVillageDados.js";
+import { WINTER_VILLAGE_ONLINE_PRODUTOS, WINTER_VILLAGE_ONLINE_CFG, WINTER_VILLAGE_ONLINE_FAIXA, fotoWvOnline } from "./winterVillageOnlineDados.js";
 import { PROMO_MURCE_50_PRODUTOS, PROMO_MURCE_50_CFG, PROMO_MURCE_50_FAIXA, fotoPm } from "./promoMurce50Dados.js";
 import { AdminAuthGate } from "./AdminAuth.jsx";
 import AdminContas from "./AdminContas.jsx";
@@ -10611,7 +10612,7 @@ Isso é um pagamento feito por terceiros? Confirme só se o comprovante cobrir e
       {adminMainTab === "fans-promo" && <AdminSmolMerch cfg={FANS_PROMO_CFG} produtos={FANS_PRODUTOS} fotoDe={fotoFans} onCountChange={setFansCount} />}
       {adminMainTab === "skzoo-bubble" && <AdminSmolMerch cfg={SKZOO_BUBBLE_CFG} produtos={SKZOO_BUBBLE_PRODUTOS} fotoDe={fotoBubble} onCountChange={setBubbleCount} />}
       {adminMainTab === "winter-village" && <AdminSmolMerch cfg={WINTER_VILLAGE_CFG} produtos={WINTER_VILLAGE_PRODUTOS} fotoDe={fotoWv} onCountChange={setWinterCount} />}
-      {adminMainTab === "winter-village-online" && <AdminSmolMerch cfg={WINTER_VILLAGE_ONLINE_CFG} produtos={WINTER_VILLAGE_PRODUTOS} fotoDe={fotoWv} onCountChange={setWinterOnlineCount} />}
+      {adminMainTab === "winter-village-online" && <AdminSmolMerch cfg={WINTER_VILLAGE_ONLINE_CFG} produtos={WINTER_VILLAGE_ONLINE_PRODUTOS} fotoDe={fotoWvOnline} onCountChange={setWinterOnlineCount} />}
       {adminMainTab === "todos-drops"      && <AdminTodosDrops onNav={setAdminMainTab} revistaCount={revistaCount} wmagCount={wmagCount} wmagLkCount={wmagLkCount} wmagDzCount={wmagDzCount} dazedHanCount={dazedHanCount} bazaarVCount={bazaarVCount} skzooOnlineCount={skzooOnlineCount} esqHjCount={esqHjCount} marieClaireCount={marieClaireCount} esqHanCount={esqHanCount} popupCount={popupCount} bazaarInCount={bazaarInCount} lightstickCount={lightstickCount} popcornSleeveCount={popcornSleeveCount} singbaCount={singbaCount} waveMakerCount={waveMakerCount} runItCount={runItCount} paperTalesCount={paperTalesCount} oddFreshCount={oddFreshCount} promo13Count={promo13Count} oddPopupCount={oddPopupCount} suiatsuCount={suiatsuCount} suiatsuPopupCount={suiatsuPopupCount} smolmerchCount={smolmerchCount} murceCount={murceCount} diconCount={diconCount} promoMurceCount={promoMurceCount} makestarCount={makestarCount} promo50Count={promo50Count} wbfCount={wbfCount} fansCount={fansCount} bubbleCount={bubbleCount} winterCount={winterCount} winterOnlineCount={winterOnlineCount} dropsStats={dropsStats} />}
       {adminMainTab === "claims-admin" && <AdminClaims pendentesInit={claimsAdminPendentes} onPendentesChange={setClaimsAdminPendentes} />}
 
@@ -28357,8 +28358,8 @@ function PrevendaTab({ user }) {
       subtitulo: "SKZ x SKZOO Pop-up Store  ·  compra online",
       url: "/na-coreia/winter-village-online",
       img: fotoWv("card.jpg"),
-      tags: [`Pedidos até ${WINTER_VILLAGE_ONLINE_CFG.pedidosAte}`, "Pagamento até 28/12", "ONLINE"],
-      info: `${WINTER_VILLAGE_PRODUTOS.length} itens · de R$ ${WINTER_VILLAGE_FAIXA.min} a R$ ${WINTER_VILLAGE_FAIXA.max} · pague agora ou depois · + envio internacional e taxa RF`,
+      tags: ["Pedidos até 07/01", "Compra em 8 de janeiro", "Pagamento imediato", "ONLINE"],
+      info: `${WINTER_VILLAGE_ONLINE_PRODUTOS.length} itens · de R$ ${WINTER_VILLAGE_ONLINE_FAIXA.min} a R$ ${WINTER_VILLAGE_ONLINE_FAIXA.max} · itens novos com preço em breve`,
     },
     {
       key: "skzoo-bubble",
@@ -29981,7 +29982,7 @@ function AppPrincipal() {
   if (window.location.pathname === "/promo-makestar") return <ExigeContaAtiva><PromoMakestarFormPage pixKey={PIX_KEY} /></ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, "/na-coreia/personal-shop")) return <ExigeContaAtiva><PersonalShopFormPage cabecalho={<CabecalhoSite usuario={user} ehAdmin={isAdminUser(user)} onlineUsers={onlineUsers} onSair={handleLogout} />} /></ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, "/na-coreia/winter-village-offline")) return <ExigeContaAtiva><SmolMerchFormPage pixKey={PIX_KEY} cfg={WINTER_VILLAGE_CFG} produtos={WINTER_VILLAGE_PRODUTOS} fotoDe={fotoWv} /></ExigeContaAtiva>;
-  if (ehCaminho(window.location.pathname, "/na-coreia/winter-village-online")) return <ExigeContaAtiva><SmolMerchFormPage pixKey={PIX_KEY} cfg={WINTER_VILLAGE_ONLINE_CFG} produtos={WINTER_VILLAGE_PRODUTOS} fotoDe={fotoWv} /></ExigeContaAtiva>;
+  if (ehCaminho(window.location.pathname, "/na-coreia/winter-village-online")) return <ExigeContaAtiva><SmolMerchFormPage pixKey={PIX_KEY} cfg={WINTER_VILLAGE_ONLINE_CFG} produtos={WINTER_VILLAGE_ONLINE_PRODUTOS} fotoDe={fotoWvOnline} /></ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, "/na-coreia/pocamarket")) return <ExigeContaAtiva><PocamarketFormPage cabecalho={<CabecalhoSite usuario={user} ehAdmin={isAdminUser(user)} onlineUsers={onlineUsers} onSair={handleLogout} />} /></ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, ANTISETS_CAMINHO)) return <ExigeContaAtiva><AntiSetsPage ehAdmin={isAdminUser(user)} perfil={{ nome: user?.nome_site || String(user?.nome || "").split(" ")[0], whatsapp: user?.whatsapp || "" }} cabecalho={<CabecalhoSite usuario={user} ehAdmin={isAdminUser(user)} onlineUsers={onlineUsers} onSair={handleLogout} />} /></ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, COOLHUNTING_CFG.caminho)) return <ExigeContaAtiva><CoolhuntingPage meuCog={user?.cog} ehAdmin={isAdminUser(user)} cabecalho={<CabecalhoSite usuario={user} ehAdmin={isAdminUser(user)} onlineUsers={onlineUsers} onSair={handleLogout} />} /></ExigeContaAtiva>;
