@@ -9,6 +9,9 @@ import { estiloDoTema, BARRA_DO_SITE } from "./temaForm.js";
 import Neve from "./Neve.jsx";
 
 const mono = "'DM Mono',monospace";
+// opção travada (opcional): opção.trava = texto vermelho ("INDISPONÍVEL PARA COMPRA", "PREÇO EM BREVE"...). O item aparece, mas não dá para pedir
+// (o + fica desligado e o clique de enviar também recusa). Produto com etiquetaVermelha:true mostra a etiqueta em vermelho. Quem não usa não muda em nada.
+const travada = o => !!o?.trava;
 
 function Qty({ valor, onMenos, onMais, maisDesligado = false, compacto = false }) {
   const b = { width: compacto ? 30 : 32, height: compacto ? 30 : 32, borderRadius: "50%", border: "1px solid var(--sm-t20, rgba(245,240,232,.2))", background: "transparent", color: "var(--offwhite)", fontSize: 18, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" };
@@ -35,7 +38,7 @@ function CabProduto({ p, fotoDe, grande, onZoom, compacto = false, quadrada = fa
       <img src={fotoDe(p.foto)} alt={p.nome} loading="lazy" onClick={() => onZoom(fotoDe(p.foto, 2000))}
         style={{ ...img, display: "block", width: "100%", height: "auto", ...(quadrada ? { aspectRatio: "1 / 1", ...(typeof quadrada === "string" ? { background: quadrada } : {}) } : { maxHeight: 420 }), objectFit: "contain" }}
         onError={e => { e.target.style.visibility = "hidden"; }} />
-      {(p.etiqueta || compacto) && <div style={{ padding: compacto ? "8px 8px 0" : "8px 14px 0", minHeight: compacto ? 25 : undefined }}>{p.etiqueta && <span style={{ display: "inline-block", padding: "1px 6px", borderRadius: 4, background: "rgba(255,92,26,.15)", color: "var(--laranja)", fontFamily: mono, fontSize: compacto ? 8 : 9, letterSpacing: "1px", lineHeight: 1.5 }}>{p.etiqueta}</span>}</div>}
+      {(p.etiqueta || compacto) && <div style={{ padding: compacto ? "8px 8px 0" : "8px 14px 0", minHeight: compacto ? 25 : undefined }}>{p.etiqueta && <span style={{ display: "inline-block", padding: "1px 6px", borderRadius: 4, background: p.etiquetaVermelha ? "rgba(255,107,107,.18)" : "rgba(255,92,26,.15)", color: p.etiquetaVermelha ? "#ff6b6b" : "var(--laranja)", fontFamily: mono, fontSize: compacto ? 8 : 9, letterSpacing: "1px", lineHeight: 1.5 }}>{p.etiqueta}</span>}</div>}
       <div style={{ fontWeight: 700, fontSize: compacto ? 12 : 14, lineHeight: 1.3, padding: compacto ? "6px 8px 6px" : "10px 14px 8px", ...(compacto ? { flex: 1, minHeight: "calc(2.6em + 12px)" } : {}) }}>
         {p.aba === "update" && <span style={{ display: "inline-block", marginRight: 8, padding: "1px 6px", borderRadius: 4, background: "rgba(255,92,26,.15)", color: "var(--laranja)", fontFamily: mono, fontSize: 9, letterSpacing: "1px", verticalAlign: "middle" }}>UPDATE</span>}
         {p.nome}
@@ -253,7 +256,7 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
     const t = setInterval(buscar, 15000);
     return () => { vivo = false; clearInterval(t); };
   }, [temLimite, cfg]);
-  const restam = (o, v = vendidos) => o.maxTotal == null ? Infinity : Math.max(0, o.maxTotal - (v[o.id] || 0));
+  const restam = (o, v = vendidos) => travada(o) ? 0 : o.maxTotal == null ? Infinity : Math.max(0, o.maxTotal - (v[o.id] || 0));
   // opção com prereserva:true: acabou o estoque (maxTotal), mas ainda dá para pedir; o que passar do que resta fica em PRÉ-RESERVA
   const preDe = (o, q, v = vendidos) => o.prereserva && o.maxTotal != null ? Math.max(0, q - restam(o, v)) : 0;
   // cfg.abreEm: o formulário só aceita pedidos a partir dessa hora; até lá o botão mostra a contagem regressiva
@@ -311,6 +314,8 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
     e.preventDefault();
     if (cfg.bloqueado || aindaNaoAbriu) return;
     if (!qtdTotal || !nome.trim() || !email.trim()) { setErro("Preencha nome, e-mail e escolha ao menos 1 item."); return; }
+    const travado = escolhidos.find(travada);
+    if (travado) { setErro(`${travado.produto} — ${travado.label}: ${String(travado.trava).toLowerCase()}. Tire esse item do pedido.`); return; }
     if (cfg.confirmacao && !ciente) { setErro("Marque a confirmação no fim do formulário para enviar o pedido."); return; }
     // a página pode ter ficado aberta e o imediato ter encerrado nesse meio tempo: confere a hora no clique, não a da última tela
     if (cfg.imediatoAte && new Date() > cfg.imediatoAte && pagamento !== "depois" && !soPre) {setPagamento("depois"); setErro(cfg.erroImediatoEncerrado || "O pagamento imediato encerrou. Confira e envie de novo."); return; }
@@ -425,6 +430,7 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
                         <div style={{ fontSize: 13, fontWeight: 600 }}>{o.label}</div>
                         {min !== max && <div style={{ fontFamily: mono, fontSize: 11, color: "var(--sm-t45, rgba(245,240,232,.45))", marginTop: 2 }}>{fmtReais(o.preco)}</div>}
                         {o.maxTotal != null && <div style={{ fontFamily: mono, fontSize: 10, marginTop: 3, color: resta === 0 ? "#ff6b6b" : "var(--sm-t45, rgba(245,240,232,.45))" }}>{resta === 0 ? "ESGOTADO" : `restam ${resta} de ${o.maxTotal}`}</div>}
+                        {travada(o) && <div style={{ fontFamily: mono, fontSize: 10, marginTop: 3, color: "#ff6b6b" }}>{o.trava}</div>}
                       </div>
                       <Qty valor={q} onMenos={() => ajustar(o.id, -1)} onMais={() => ajustar(o.id, 1)} maisDesligado={!o.prereserva && q >= resta} />
                     </div>
@@ -618,6 +624,7 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
                               {!((cfg.colunas || 1) > 1 && p.opcoes.length === 1 && o.label === p.nome) && <div style={{ fontSize: (cfg.colunas || 1) > 1 ? 11 : 13, fontWeight: 600, lineHeight: (cfg.colunas || 1) > 1 ? 1.3 : undefined }}>{o.label}</div>}
                               <div style={(cfg.colunas || 1) > 1 && p.opcoes.length === 1 ? { fontFamily: mono, fontSize: 13, fontWeight: 700, color: "var(--verde)", letterSpacing: "0.5px" } : { fontFamily: mono, fontSize: 11, color: "var(--sm-t45, rgba(245,240,232,.45))", marginTop: 2 }}>{fmtReais(o.preco)}</div>
                               {o.maxTotal != null && <div style={{ fontFamily: mono, fontSize: 10, marginTop: 3, color: resta === 0 ? (o.prereserva ? "#FF9F40" : "#ff6b6b") : "var(--sm-t45, rgba(245,240,232,.45))" }}>{resta === 0 ? (o.prereserva ? "ESTOQUE ESGOTADO · PRÉ-RESERVA" : "ESGOTADO") : `restam ${resta} de ${o.maxTotal}`}</div>}
+                              {travada(o) && <div style={{ fontFamily: mono, fontSize: 10, marginTop: 3, color: "#ff6b6b" }}>{o.trava}</div>}
                               {preDe(o, q) > 0 && <div style={{ fontFamily: mono, fontSize: 10, marginTop: 3, color: "#FF9F40" }}>{preDe(o, q)} un em pré-reserva: só vale se sobrar estoque, não é cobrada agora</div>}
                               {o.exigeTodos && <div style={{ fontFamily: mono, fontSize: 10, color: "var(--laranja)", marginTop: 3 }}>{o.exigeTodosTexto || "só sai fechando o set completo"}</div>}
                             </div>

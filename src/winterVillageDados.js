@@ -94,22 +94,3 @@ export const WINTER_VILLAGE_CFG = {
 // menor e maior preço entre as opções que já têm valor
 const PRECOS_WV = WINTER_VILLAGE_PRODUTOS.flatMap(p => p.opcoes.map(o => o.preco)).filter(v => typeof v === "number");
 export const WINTER_VILLAGE_FAIXA = PRECOS_WV.length ? { min: Math.min(...PRECOS_WV), max: Math.max(...PRECOS_WV) } : null;
-
-// ── Winter Village Pop-up ONLINE (/na-coreia/winter-village-online) ───────────────────────────────────
-// Cópia do formulário Offline pedida pela dona em 16/12: MESMOS itens, preços e prazos (a confirmar com ela), fundo azul, sem a POB OFFLINE.
-// Tabela própria (pedidos_winter_village_online) para os pedidos não se misturarem com os do Offline.
-export const WINTER_VILLAGE_ONLINE_CFG = {
-  ...WINTER_VILLAGE_CFG,
-  tabela: "pedidos_winter_village_online", pasta: "winter-village-online", produto: "WINTER VILLAGE POP-UP ONLINE",
-  titulo: "Winter Village Pop-up Online", sub: "SKZ x SKZOO Pop-up Store · RUN IT & STAY in Winter Village · compra ONLINE",
-  // fundo azul (o azul-gelo da arte do evento, mais forte), com a mesma neve; aviso = caixa de AVISOS IMPORTANTES em azul sólido
-  tema: { escuro: true, fundo: "linear-gradient(180deg,#2f7be0 0%,#1f5fbf 45%,#123f87 100%)", preco: "#cfe6ff", aviso: "#1a56b0" },
-  pob: null,                     // a POB OFFLINE é só da compra presencial
-  avisos: [
-    "Compra **ONLINE** do Winter Village Pop-up.",
-    "Os itens **Secret** são aleatórios: não dá para escolher o design.",
-    "Forms aberto até o dia **26 de dezembro**.",
-    "Prazo de pagamento até o dia **28 de dezembro**.",
-    "Envio Inter e Taxa RF previstos para **final de janeiro/início de fevereiro**.",
-  ],
-};
