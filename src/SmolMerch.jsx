@@ -217,7 +217,7 @@ function PainelPublico({ aba, cfg, produtos, meuSocial = "" }) {
 
 // ── Formulário público ───────────────────────────────────────────────────────
 // interno: renderizada dentro do app (que já tem cabeçalho e abas), então sem a barra própria nem a altura de tela cheia
-export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOLMERCH_PRODUTOS, fotoDe = foto, interno = false }) {
+export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOLMERCH_PRODUTOS, fotoDe = foto, interno = false, topo = null }) {
   const encerrado = !!cfg.deadline && new Date() > cfg.deadline;
   // cfg.imediatoAte (opcional): depois dessa hora só resta o "pagar depois"
   const imediatoEncerrado = !!cfg.imediatoAte && new Date() > cfg.imediatoAte;
@@ -450,6 +450,8 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
           <a href="/" style={{ fontFamily: mono, fontSize: 10, letterSpacing: "1px", color: "var(--sm-t55, rgba(245,240,232,.55))", textDecoration: "none", border: "1px solid var(--sm-t15, rgba(245,240,232,.15))", borderRadius: 6, padding: "6px 12px" }}>← VOLTAR AO SITE</a>
         </div>
       )}
+      {/* topo (opcional): um bloco logo abaixo do cabeçalho, como as abas do Winter Village */}
+      {topo && <div style={{ width: "100%", maxWidth: (cfg.colunas || 1) > 1 ? 760 : 520, marginBottom: 18 }}>{topo}</div>}
       <div style={{ width: "100%", maxWidth: (cfg.colunas || 1) > 1 ? 760 : 520 }}>
         <div style={{ marginBottom: 28, textAlign: "center" }}>
           {cfg.selo !== "" && <div style={{ fontFamily: mono, fontSize: 9, letterSpacing: "4px", color: "var(--sm-t30, rgba(245,240,232,.3))", marginBottom: 8 }}>{cfg.selo ?? "ANTI CEGS × PRÉ-VENDA"}</div>}

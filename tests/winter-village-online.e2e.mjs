@@ -138,7 +138,7 @@ const card = (page, n) => page.locator("div").filter({ has: page.getByText(n, { 
 // ── 07/01 às 23h: ainda aberto (a compra é no dia 8) ──
 {
   const { ctx, page, erros } = await nova(ULTIMA_HORA);
-  ok(await page.getByLabel("aumentar").count() > 0 && !/encerrad/i.test(await texto(page)), "07/01 23h: ainda aceita pedidos");
+  ok(await page.getByLabel("aumentar").count() > 0 && /PEDIDOS ATÉ 07\/01/.test(await texto(page)), "07/01 23h: ainda aceita pedidos (a aba OFFLINE já fechou, a ONLINE segue aberta)");
   ok(!erros.length, "sem erro de página (última hora)"); await ctx.close();
 }
 

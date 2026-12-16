@@ -26,6 +26,8 @@ import { FANS_PRODUTOS, FANS_PROMO_CFG, FANS_FAIXA, fotoFans } from "./fansPromo
 import { SKZOO_BUBBLE_PRODUTOS, SKZOO_BUBBLE_CFG, fotoBubble } from "./skzooBubbleDados.js";
 import { WINTER_VILLAGE_PRODUTOS, WINTER_VILLAGE_CFG, WINTER_VILLAGE_FAIXA, fotoWv } from "./winterVillageDados.js";
 import { WINTER_VILLAGE_ONLINE_PRODUTOS, WINTER_VILLAGE_ONLINE_CFG, WINTER_VILLAGE_ONLINE_FAIXA, fotoWvOnline } from "./winterVillageOnlineDados.js";
+import WinterVillageAbas from "./WinterVillageAbas.jsx";
+import { WINTER_VILLAGE_CAMINHO } from "./winterVillageAbasDados.js";
 import { PROMO_MURCE_50_PRODUTOS, PROMO_MURCE_50_CFG, PROMO_MURCE_50_FAIXA, fotoPm } from "./promoMurce50Dados.js";
 import { AdminAuthGate } from "./AdminAuth.jsx";
 import AdminContas from "./AdminContas.jsx";
@@ -29981,8 +29983,10 @@ function AppPrincipal() {
   if (ehCaminho(window.location.pathname, "/antiresgate")) return <ExigeContaAtiva><AntiresgatePage user={user} cabecalho={<CabecalhoSite usuario={user} ehAdmin={isAdminUser(user)} onlineUsers={onlineUsers} onSair={handleLogout} />} /></ExigeContaAtiva>;
   if (window.location.pathname === "/promo-makestar") return <ExigeContaAtiva><PromoMakestarFormPage pixKey={PIX_KEY} /></ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, "/na-coreia/personal-shop")) return <ExigeContaAtiva><PersonalShopFormPage cabecalho={<CabecalhoSite usuario={user} ehAdmin={isAdminUser(user)} onlineUsers={onlineUsers} onSair={handleLogout} />} /></ExigeContaAtiva>;
-  if (ehCaminho(window.location.pathname, "/na-coreia/winter-village-offline")) return <ExigeContaAtiva><SmolMerchFormPage pixKey={PIX_KEY} cfg={WINTER_VILLAGE_CFG} produtos={WINTER_VILLAGE_PRODUTOS} fotoDe={fotoWv} /></ExigeContaAtiva>;
-  if (ehCaminho(window.location.pathname, "/na-coreia/winter-village-online")) return <ExigeContaAtiva><SmolMerchFormPage pixKey={PIX_KEY} cfg={WINTER_VILLAGE_ONLINE_CFG} produtos={WINTER_VILLAGE_ONLINE_PRODUTOS} fotoDe={fotoWvOnline} /></ExigeContaAtiva>;
+  // Winter Village: uma página com duas abas (OFFLINE e ONLINE); os links antigos abrem a aba certa
+  if (ehCaminho(window.location.pathname, WINTER_VILLAGE_CAMINHO)) return <ExigeContaAtiva><WinterVillageAbas pixKey={PIX_KEY} /></ExigeContaAtiva>;
+  if (ehCaminho(window.location.pathname, "/na-coreia/winter-village-offline")) return <ExigeContaAtiva><WinterVillageAbas pixKey={PIX_KEY} abaInicial="offline" /></ExigeContaAtiva>;
+  if (ehCaminho(window.location.pathname, "/na-coreia/winter-village-online")) return <ExigeContaAtiva><WinterVillageAbas pixKey={PIX_KEY} abaInicial="online" /></ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, "/na-coreia/pocamarket")) return <ExigeContaAtiva><PocamarketFormPage cabecalho={<CabecalhoSite usuario={user} ehAdmin={isAdminUser(user)} onlineUsers={onlineUsers} onSair={handleLogout} />} /></ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, ANTISETS_CAMINHO)) return <ExigeContaAtiva><AntiSetsPage ehAdmin={isAdminUser(user)} perfil={{ nome: user?.nome_site || String(user?.nome || "").split(" ")[0], whatsapp: user?.whatsapp || "" }} cabecalho={<CabecalhoSite usuario={user} ehAdmin={isAdminUser(user)} onlineUsers={onlineUsers} onSair={handleLogout} />} /></ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, COOLHUNTING_CFG.caminho)) return <ExigeContaAtiva><CoolhuntingPage meuCog={user?.cog} ehAdmin={isAdminUser(user)} cabecalho={<CabecalhoSite usuario={user} ehAdmin={isAdminUser(user)} onlineUsers={onlineUsers} onSair={handleLogout} />} /></ExigeContaAtiva>;
