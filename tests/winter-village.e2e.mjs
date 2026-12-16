@@ -150,11 +150,14 @@ async function nova(tela, reduzirMovimento = false, url = "/na-coreia/winter-vil
   const { ctx, page, erros } = await nova({ width: 390, height: 844 }, false, "/?tab=prevenda");
   const link = page.locator('a[href="/na-coreia/winter-village-offline"]');
   await link.first().waitFor({ timeout: 10000 });
-  const primeiro = page.getByText("PREENCHER FORMULÁRIO →").first();
-  ok(await primeiro.getAttribute("href") === "/na-coreia/winter-village-offline", "Pré-vendas: Winter Village é o primeiro das Abertas");
+  // a ordem das Abertas muda quando entra um form novo (o Esquire Han ficou no topo em 16/12): o que vale é o Offline estar entre as Abertas, com o ONLINE logo depois dele
+  const hrefs = await page.getByText("PREENCHER FORMULÁRIO →").evaluateAll(l => l.map(e => e.getAttribute("href")));
+  const iOff = hrefs.indexOf("/na-coreia/winter-village-offline");
+  ok(iOff >= 0 && hrefs[iOff + 1] === "/na-coreia/winter-village-online", "Pré-vendas: o Winter Village Offline está entre as Abertas, e o ONLINE vem logo depois");
+  const primeiro = page.locator('a[href="/na-coreia/winter-village-offline"]').filter({ hasText: "PREENCHER FORMULÁRIO →" }).first();
   const corpo = (await page.locator("body").innerText()).replace(/\s+/g, " ");
   ok(/WINTER VILLAGE POP-UP OFFLINE ABERTO/.test(corpo) && /Pedidos até 26\/12/.test(corpo) && /de R\$ 45 a R\$ 606/.test(corpo), "Pré-vendas: título, selo ABERTO, prazo e faixa de preço");
-  const img = page.locator("img[src='/winter-village/card.jpg']");
+  const img = page.locator("img[src='/winter-village/card.jpg']").first();   // o cartão do ONLINE usa a mesma imagem
   ok(await img.evaluate(i => i.complete && i.naturalWidth > 0), "Pré-vendas: a imagem do cartão carrega");
   if (TELAS) await page.screenshot({ path: `${TELAS}/winter-village-prevendas.png` });
   await primeiro.click(); await page.waitForURL("**/na-coreia/winter-village-offline"); await page.getByAltText("Winter Village Pop-up Offline").waitFor({ timeout: 10000 });
