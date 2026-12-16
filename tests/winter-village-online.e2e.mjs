@@ -66,7 +66,7 @@ const NOVOS = ITENS.filter(p => p.etiqueta === "PREÇO EM BREVE");
   ok(await page.getByTestId("pob").count() === 0 && !/POB/.test(corpo), "sem a POB OFFLINE");
   const fundo = await page.evaluate(() => { const d = [...document.querySelectorAll("div[aria-hidden='true']")].find(e => /gradient/.test(getComputedStyle(e).backgroundImage)); return d ? getComputedStyle(d).backgroundImage : ""; });
   ok(/rgb\(47, 123, 224\)/.test(fundo) && !/rgb\(15, 122, 82\)/.test(fundo), "fundo azul (e não o verde do Offline)");
-  for (const a of ["Compra ONLINE do Winter Village Pop-up.", "Todos os itens serão comprados no dia 8 de janeiro", "Forms aberto até o dia 7 de janeiro", "preço em breve ainda não podem ser pedidos", "Os itens Secret são aleatórios", "Pagamento imediato"])
+  for (const a of ["Compra ONLINE do Winter Village Pop-up.", "Todos os itens serão comprados no dia 8 de janeiro", "Forms aberto até o dia 7 de janeiro", "preço em breve ainda não podem ser pedidos", "Os itens Secret são aleatórios", "pagar agora", "depois"])
     ok(corpo.includes(a), "aviso na tela: " + a);
   ok(!/leva/i.test(corpo) && !/VENDA ATÉ|VENDA ENCERRADA/.test(corpo), "nada de leva 1 e 2 nem de janela de venda na tela");
   ok(/PEDIDOS ATÉ 07\/01/.test(corpo), "faixa 'PEDIDOS ATÉ 07/01'");
@@ -79,7 +79,7 @@ const NOVOS = ITENS.filter(p => p.etiqueta === "PREÇO EM BREVE");
   ok(corpo.includes(fmt(606)) && corpo.includes(fmt(45)) && corpo.includes(fmt(105)) && corpo.includes("a partir de " + fmt(84)), "preços em R$ iguais aos do Offline (Giant 606, Roll Sticker 45, Ornament 105, bolsa a partir de 84)");
   ok(await page.getByText("PREÇO EM BREVE", { exact: true }).count() === 13, "13 itens novos com a etiqueta 'PREÇO EM BREVE'");
   ok(await page.getByText("INDISPONÍVEL PARA COMPRA", { exact: true }).count() === 1, "o Rechargeable Handwarmer tem a etiqueta 'INDISPONÍVEL PARA COMPRA'");
-  ok(!/Pagar depois/.test(corpo) && await page.getByRole("button", { name: "PIX" }).isVisible() && await page.getByRole("button", { name: "Cartão" }).isVisible(), "só pagamento imediato: PIX e Cartão (sem 'Pagar depois')");
+  ok(await page.getByRole("button", { name: "Pagar agora" }).isVisible() && await page.getByRole("button", { name: "Pagar depois" }).isVisible() && await page.getByRole("button", { name: "PIX" }).isVisible() && await page.getByRole("button", { name: "Cartão" }).isVisible(), "pagamento: 'Pagar agora' (PIX e Cartão) e 'Pagar depois'");
   if (TELAS) { await page.screenshot({ path: TELAS + "/wvo-celular-topo.png" }); await page.getByText("SKZOO Plush Giant Ver.", { exact: true }).scrollIntoViewIfNeeded(); await page.evaluate(() => window.scrollBy(0, -140)); await page.waitForTimeout(300); await page.screenshot({ path: TELAS + "/wvo-celular-produtos.png" }); await page.getByText("Long Sleeve", { exact: true }).scrollIntoViewIfNeeded(); await page.evaluate(() => window.scrollBy(0, -140)); await page.waitForTimeout(300); await page.screenshot({ path: TELAS + "/wvo-celular-sem-preco.png" }); }
 
   // item novo sem preço: aparece com "preço em breve", mas não dá para pedir
@@ -116,6 +116,22 @@ const NOVOS = ITENS.filter(p => p.etiqueta === "PREÇO EM BREVE");
   ok(/Pedido registrado!/.test(await texto(page)), "tela de sucesso");
   ok(reg.escritas.filter(x => !/^PATCH joiners$/.test(x)).length === 0, "nenhuma outra escrita no banco além do pedido (API simulada)");
   ok(!erros.length, "sem erro de página" + (erros.length ? ": " + erros.join(" | ") : "")); await ctx.close();
+}
+
+// ── pagar depois: sem comprovante, e o prazo não repete o do Offline ──
+{
+  const { ctx, page, reg, erros } = await nova(ABERTO);
+  await card(page, "SKZOO Roll Sticker").getByLabel("aumentar").click(); await page.waitForTimeout(150);
+  await page.getByRole("button", { name: "Pagar depois" }).click(); await page.waitForTimeout(200);
+  const txt = await texto(page);
+  ok(/Seu pedido será registrado sem pagamento agora\. O prazo de pagamento será informado em breve\./.test(txt) && !/28 de dezembro/.test(txt), "pagar depois: o texto diz que o prazo será informado em breve (e não o 28 de dezembro do Offline)");
+  await page.getByRole("button", { name: /CONFIRMAR PEDIDO/ }).click(); await page.waitForTimeout(1200);
+  const e = reg.pedidos[0], d = e?.p_dados || {};
+  ok(reg.pedidos.length === 1 && e.p_tabela === "pedidos_winter_village_online" && d.forma_pagamento === "depois" && d.status === "pendente" && d.valor_total === 45 && d.qtd_total === 1, "pedido: 1 Roll Sticker, R$45,00, pagar depois, pendente, na tabela do ONLINE");
+  ok(reg.uploads.length === 0, "pagar depois: nenhum comprovante enviado");
+  const fim = await texto(page);
+  ok(/Pedido registrado!/.test(fim) && /Avisaremos como pagar e qual é o prazo de pagamento\./.test(fim) && !/28 de dezembro/.test(fim), "tela de sucesso do pagar depois, sem prazo do Offline");
+  ok(!erros.length, "sem erro de página (pagar depois)" + (erros.length ? ": " + erros.join(" | ") : "")); await ctx.close();
 }
 
 // ── 07/01 às 23h: ainda aberto (a compra é no dia 8) ──

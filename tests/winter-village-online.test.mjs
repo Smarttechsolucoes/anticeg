@@ -77,12 +77,15 @@ test("Winter Village Online: toda foto existe na pasta e a capa vem da pasta do 
   assert.equal(fotoWvOnline("mug.jpg"), "/winter-village-online/mug.jpg");
 });
 
-test("Winter Village Online: fundo azul, sem POB OFFLINE, só pagamento imediato, pedidos até 07/01 (compra em 8/01)", () => {
+test("Winter Village Online: fundo azul, sem POB OFFLINE, pagar agora ou depois, pedidos até 07/01 (compra em 8/01)", () => {
   assert.equal(ON.pob, null);
   assert.match(ON.tema.fundo, /#2f7be0/i);
   assert.ok(!/0f7a52|0b6444|07452f/i.test(ON.tema.fundo), "sem o verde do Offline");
   assert.equal(ON.tema.aviso, "#1a56b0");
-  assert.equal(ON.soAgora, true);
+  assert.ok(!ON.soAgora && ON.pagamentoAgora && !ON.soPix, "as duas opções: pagar agora ou pagar depois");
+  assert.equal(ON.pagarAte, null, "o prazo do pagar depois ainda não foi definido: não herda o do Offline");
+  assert.ok(!/28 de dezembro|28\/12/.test(`${ON.textoDepois} ${ON.sucessoDepois} ${ON.avisos.join(" ")}`), "nenhum texto do ONLINE repete o prazo do Offline");
+  assert.match(ON.textoDepois, /prazo de pagamento será informado em breve/);
   assert.equal(ON.deadline.getTime(), FIM);
   assert.equal(ON.pedidosAte, "07/01");
   assert.ok(ON.avisos.some(a => /8 de janeiro/.test(a)), "avisa a data da compra");
