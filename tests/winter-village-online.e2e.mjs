@@ -56,7 +56,6 @@ const texto = async page => (await page.locator("body").innerText()).replace(/\s
 
 const fmt = n => "R$" + String(n) + ",00";
 const card = (page, n) => page.locator("div").filter({ has: page.getByText(n, { exact: true }) }).filter({ has: page.getByLabel("aumentar") }).last();
-const NOVOS = ITENS.filter(p => p.etiqueta === "PREÇO EM BREVE");
 
 // ── 20/12 12:00: aberto ──
 {
@@ -77,17 +76,19 @@ const NOVOS = ITENS.filter(p => p.etiqueta === "PREÇO EM BREVE");
   for (const nome of ["SKZOO Plush Giant Ver.", "Silver Pin Badge Set by I.N", "Soon-Doong-Dori Cutlery by Lee Know", "BbokAri Plush Shoes by Felix", "SKZOO Secret Clicker Keyring", "SKZOO Reusable Bag"]) ok(corpo.includes(nome), "produto na tela: " + nome);
   ok(!corpo.includes("Reusable Bag M") && !corpo.includes("Reusable Bag XL"), "a bolsa é um item só (M e XL como tamanho)");
   ok(corpo.includes(fmt(606)) && corpo.includes(fmt(45)) && corpo.includes(fmt(105)) && corpo.includes("a partir de " + fmt(84)), "preços em R$ iguais aos do Offline (Giant 606, Roll Sticker 45, Ornament 105, bolsa a partir de 84)");
-  ok(await page.getByText("PREÇO EM BREVE", { exact: true }).count() === 13, "13 itens novos com a etiqueta 'PREÇO EM BREVE'");
+  ok(await page.getByText("preço em breve", { exact: true }).count() === 13 + 1 /* + o destaque no aviso */ && await page.getByText("AINDA NÃO DÁ PARA PEDIR", { exact: true }).count() === 11, "13 itens novos mostram 'preço em breve'; os 11 de opção única têm a pastilha 'AINDA NÃO DÁ PARA PEDIR' (os 2 com membros mostram na janela do membro)");
   ok(await page.getByText("INDISPONÍVEL PARA COMPRA", { exact: true }).count() === 1, "o Rechargeable Handwarmer tem a etiqueta 'INDISPONÍVEL PARA COMPRA'");
   ok(await page.getByRole("button", { name: "Pagar agora" }).isVisible() && await page.getByRole("button", { name: "Pagar depois" }).isVisible() && await page.getByRole("button", { name: "PIX" }).isVisible() && await page.getByRole("button", { name: "Cartão" }).isVisible(), "pagamento: 'Pagar agora' (PIX e Cartão) e 'Pagar depois'");
   if (TELAS) { await page.screenshot({ path: TELAS + "/wvo-celular-topo.png" }); await page.getByText("SKZOO Plush Giant Ver.", { exact: true }).scrollIntoViewIfNeeded(); await page.evaluate(() => window.scrollBy(0, -140)); await page.waitForTimeout(300); await page.screenshot({ path: TELAS + "/wvo-celular-produtos.png" }); await page.getByText("Long Sleeve", { exact: true }).scrollIntoViewIfNeeded(); await page.evaluate(() => window.scrollBy(0, -140)); await page.waitForTimeout(300); await page.screenshot({ path: TELAS + "/wvo-celular-sem-preco.png" }); }
 
   // item novo sem preço: aparece com "preço em breve", mas não dá para pedir
   const ls = card(page, "Long Sleeve");
-  ok(/preço em breve/i.test(await ls.innerText()) && /ainda não dá para pedir/.test(await ls.innerText()) && await ls.getByLabel("aumentar").isDisabled(), "item novo (Long Sleeve): 'preço em breve', aviso vermelho e botão + desligado");
+  ok(/preço em breve/i.test(await ls.innerText()) && /AINDA NÃO DÁ PARA PEDIR/.test(await ls.innerText()) && await ls.getByLabel("aumentar").isDisabled(), "item novo (Long Sleeve): 'preço em breve', pastilha de aviso e botão + desligado");
   // Handwarmer: indisponível, os 8 membros travados
   const hand = page.locator("div").filter({ has: page.getByText("SKZOO Rechargeable Handwarmer", { exact: true }) }).filter({ has: page.getByRole("button", { name: /ESCOLHER MEMBRO/ }) }).last();
+  if (TELAS) { await hand.scrollIntoViewIfNeeded(); await page.waitForTimeout(300); await page.screenshot({ path: TELAS + "/wvo-celular-handwarmer.png" }); }
   await hand.getByRole("button", { name: /ESCOLHER MEMBRO/ }).click(); await page.waitForTimeout(300);
+  if (TELAS) await page.screenshot({ path: TELAS + "/wvo-celular-handwarmer-janela.png" });
   const janela = await texto(page);
   const linhas = [];
   for (const m of ["Wolf Chan", "Leebit", "DWAEKKI", "Jiniret", "HAN QUOKKA", "BbokAri", "PuppyM", "FoxI.Ny"]) { const r = page.locator("div").filter({ has: page.getByText(m, { exact: true }) }).filter({ has: page.getByLabel("aumentar") }).last(); linhas.push(/INDISPONÍVEL PARA COMPRA/.test(await r.innerText()) && await r.getByLabel("aumentar").isDisabled()); }
