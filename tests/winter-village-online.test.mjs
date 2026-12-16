@@ -50,7 +50,8 @@ test("Winter Village Online: os 34 itens da dona; 21 com o preço do Offline e 1
   for (const nome of SEM_PRECO) {
     const p = ITENS.find(x => x.nome === nome);
     assert.ok(p.opcoes.every(o => o.preco === null && o.trava), `${nome}: sem preço e travado`);
-    assert.equal(p.etiqueta, "PREÇO EM BREVE");
+    assert.ok(!p.etiqueta, `${nome}: sem etiqueta (o "preço em breve" já aparece no lugar do preço)`);
+    assert.ok(p.opcoes.every(o => o.trava === "AINDA NÃO DÁ PARA PEDIR"));
   }
   assert.ok(ITENS.every(p => p.opcoes.every(o => !o.ate)), "não há mais janela de venda por item (nada de leva 1 e 2)");
 });

@@ -15,17 +15,16 @@ const PERSONAGENS = ["Wolf Chan", "Leebit", "DWAEKKI", "Jiniret", "HAN QUOKKA", 
 
 // o id da opção vai gravado no pedido: não mudar depois que o formulário abrir
 const slug = t => t.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-const SEM_PRECO = "PREÇO EM BREVE · ainda não dá para pedir";
+const SEM_PRECO = "AINDA NÃO DÁ PARA PEDIR";   // o preço já aparece como "preço em breve" logo acima
 const INDISPONIVEL = "INDISPONÍVEL PARA COMPRA";
 // preco: número (R$) ou null (ainda sem preço: o item aparece, mas a opção fica travada até a dona definir o preço)
 const produto = (n, nome, foto, preco, rotulos, extra = {}) => {
   const indisponivel = !!extra.indisponivel;
   const { indisponivel: _i, ...resto } = extra;
   const lista = (Array.isArray(rotulos[0]) ? rotulos : rotulos.map(l => [l, preco])).map(([label, p]) => [label, p ?? null]);
-  const semPreco = lista.every(([, p]) => p == null);
   return {
     id: `wo${n}`, nome, foto, ...resto,
-    ...(indisponivel ? { etiqueta: INDISPONIVEL, etiquetaVermelha: true } : semPreco ? { etiqueta: "PREÇO EM BREVE" } : {}),
+    ...(indisponivel ? { etiqueta: INDISPONIVEL, etiquetaVermelha: true } : {}),
     opcoes: lista.map(([label, p]) => ({
       id: `wo${n}-${slug(label)}`, label, preco: p,
       ...(indisponivel ? { trava: INDISPONIVEL } : p == null ? { trava: SEM_PRECO } : {}),
