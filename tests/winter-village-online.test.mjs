@@ -18,11 +18,11 @@ const COM_PRECO = {
   "SKZOO Mug": 243, "SKZOO Tissue Cover": 124, "SKZOO Laptop Pouch": 238, "SKZOO Face Pouch": 179, "SKZOO Pajama Robe": 556,
   "SKZOO Reusable Bag": [84, 94], "SKZOO Desktop Figure": 124, "SKZOO T-Shirt": 248, "SKZOO Music Box": 606,
 };
-// os 13 itens que não existem no Offline: preços enviados pela dona em 16/12
+// os 13 itens que não existem no Offline: preços enviados pela dona em 16/12 e AJUSTADOS por ela no mesmo dia (valem os desta lista)
 const NOVOS = {
-  "SKZOO Glasses Case": 132, "SKZOO Secret Clicker Keyring": 80, "Secret Acrylic Keyring": 64, "SKZOO Plush Dancing Ver.": 227, "Long Sleeve": 306, "Long Sleeve by Bang Chan": 290,
-  "Soon-Doong-Dori Cutlery by Lee Know": 206, "DWAEKKI Silver Bracelet by Changbin": 396, "Metal Keyring by Hyunjin": 185, "HAN QUOKKA Plush Lying Ver. by HAN": 417,
-  "Silver Pin Badge Set by I.N": 475, "PuppyM Plush Back Clip by Seungmin": 190, "BbokAri Plush Shoes by Felix": 306,
+  "SKZOO Glasses Case": 130, "SKZOO Secret Clicker Keyring": 80, "Secret Acrylic Keyring": 64, "SKZOO Plush Dancing Ver.": 225, "Long Sleeve": 295, "Long Sleeve by Bang Chan": 275,
+  "Soon-Doong-Dori Cutlery by Lee Know": 195, "DWAEKKI Silver Bracelet by Changbin": 365, "Metal Keyring by Hyunjin": 180, "HAN QUOKKA Plush Lying Ver. by HAN": 390,
+  "Silver Pin Badge Set by I.N": 430, "PuppyM Plush Back Clip by Seungmin": 175, "BbokAri Plush Shoes by Felix": 285,
 };
 const FIM = new Date("2027-01-07T23:59:59-03:00").getTime();
 
