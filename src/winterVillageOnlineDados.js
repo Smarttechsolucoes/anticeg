@@ -90,14 +90,18 @@ export const WINTER_VILLAGE_ONLINE_CFG = {
   pob: null,                     // a POB OFFLINE é só da compra presencial
   // todos os itens são comprados no dia 8 de janeiro: o formulário fecha na véspera (7/01, fim do dia, horário de Brasília)
   deadline: new Date("2027-01-07T23:59:59-03:00"), pedidosAte: "07/01",
-  soAgora: true,                 // sem "pagar depois": o pedido já vai com o pagamento (PIX ou cartão com comprovante)
+  // duas opções de pagamento (herdadas do Offline: pagamentoAgora): pagar agora (PIX ou cartão, com comprovante) ou pagar depois.
+  // Prazo do "pagar depois" (decisão da dona, 16/12): junto com o fechamento do formulário, 7 de janeiro (não herdar o 28 de dezembro do Offline).
+  pagarAte: "7 de janeiro",
+  textoDepois: "Seu pedido será registrado sem pagamento agora. O prazo de pagamento é até **7 de janeiro**, junto com o fechamento do formulário.",
+  sucessoDepois: "Avisaremos como pagar. O pagamento precisa ser feito até 7 de janeiro.",
   avisos: [
     "Compra **ONLINE** do Winter Village Pop-up.",
     "Todos os itens serão comprados no dia **8 de janeiro**.",
     "Forms aberto até o dia **7 de janeiro**.",
     "Os itens com **preço em breve** ainda não podem ser pedidos: eles são liberados quando o preço for definido.",
     "Os itens **Secret** são aleatórios: não dá para escolher o design.",
-    "**Pagamento imediato**: o pedido é feito já com o pagamento (PIX ou cartão, com comprovante).",
+    "**Pagamento:** você pode pagar **agora** (PIX ou cartão, com comprovante) ou **depois** (até **7 de janeiro**, junto com o fechamento do formulário).",
   ],
 };
 

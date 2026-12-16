@@ -28358,7 +28358,7 @@ function PrevendaTab({ user }) {
       subtitulo: "SKZ x SKZOO Pop-up Store  ·  compra online",
       url: "/na-coreia/winter-village-online",
       img: fotoWv("card.jpg"),
-      tags: ["Pedidos até 07/01", "Compra em 8 de janeiro", "Pagamento imediato", "ONLINE"],
+      tags: ["Pedidos até 07/01", "Compra em 8 de janeiro", "Pagar agora ou depois", "ONLINE"],
       info: `${WINTER_VILLAGE_ONLINE_PRODUTOS.length} itens · de R$ ${WINTER_VILLAGE_ONLINE_FAIXA.min} a R$ ${WINTER_VILLAGE_ONLINE_FAIXA.max} · itens novos com preço em breve`,
     },
     {
