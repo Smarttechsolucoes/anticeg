@@ -7,6 +7,7 @@ import { chromium } from "playwright";
 import { createServer } from "vite";
 
 process.env.VITE_JOINERS_AUTH = "true";
+process.env.VITE_MERCARI_TESTE_ABERTO = "true";   // o pedido do set é gravado pelo formulário da caixinha: aqui ele precisa estar aberto
 const FOTOS = process.argv[2] || "";
 let falhas = 0; const ok = (c, m) => { console.log((c ? "OK    " : "FALHA ") + m); if (!c) falhas++; };
 const PORTA = 5199, REF = "ghjfsmwwcfpfvrouyrka", UID = "00000000-0000-0000-0000-000000000007";

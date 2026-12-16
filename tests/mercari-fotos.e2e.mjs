@@ -5,6 +5,7 @@ import { chromium } from "playwright";
 import { createServer } from "vite";
 
 process.env.VITE_JOINERS_AUTH = "true";
+process.env.VITE_MERCARI_TESTE_ABERTO = "true";   // este teste envia pedidos de verdade (simulados): a caixinha precisa estar aberta
 const FOTOS = process.argv[2] || "";
 let falhas = 0; const ok = (c, m) => { console.log((c ? "OK    " : "FALHA ") + m); if (!c) falhas++; };
 const PORTA = 5199, REF = "ghjfsmwwcfpfvrouyrka", UID = "00000000-0000-0000-0000-000000000005";
