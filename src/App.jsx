@@ -24278,6 +24278,7 @@ const ESQUIRE_HAN_CFG = {
   titulo: "ESQUIRE", sub: "HAN", deadline: new Date("2026-12-20T23:59:59-03:00"), pedidosAte: "20/12/2026 às 23h59",
   preco: 70, capas: ESQUIRE_HAN_CAPAS,
   pagamentoImediato: true,   // sem "Pagar depois": o pedido já vai com o pagamento (PIX ou cartão com juros)
+  grupoWpp: "https://chat.whatsapp.com/EIsVZIvTU817HMwvN44nKz",   // botão "Entrar no grupo de atualizações" depois do pedido
   avisos: [
     <><strong>Alto risco de sold-out.</strong></>,
     <>Ao fechar a claim, seu pedido <strong>não poderá ser cancelado</strong>.</>,
