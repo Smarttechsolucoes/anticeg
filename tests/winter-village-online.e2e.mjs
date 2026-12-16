@@ -66,7 +66,7 @@ const NOVOS = ITENS.filter(p => p.etiqueta === "PREÇO EM BREVE");
   ok(await page.getByTestId("pob").count() === 0 && !/POB/.test(corpo), "sem a POB OFFLINE");
   const fundo = await page.evaluate(() => { const d = [...document.querySelectorAll("div[aria-hidden='true']")].find(e => /gradient/.test(getComputedStyle(e).backgroundImage)); return d ? getComputedStyle(d).backgroundImage : ""; });
   ok(/rgb\(47, 123, 224\)/.test(fundo) && !/rgb\(15, 122, 82\)/.test(fundo), "fundo azul (e não o verde do Offline)");
-  for (const a of ["Compra ONLINE do Winter Village Pop-up.", "Todos os itens serão comprados no dia 8 de janeiro", "Forms aberto até o dia 7 de janeiro", "preço em breve ainda não podem ser pedidos", "Os itens Secret são aleatórios", "pagar agora", "depois"])
+  for (const a of ["Compra ONLINE do Winter Village Pop-up.", "Todos os itens serão comprados no dia 8 de janeiro", "Forms aberto até o dia 7 de janeiro", "preço em breve ainda não podem ser pedidos", "Os itens Secret são aleatórios", "pagar agora", "até 7 de janeiro, junto com o fechamento do formulário"])
     ok(corpo.includes(a), "aviso na tela: " + a);
   ok(!/leva/i.test(corpo) && !/VENDA ATÉ|VENDA ENCERRADA/.test(corpo), "nada de leva 1 e 2 nem de janela de venda na tela");
   ok(/PEDIDOS ATÉ 07\/01/.test(corpo), "faixa 'PEDIDOS ATÉ 07/01'");
@@ -124,13 +124,13 @@ const NOVOS = ITENS.filter(p => p.etiqueta === "PREÇO EM BREVE");
   await card(page, "SKZOO Roll Sticker").getByLabel("aumentar").click(); await page.waitForTimeout(150);
   await page.getByRole("button", { name: "Pagar depois" }).click(); await page.waitForTimeout(200);
   const txt = await texto(page);
-  ok(/Seu pedido será registrado sem pagamento agora\. O prazo de pagamento será informado em breve\./.test(txt) && !/28 de dezembro/.test(txt), "pagar depois: o texto diz que o prazo será informado em breve (e não o 28 de dezembro do Offline)");
+  ok(/Seu pedido será registrado sem pagamento agora\. O prazo de pagamento é até 7 de janeiro, junto com o fechamento do formulário\./.test(txt) && !/28 de dezembro/.test(txt), "pagar depois: o texto diz até 7 de janeiro, junto com o fechamento (e não o 28 de dezembro do Offline)");
   await page.getByRole("button", { name: /CONFIRMAR PEDIDO/ }).click(); await page.waitForTimeout(1200);
   const e = reg.pedidos[0], d = e?.p_dados || {};
   ok(reg.pedidos.length === 1 && e.p_tabela === "pedidos_winter_village_online" && d.forma_pagamento === "depois" && d.status === "pendente" && d.valor_total === 45 && d.qtd_total === 1, "pedido: 1 Roll Sticker, R$45,00, pagar depois, pendente, na tabela do ONLINE");
   ok(reg.uploads.length === 0, "pagar depois: nenhum comprovante enviado");
   const fim = await texto(page);
-  ok(/Pedido registrado!/.test(fim) && /Avisaremos como pagar e qual é o prazo de pagamento\./.test(fim) && !/28 de dezembro/.test(fim), "tela de sucesso do pagar depois, sem prazo do Offline");
+  ok(/Pedido registrado!/.test(fim) && /Avisaremos como pagar\. O pagamento precisa ser feito até 7 de janeiro\./.test(fim) && !/28 de dezembro/.test(fim), "tela de sucesso do pagar depois: pagamento até 7 de janeiro");
   ok(!erros.length, "sem erro de página (pagar depois)" + (erros.length ? ": " + erros.join(" | ") : "")); await ctx.close();
 }
 

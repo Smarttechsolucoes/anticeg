@@ -83,9 +83,11 @@ test("Winter Village Online: fundo azul, sem POB OFFLINE, pagar agora ou depois,
   assert.ok(!/0f7a52|0b6444|07452f/i.test(ON.tema.fundo), "sem o verde do Offline");
   assert.equal(ON.tema.aviso, "#1a56b0");
   assert.ok(!ON.soAgora && ON.pagamentoAgora && !ON.soPix, "as duas opções: pagar agora ou pagar depois");
-  assert.equal(ON.pagarAte, null, "o prazo do pagar depois ainda não foi definido: não herda o do Offline");
+  assert.equal(ON.pagarAte, "7 de janeiro", "o prazo do pagar depois é o do fechamento do formulário (07/01), não o do Offline");
   assert.ok(!/28 de dezembro|28\/12/.test(`${ON.textoDepois} ${ON.sucessoDepois} ${ON.avisos.join(" ")}`), "nenhum texto do ONLINE repete o prazo do Offline");
-  assert.match(ON.textoDepois, /prazo de pagamento será informado em breve/);
+  assert.match(ON.textoDepois, /O prazo de pagamento é até \*\*7 de janeiro\*\*, junto com o fechamento do formulário\./);
+  assert.match(ON.sucessoDepois, /até 7 de janeiro/);
+  assert.ok(ON.avisos.some(a => /depois\*\* \(até \*\*7 de janeiro\*\*/.test(a)), "o aviso do formulário diz o prazo do pagar depois");
   assert.equal(ON.deadline.getTime(), FIM);
   assert.equal(ON.pedidosAte, "07/01");
   assert.ok(ON.avisos.some(a => /8 de janeiro/.test(a)), "avisa a data da compra");
