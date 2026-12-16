@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  ienesDoTexto, contaDosIenes, ienes, ABAS, podeEnviarGom, dataCurta, itemDoPedido, whatsappDoTexto, telefoneBonito, nomeDoAviso, podeAvisar, quemRecebe, avisoParaMim, mensagemDoAviso, linkDoWhatsapp, CHAVE_PEDIDO_DO_SET, centavosDoTexto, dividirIgual, linkDoMercari, conferirSet, filtrarSets, ofertaDoSet, situacaoDoSet, somaDasVagas, mensagemDoErro, reais, quandoFoi, listaDeSets, MEMBROS, ICONES,
+  ienesDoTexto, contaDosIenes, ienes, ABAS, podeEnviarGom, dataCurta, itemDoPedido, linkDoSet, idDoLinkDoSet, textoDeCompartilhar, whatsappDoTexto, telefoneBonito, nomeDoAviso, podeAvisar, quemRecebe, avisoParaMim, mensagemDoAviso, linkDoWhatsapp, CHAVE_PEDIDO_DO_SET, centavosDoTexto, dividirIgual, linkDoMercari, conferirSet, filtrarSets, ofertaDoSet, situacaoDoSet, somaDasVagas, mensagemDoErro, reais, quandoFoi, listaDeSets, MEMBROS, ICONES,
 } from "../src/antisetsDados.js";
 
 test("centavosDoTexto entende o jeito brasileiro de digitar", () => {
@@ -310,4 +310,21 @@ test("mensagens do envio e do aviso", () => {
   assert.match(mensagemDoErro({ message: "nome_invalido" }, "aviso"), /seu nome/);
   assert.match(mensagemDoErro({ message: "whatsapp_invalido" }, "aviso"), /DDD/);
   assert.match(mensagemDoErro({ message: "sem_claims" }, "aviso"), /Ninguém além de você/);
+});
+
+// ── compartilhar o set ──────────────────────────────────────────────────────────────────────────────────────────────────────
+test("linkDoSet e idDoLinkDoSet: o link abre o antiSETS já no set; só aceita id de verdade", () => {
+  const id = "3841a6e7-0000-4000-8000-000000000001";
+  assert.equal(linkDoSet("https://anticeg.vercel.app", id), `https://anticeg.vercel.app/mercari/antisets?set=${id}`);
+  assert.equal(linkDoSet("https://anticeg.vercel.app/", id), `https://anticeg.vercel.app/mercari/antisets?set=${id}`, "sem barra dupla");
+  assert.equal(idDoLinkDoSet(`?set=${id}`), id);
+  assert.equal(idDoLinkDoSet(`?x=1&set=${id.toUpperCase()}`), id, "ignora maiúsculas e outros parâmetros");
+  for (const ruim of ["", "?set=", "?set=abc", "?set=1 or 1=1", `?set=${id}x`, "?outra=1", null, undefined]) assert.equal(idDoLinkDoSet(ruim), null, String(ruim));
+});
+
+test("textoDeCompartilhar: nome, quantas vagas faltam e o preço", () => {
+  const dif = set("x", "  HOP ·  Soundwave ", oito([1, 2])); dif.vagas[2].valor = 5000;
+  assert.equal(textoDeCompartilhar(dif), "Set “HOP · Soundwave” no antiSETS · faltam 2 vagas · a partir de R$ 40,00");
+  assert.equal(textoDeCompartilhar(set("y", "Um só", oito([3]))), "Set “Um só” no antiSETS · falta 1 vaga · R$ 40,00 cada vaga");
+  assert.ok(!textoDeCompartilhar(dif).includes("\u00a0"), "sem espaço não separável");
 });

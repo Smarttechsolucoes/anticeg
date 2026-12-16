@@ -4,7 +4,7 @@ import "./NaCoreia.css";
 import "./AntiSets.css";
 import {
   MEMBROS, TEMAS, LIMITES, ABAS, temaDo, reais, ienes, dividirIgual, centavosDoTexto, conferirSet, filtrarSets, ofertaDoSet, situacaoDoSet, somaDasVagas,
-  vagasLivres, vagasReservadas, icone, ehOT8, mensagemDoErro, listaDeSets, linkDoMercari, podeEnviarGom, dataCurta, CHAVE_PEDIDO_DO_SET, CAMINHO_MERCARI,
+  vagasLivres, vagasReservadas, icone, ehOT8, mensagemDoErro, listaDeSets, linkDoMercari, podeEnviarGom, dataCurta, CHAVE_PEDIDO_DO_SET, CAMINHO_MERCARI, linkDoSet, idDoLinkDoSet, textoDeCompartilhar,
   whatsappDoTexto, telefoneBonito, nomeDoAviso, podeAvisar, quemRecebe, avisoParaMim, mensagemDoAviso, linkDoWhatsapp,
 } from "./antisetsDados.js";
 import { CAMBIO_IENES_POR_REAL, baixarFotoDoAnuncio } from "./mercariPuro.js";
@@ -67,13 +67,37 @@ function Arte({ s }) {
   );
 }
 
+// A foto em tamanho grande, por cima de tudo (dialog nativo: Esc ou um toque em qualquer lugar fecha).
+function FotoAmpliada({ s, onFechar }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return undefined;
+    if (!d.open) d.showModal();
+    return () => { if (d.open) d.close(); };
+  }, []);
+  return (
+    <dialog ref={ref} className="as-ampliada" aria-label={`Foto ampliada: ${s.nome}`} data-testid="as-foto-ampliada"
+      onCancel={e => { e.preventDefault(); onFechar(); }} onClick={onFechar}>
+      <img src={urlDaFoto(s.foto)} alt={`Foto do anúncio: ${s.nome}`} data-testid="as-foto-grande" />
+      <button type="button" className="as-x" onClick={onFechar} aria-label="Fechar a foto" data-testid="as-foto-fechar">✕</button>
+    </dialog>
+  );
+}
+
 // Foto do anúncio (capa do card). Sem foto (set antigo) ou se a imagem não abrir, entra a arte com os 8 quadradinhos.
+// Tocar na foto amplia (tamanho grande, sem cortar) para ver melhor.
 function Capa({ s, grande = false }) {
   const [quebrou, setQuebrou] = useState(false);
+  const [ampliada, setAmpliada] = useState(false);
   if (!s.foto || quebrou) return grande ? null : <Arte s={s} />;
   return (
     <div className={`as-capa${grande ? " grande" : ""}`}>
-      <img src={urlDaFoto(s.foto)} alt={`Foto do anúncio: ${s.nome}`} loading="lazy" decoding="async" onError={() => setQuebrou(true)} data-testid="as-foto" />
+      <button type="button" className="as-capa-btn" onClick={() => setAmpliada(true)} aria-label={`Ampliar a foto de “${s.nome}”`} data-testid="as-foto-ampliar">
+        <img src={urlDaFoto(s.foto)} alt={`Foto do anúncio: ${s.nome}`} loading="lazy" decoding="async" onError={() => setQuebrou(true)} data-testid="as-foto" />
+        <span className="as-lupa" aria-hidden="true">⤢</span>
+      </button>
+      {ampliada && <FotoAmpliada s={s} onFechar={() => setAmpliada(false)} />}
     </div>
   );
 }
@@ -120,6 +144,7 @@ function DetalheDoSet({ s, ehAdmin, perfil, onFechar, onAtualizar, onEditar, onA
   const [nomeAviso, setNomeAviso] = useState("");
   const [foneAviso, setFoneAviso] = useState("");
   const [salvandoAviso, setSalvandoAviso] = useState(false);
+  const [copiado, setCopiado] = useState(false);            // "link copiado" (quando o aparelho não tem o compartilhar nativo)
   const [enviando, setEnviando] = useState(false);
   const [msg, setMsg] = useState(null);
   const [feito, setFeito] = useState(null);
@@ -164,6 +189,17 @@ function DetalheDoSet({ s, ehAdmin, perfil, onFechar, onAtualizar, onEditar, onA
   function fazerPedido() {
     try { sessionStorage.setItem(CHAVE_PEDIDO_DO_SET, s.id); } catch { setMsg("Seu navegador não deixou abrir o formulário do pedido. Libere o armazenamento do site e tente de novo."); return; }
     window.location.href = CAMINHO_MERCARI;
+  }
+
+  // Divulgar o set: no celular abre o compartilhar do aparelho; no computador copia o texto + link. O link abre o antiSETS já neste set.
+  async function compartilhar() {
+    const url = linkDoSet(window.location.origin, s.id), text = textoDeCompartilhar(s);
+    setMsg(null); setCopiado(false);
+    if (navigator.share) {
+      try { await navigator.share({ title: s.nome, text, url }); return; } catch (e) { if (e?.name === "AbortError") return; }
+    }
+    try { await navigator.clipboard.writeText(`${text}\n${url}`); setCopiado(true); }
+    catch { setMsg(`Não consegui copiar sozinho. Copie o link: ${url}`); }
   }
 
   function abrirAviso() {
@@ -291,12 +327,16 @@ function DetalheDoSet({ s, ehAdmin, perfil, onFechar, onAtualizar, onEditar, onA
               {enviando ? "Reservando…" : marcadas.length ? `Confirmar claim · ${reais(somaDasVagas(s, marcadas))}` : "Selecione uma vaga"}
             </button>
           )}
-          <div aria-live="polite">{msg && <p className="as-erro" role="alert" data-testid="as-msg">{msg}</p>}</div>
+          <div aria-live="polite">
+            {msg && <p className="as-erro" role="alert" data-testid="as-msg">{msg}</p>}
+            {copiado && <p className="as-aviso-set" data-testid="as-copiado">Link copiado! Cole onde quiser ☆</p>}
+          </div>
 
           {(s.meu || ehAdmin) && (
             <div className="as-dono" data-testid="as-dono">
               <div className="as-kicker">{s.meu && ehAdmin ? "Responsável e GOM" : s.meu ? "Você é a responsável por este set" : "Moderação"}</div>
               <div className="as-dono-btns">
+                {(s.meu || ehAdmin) && aberto && <button type="button" className="as-btn" onClick={compartilhar} data-testid="as-compartilhar">Compartilhar set</button>}
                 {s.meu && aberto && <button type="button" className="as-btn" onClick={() => onEditar(s)} data-testid="as-editar">Editar set</button>}
                 {s.meu && !quemMora(s) && !s.enviado_gom_em && s.status !== "cancelado" && <button type="button" className="as-btn perigo" onClick={cancelar} data-testid="as-cancelar">Cancelar set</button>}
                 {ehAdmin && s.status === "completo" && s.enviado_gom_em && <button type="button" className="as-btn" onClick={devolver} data-testid="as-devolver">Devolver ao responsável</button>}
@@ -527,13 +567,21 @@ export function AntiSetsPage({ cabecalho, ehAdmin = false, perfil = null }) {
   const [aviso, setAviso] = useState(null);
   const pedido = useRef(0);
   const jaCarregou = useRef(false);
+  const linkTratado = useRef(false);   // o ?set= da barra de endereço vale só na primeira carga
 
   function carregar(silencioso = false) {
     const n = ++pedido.current;   // só vale a resposta mais recente (a antiga não sobrescreve a nova)
     return supabase.rpc("antisets_mural").then(({ data, error }) => {
       if (n !== pedido.current) return;
       if (error) { if (!silencioso || !jaCarregou.current) setErroMural(true); }
-      else { jaCarregou.current = true; setSets(listaDeSets(data)); setErroMural(false); }
+      else {
+        jaCarregou.current = true; const lista = listaDeSets(data); setSets(lista); setErroMural(false);
+        if (!linkTratado.current) {   // veio de um link compartilhado: abre o set (ou explica que ele não está mais no mural)
+          linkTratado.current = true;
+          const id = idDoLinkDoSet(window.location.search);
+          if (id) { if (lista.some(x => x.id === id)) setAberto(id); else setAviso({ tipo: "erro", txt: "Esse set não está mais no mural (foi encerrado ou cancelado)." }); }
+        }
+      }
       setCarregando(false);
     });
   }

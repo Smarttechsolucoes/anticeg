@@ -50,6 +50,15 @@
 .as-capa img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .as-capa.grande { height: auto; margin: 12px 0 0; border: 1px solid rgba(245,240,232,.12); border-radius: 12px; }
 .as-capa.grande img { height: auto; max-height: 260px; object-fit: contain; }
+.as-capa { position: relative; }
+.as-capa-btn { display: block; position: relative; width: 100%; height: 100%; padding: 0; background: none; border: 0; cursor: zoom-in; color: inherit; }
+.as-capa-btn:focus-visible { outline: 2px solid var(--verde); outline-offset: -3px; }
+.as-lupa { position: absolute; right: 8px; bottom: 8px; display: grid; place-content: center; width: 30px; height: 30px; font-size: 16px; color: var(--offwhite); background: rgba(13,13,13,.72); border: 1px solid rgba(245,240,232,.35); border-radius: 50%; pointer-events: none; }
+.as-ampliada:not([open]) { display: none; }
+.as-ampliada { position: fixed; inset: 0; margin: auto; width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; padding: 0; display: grid; place-items: center; background: rgba(0,0,0,.92); border: 0; cursor: zoom-out; }
+.as-ampliada::backdrop { background: rgba(0,0,0,.92); }
+.as-ampliada img { display: block; width: min(96vw, 1200px); height: auto; max-height: 92dvh; object-fit: contain; border-radius: 6px; }
+.as-ampliada .as-x { position: fixed; top: 14px; right: 14px; }
 .as-preco-set { font-family: 'DM Mono', monospace; font-size: 11px; line-height: 1.4; color: rgba(245,240,232,.6); }
 .as-coracao { position: absolute; top: 10px; right: 10px; width: 38px; height: 38px; font-size: 20px; line-height: 1; color: var(--lilas); background: #0D0D0D; border: 1px solid rgba(245,240,232,.25); border-radius: 50%; cursor: pointer; }
 .as-coracao.on { color: #ff6b9e; border-color: #ff6b9e; }

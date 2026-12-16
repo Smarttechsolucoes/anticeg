@@ -102,6 +102,22 @@ export function dataCurta(iso) {
   return Number.isNaN(d.getTime()) ? "" : d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 }
 
+// ── Compartilhar o set (a responsável divulga o link para juntar as vagas) ─────────────────────────────────────────────────────
+/** Link direto: abre o antiSETS já com o set aberto (quem não tem conta ativa entra e volta para o set). */
+export const linkDoSet = (origem, id) => `${String(origem || "").replace(/\/$/, "")}${ANTISETS_CAMINHO}?set=${encodeURIComponent(id)}`;
+/** "?set=<id>" da barra de endereço → o id (só se parecer um id de set de verdade), ou null. */
+export function idDoLinkDoSet(busca) {
+  const v = new URLSearchParams(String(busca || "")).get("set") || "";
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v) ? v.toLowerCase() : null;
+}
+/** Texto que acompanha o link: "Set “X” no antiSETS · faltam 2 vagas · a partir de R$ 40,00". */
+export function textoDeCompartilhar(s) {
+  const n = vagasLivres(s).length;
+  const oferta = ofertaDoSet(s);
+  const preco = oferta.startsWith("Desde ") ? `a partir de ${oferta.slice(6)}` : `${oferta} cada vaga`;
+  return `Set “${limparNome(s.nome)}” no antiSETS · ${n === 1 ? "falta 1 vaga" : `faltam ${n} vagas`} · ${preco}`.replace(/\u00a0/g, " ");
+}
+
 // ── Pedido pelo formulário padrão da Caixinha Mercari (/mercari) ──────────────────────────────────────────────────────────────
 /** O antiSETS guarda aqui (sessionStorage) SÓ o id do set; o formulário do Mercari busca o resto no banco e confere se o set é da pessoa. */
 export const CHAVE_PEDIDO_DO_SET = "anticeg_antiset_pedido";
