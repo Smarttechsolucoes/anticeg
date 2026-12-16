@@ -20,15 +20,16 @@ export default function WinterVillageAbas({ pixKey, abaInicial }) {
   };
   const agora = new Date();
   const topo = (
-    <div role="tablist" aria-label="Modalidade de compra" style={{ display: "flex", gap: 8, width: "100%" }}>
+    <div role="tablist" aria-label="Modalidade de compra" style={{ display: "flex", gap: 6, width: "100%" }}>
       {WINTER_VILLAGE_ABAS.map(a => {
         const ativa = a.id === aba;
         return (
           <button key={a.id} type="button" role="tab" aria-selected={ativa} data-aba={a.id} onClick={() => escolher(a)}
-            style={{ flex: 1, minHeight: 52, padding: "8px 6px", borderRadius: 10, cursor: "pointer", textAlign: "center", fontFamily: mono, lineHeight: 1.3,
+            style={{ flex: 1, minWidth: 0, minHeight: 58, padding: "8px 4px", borderRadius: 10, cursor: "pointer", textAlign: "center", fontFamily: mono, lineHeight: 1.3,
               border: `2px solid ${ativa ? "#fff" : "rgba(255,255,255,.35)"}`, background: ativa ? "#fff" : "rgba(0,0,0,.3)", color: ativa ? a.cor : "rgba(255,255,255,.92)" }}>
-            <div style={{ fontSize: 14, fontWeight: 700, letterSpacing: "2px" }}>{a.rotulo}</div>
-            <div style={{ fontSize: 10, marginTop: 2, opacity: ativa ? .8 : .85 }}>{a.sub} · {abaFechada(a, agora) ? "encerrado" : `até ${a.cfg.pedidosAte}`}</div>
+            <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: "1px" }}>{a.rotulo}</div>
+            <div style={{ fontSize: 9, marginTop: 2, opacity: ativa ? .8 : .85 }}>{a.sub}</div>
+            <div style={{ fontSize: 9, opacity: ativa ? .8 : .85 }}>{abaFechada(a, agora) ? "encerrado" : a.cfg.pedidosAte ? `até ${a.cfg.pedidosAte}` : "aberto"}</div>
           </button>
         );
       })}
