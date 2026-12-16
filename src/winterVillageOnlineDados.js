@@ -1,8 +1,8 @@
 // ── Formulário Winter Village Pop-up ONLINE (/na-coreia/winter-village-online) ───────────────────────────
 // SKZ x SKZOO POP-UP STORE · RUN IT & STAY in Winter Village, loja online. Catálogo (34 itens) enviado pela dona em 16/12/2026.
 // Regras da dona (16/12): TODOS os itens serão comprados no dia 8 de janeiro (não há leva 1 e 2); os preços em R$ são os mesmos
-// do formulário do Offline (ver PRECOS_REAIS); os itens que não existem no Offline ficam SEM PREÇO por enquanto (aparecem, mas
-// ainda não dá para pedir: opção.trava); o Rechargeable Handwarmer fica com a etiqueta "INDISPONÍVEL PARA COMPRA".
+// do formulário do Offline; os 13 itens que não existem no Offline ganharam preço em 16/12 (mandados por ela); o Rechargeable Handwarmer
+// fica com a etiqueta "INDISPONÍVEL PARA COMPRA" (opção.trava: aparece, mas não dá para pedir). Preço null = "preço em breve" + opção travada.
 // Fotos reduzidas (1000x1000) em public/winter-village-online/, baixadas dos links da dona (os links originais são temporários).
 // Usa o mesmo formulário e o mesmo painel dos outros forms de loja (SmolMerchFormPage / AdminSmolMerch).
 import { WINTER_VILLAGE_CFG, fotoWv } from "./winterVillageDados.js";
@@ -63,20 +63,20 @@ export const WINTER_VILLAGE_ONLINE_PRODUTOS = [
   produto("20", "SKZOO T-Shirt", "t-shirt.jpg", 248, PERSONAGENS, { ...personagem, avisos: ["Tamanho único: peito 58 cm · manga 48 cm · comprimento 74 cm."] }),
   produto("21", "SKZOO Music Box", "music-box.jpg", 606, UNIDADE, { avisos: [FOTOCARD, "Caixa de música 10 x 15 cm."] }),
 
-  // ── itens novos (não existem no Offline): SEM PREÇO por enquanto; a dona vai definir ──
-  produto("22", "SKZOO Glasses Case", "glasses-case.jpg", null, [...PERSONAGENS, "Paninho"], { ...personagem, avisos: ["Medidas: 16 x 6,5 a 9,6 cm (varia por personagem); Paninho 15 x 15 cm."] }),
-  produto("23", "SKZOO Secret Clicker Keyring", "secret-clicker-keyring.jpg", null, ALEATORIO, { avisos: ["Secret: aleatório (1 de 8).", "Medidas: 4,6 a 5,1 x 6 a 7,3 cm (varia por personagem)."] }),
-  produto("24", "Secret Acrylic Keyring", "secret-acrylic-keyring.jpg", null, ALEATORIO, { avisos: ["Secret: aleatório.", "Chaveiro 5 x 11 cm · conector 2 x 1,4 cm."] }),
-  produto("25", "SKZOO Plush Dancing Ver.", "plush-dancing.jpg", null, PERSONAGENS, { ...personagem, avisos: ["Medidas: 20 x 26 a 34 cm (varia por personagem)."] }),
-  produto("26", "Long Sleeve", "long-sleeve.jpg", null, UNIDADE, { avisos: ["Tamanho único: ombro 49,5 cm · peito 56,5 cm · manga 58 cm · comprimento 69,5 cm."] }),
-  produto("27", "Long Sleeve by Bang Chan", "long-sleeve-bang-chan.jpg", null, UNIDADE, { avisos: [FOTOCARD, "Tamanho único: ombro 47,5 cm · peito 56,5 cm · manga 58 cm · comprimento 53 cm."] }),
-  produto("28", "Soon-Doong-Dori Cutlery by Lee Know", "cutlery-lee-know.jpg", null, UNIDADE, { avisos: [FOTOCARD, "Colher 4 x 19,5 x 2,3 cm · garfo 2,4 x 19,4 x 2,8 cm · faca 2,2 x 19,1 x 2,3 cm."] }),
-  produto("29", "DWAEKKI Silver Bracelet by Changbin", "dwaekki-silver-bracelet.jpg", null, UNIDADE, { avisos: [FOTOCARD, "Pulseira 20,5 cm."] }),
-  produto("30", "Metal Keyring by Hyunjin", "metal-keyring-hyunjin.jpg", null, UNIDADE, { avisos: [FOTOCARD, "Chaveiro 2 x 3,5 cm."] }),
-  produto("31", "HAN QUOKKA Plush Lying Ver. by HAN", "han-quokka-plush-lying.jpg", null, UNIDADE, { avisos: [FOTOCARD, "Pelúcia 32 x 52 cm."] }),
-  produto("32", "Silver Pin Badge Set by I.N", "silver-pin-badge-in.jpg", null, UNIDADE, { avisos: [FOTOCARD, "Pin 0,8 x 1,3 cm."] }),
-  produto("33", "PuppyM Plush Back Clip by Seungmin", "plush-back-clip-seungmin.jpg", null, UNIDADE, { avisos: [FOTOCARD, "Clip de pelúcia 9 x 10 cm."] }),
-  produto("34", "BbokAri Plush Shoes by Felix", "plush-shoes-felix.jpg", null, UNIDADE, { avisos: [FOTOCARD, "Tamanho único (230 a 260 mm)."] }),
+  // ── itens que não existem no Offline: preços enviados pela dona em 16/12 ──
+  produto("22", "SKZOO Glasses Case", "glasses-case.jpg", 132, [...PERSONAGENS, "Paninho"], { ...personagem, avisos: ["Medidas: 16 x 6,5 a 9,6 cm (varia por personagem); Paninho 15 x 15 cm."] }),
+  produto("23", "SKZOO Secret Clicker Keyring", "secret-clicker-keyring.jpg", 80, ALEATORIO, { avisos: ["Secret: aleatório (1 de 8).", "Medidas: 4,6 a 5,1 x 6 a 7,3 cm (varia por personagem)."] }),
+  produto("24", "Secret Acrylic Keyring", "secret-acrylic-keyring.jpg", 64, ALEATORIO, { avisos: ["Secret: aleatório.", "Chaveiro 5 x 11 cm · conector 2 x 1,4 cm."] }),
+  produto("25", "SKZOO Plush Dancing Ver.", "plush-dancing.jpg", 227, PERSONAGENS, { ...personagem, avisos: ["Medidas: 20 x 26 a 34 cm (varia por personagem)."] }),
+  produto("26", "Long Sleeve", "long-sleeve.jpg", 306, UNIDADE, { avisos: ["Tamanho único: ombro 49,5 cm · peito 56,5 cm · manga 58 cm · comprimento 69,5 cm."] }),
+  produto("27", "Long Sleeve by Bang Chan", "long-sleeve-bang-chan.jpg", 290, UNIDADE, { avisos: [FOTOCARD, "Tamanho único: ombro 47,5 cm · peito 56,5 cm · manga 58 cm · comprimento 53 cm."] }),
+  produto("28", "Soon-Doong-Dori Cutlery by Lee Know", "cutlery-lee-know.jpg", 206, UNIDADE, { avisos: [FOTOCARD, "Colher 4 x 19,5 x 2,3 cm · garfo 2,4 x 19,4 x 2,8 cm · faca 2,2 x 19,1 x 2,3 cm."] }),
+  produto("29", "DWAEKKI Silver Bracelet by Changbin", "dwaekki-silver-bracelet.jpg", 396, UNIDADE, { avisos: [FOTOCARD, "Pulseira 20,5 cm."] }),
+  produto("30", "Metal Keyring by Hyunjin", "metal-keyring-hyunjin.jpg", 185, UNIDADE, { avisos: [FOTOCARD, "Chaveiro 2 x 3,5 cm."] }),
+  produto("31", "HAN QUOKKA Plush Lying Ver. by HAN", "han-quokka-plush-lying.jpg", 417, UNIDADE, { avisos: [FOTOCARD, "Pelúcia 32 x 52 cm."] }),
+  produto("32", "Silver Pin Badge Set by I.N", "silver-pin-badge-in.jpg", 475, UNIDADE, { avisos: [FOTOCARD, "Pin 0,8 x 1,3 cm."] }),
+  produto("33", "PuppyM Plush Back Clip by Seungmin", "plush-back-clip-seungmin.jpg", 190, UNIDADE, { avisos: [FOTOCARD, "Clip de pelúcia 9 x 10 cm."] }),
+  produto("34", "BbokAri Plush Shoes by Felix", "plush-shoes-felix.jpg", 306, UNIDADE, { avisos: [FOTOCARD, "Tamanho único (230 a 260 mm)."] }),
 ];
 
 export const WINTER_VILLAGE_ONLINE_CFG = {
@@ -99,7 +99,6 @@ export const WINTER_VILLAGE_ONLINE_CFG = {
     "Compra **ONLINE** do Winter Village Pop-up.",
     "Todos os itens serão comprados no dia **8 de janeiro**.",
     "Forms aberto até o dia **7 de janeiro**.",
-    "Os itens com **preço em breve** ainda não podem ser pedidos: eles são liberados quando o preço for definido.",
     "Os itens **Secret** são aleatórios: não dá para escolher o design.",
     "**Pagamento:** você pode pagar **agora** (PIX ou cartão, com comprovante) ou **depois** (até **7 de janeiro**, junto com o fechamento do formulário).",
     "O envio da **ONLINE** está previsto pela JYPE para **meados de abril** (JYP > WH).",

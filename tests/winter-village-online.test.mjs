@@ -1,4 +1,4 @@
-// Formulário WINTER VILLAGE POP-UP ONLINE (/na-coreia/winter-village-online): catálogo próprio de 34 itens (21 com o preço do Offline, 13 novos sem preço), compra em 8/01,
+// Formulário WINTER VILLAGE POP-UP ONLINE (/na-coreia/winter-village-online): catálogo próprio de 34 itens (21 com o preço do Offline, 13 com os preços que ela mandou), compra em 8/01,
 // fundo azul, sem POB OFFLINE, tabela própria. Só lê arquivos; não toca em nada.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -18,12 +18,12 @@ const COM_PRECO = {
   "SKZOO Mug": 243, "SKZOO Tissue Cover": 124, "SKZOO Laptop Pouch": 238, "SKZOO Face Pouch": 179, "SKZOO Pajama Robe": 556,
   "SKZOO Reusable Bag": [84, 94], "SKZOO Desktop Figure": 124, "SKZOO T-Shirt": 248, "SKZOO Music Box": 606,
 };
-// os 13 itens novos (não existem no Offline): ficam sem preço até a dona definir
-const SEM_PRECO = [
-  "SKZOO Glasses Case", "SKZOO Secret Clicker Keyring", "Secret Acrylic Keyring", "SKZOO Plush Dancing Ver.", "Long Sleeve", "Long Sleeve by Bang Chan",
-  "Soon-Doong-Dori Cutlery by Lee Know", "DWAEKKI Silver Bracelet by Changbin", "Metal Keyring by Hyunjin", "HAN QUOKKA Plush Lying Ver. by HAN",
-  "Silver Pin Badge Set by I.N", "PuppyM Plush Back Clip by Seungmin", "BbokAri Plush Shoes by Felix",
-];
+// os 13 itens que não existem no Offline: preços enviados pela dona em 16/12
+const NOVOS = {
+  "SKZOO Glasses Case": 132, "SKZOO Secret Clicker Keyring": 80, "Secret Acrylic Keyring": 64, "SKZOO Plush Dancing Ver.": 227, "Long Sleeve": 306, "Long Sleeve by Bang Chan": 290,
+  "Soon-Doong-Dori Cutlery by Lee Know": 206, "DWAEKKI Silver Bracelet by Changbin": 396, "Metal Keyring by Hyunjin": 185, "HAN QUOKKA Plush Lying Ver. by HAN": 417,
+  "Silver Pin Badge Set by I.N": 475, "PuppyM Plush Back Clip by Seungmin": 190, "BbokAri Plush Shoes by Felix": 306,
+};
 const FIM = new Date("2027-01-07T23:59:59-03:00").getTime();
 
 test("Winter Village Online: tabela, pasta e SQL próprios (não mistura com o Offline)", () => {
@@ -36,23 +36,20 @@ test("Winter Village Online: tabela, pasta e SQL próprios (não mistura com o O
   assert.ok(!/drop table|delete from|truncate/i.test(SQL), "não apaga nada");
 });
 
-test("Winter Village Online: os 34 itens da dona; 21 com o preço do Offline e 13 novos sem preço", () => {
+test("Winter Village Online: os 34 itens da dona, todos com preço (21 do Offline e 13 que ela mandou); só o Handwarmer fica travado", () => {
   assert.equal(ITENS.length, 34);
   assert.equal(new Set(ITENS.map(p => p.id)).size, 34, "ids dos produtos únicos");
   const opcoes = ITENS.flatMap(p => p.opcoes);
   assert.equal(new Set(opcoes.map(o => o.id)).size, opcoes.length, "ids das opções únicos (o id vai gravado no pedido)");
-  assert.deepEqual(ITENS.map(p => p.nome).sort(), [...Object.keys(COM_PRECO), ...SEM_PRECO].sort(), "exatamente os itens da lista da dona");
-  for (const [nome, preco] of Object.entries(COM_PRECO)) {
+  assert.deepEqual(ITENS.map(p => p.nome).sort(), [...Object.keys(COM_PRECO), ...Object.keys(NOVOS)].sort(), "exatamente os itens da lista da dona");
+  for (const [nome, preco] of [...Object.entries(COM_PRECO), ...Object.entries(NOVOS)]) {
     const p = ITENS.find(x => x.nome === nome);
-    assert.deepEqual(p.opcoes.map(o => o.preco), Array.isArray(preco) ? preco : p.opcoes.map(() => preco), `${nome}: preço igual ao do Offline`);
+    assert.deepEqual(p.opcoes.map(o => o.preco), Array.isArray(preco) ? preco : p.opcoes.map(() => preco), `${nome}: preço certo`);
     if (nome !== "SKZOO Rechargeable Handwarmer") assert.ok(p.opcoes.every(o => !o.trava) && !p.etiqueta, `${nome}: liberado para pedir`);
   }
-  for (const nome of SEM_PRECO) {
-    const p = ITENS.find(x => x.nome === nome);
-    assert.ok(p.opcoes.every(o => o.preco === null && o.trava), `${nome}: sem preço e travado`);
-    assert.ok(!p.etiqueta, `${nome}: sem etiqueta (o "preço em breve" já aparece no lugar do preço)`);
-    assert.ok(p.opcoes.every(o => o.trava === "AINDA NÃO DÁ PARA PEDIR"));
-  }
+  assert.ok(opcoes.every(o => typeof o.preco === "number" && o.preco > 0), "nenhuma opção ficou sem preço");
+  assert.deepEqual(opcoes.filter(o => o.trava).map(o => o.trava).filter((v, i, l) => l.indexOf(v) === i), ["INDISPONÍVEL PARA COMPRA"], "a única trava é a do Handwarmer");
+  assert.ok(!ON.avisos.some(a => /preço em breve/i.test(a)), "sem aviso de 'preço em breve': todos os itens têm preço");
   assert.ok(ITENS.every(p => p.opcoes.every(o => !o.ate)), "não há mais janela de venda por item (nada de leva 1 e 2)");
 });
 
