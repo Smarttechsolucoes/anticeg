@@ -26,3 +26,10 @@ test("o App usa a regra única: botão travado, envio recusado na própria funç
   assert.match(app, /key: "mercari",\s*ativo: true,\s*fechado: mercariFechado\(import\.meta\.env\),/);
   assert.equal((app.match(/const FECHADO = false;/g) || []).length, 0, "nenhum FECHADO = false solto");
 });
+
+test("o antiSETS também espera: botão de enviar o set para a GOM travado e recusado na própria função", () => {
+  const as = readFileSync(new URL("../src/AntiSets.jsx", import.meta.url), "utf8");
+  assert.match(as, /const CAIXINHA_FECHADA = mercariFechado\(import\.meta\.env\);/);
+  assert.match(as, /function fazerPedido\(\) \{\s*if \(CAIXINHA_FECHADA\) return;/);
+  assert.match(as, /disabled=\{CAIXINHA_FECHADA\} data-testid="as-enviar-gom"/);
+});

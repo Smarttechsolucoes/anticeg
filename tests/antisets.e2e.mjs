@@ -2,13 +2,15 @@
 // As regras de verdade (só o responsável edita, vaga nunca vai para duas pessoas, centavos) são do banco e estão em tests/sql/antisets.mjs;
 // aqui se confere a TELA: cabeçalho do site, filtros, quem vê qual botão, o que é enviado ao banco e como cada recusa aparece, a conversão de ienes
 // (igual à calculadora da Caixinha Mercari), a foto do anúncio (busca sozinha, anexo manual, envio ao Storage) e o envio do pedido para a GOM.
-// Uso: node tests/antisets.e2e.mjs [pasta-para-fotos]
+// Uso: node tests/antisets.e2e.mjs [pasta-para-fotos]   (com --fechada: confere o antiSETS com a caixinha Mercari fechada, como no site)
 import { chromium } from "playwright";
 import { createServer } from "vite";
 
 process.env.VITE_JOINERS_AUTH = "true";
-process.env.VITE_MERCARI_TESTE_ABERTO = "true";   // o pedido do set é gravado pelo formulário da caixinha: aqui ele precisa estar aberto
-const FOTOS = process.argv[2] || "";
+const FECHADA = process.argv.includes("--fechada");
+if (!FECHADA) process.env.VITE_MERCARI_TESTE_ABERTO = "true";   // o pedido do set é gravado pelo formulário da caixinha: aqui ele precisa estar aberto
+else delete process.env.VITE_MERCARI_TESTE_ABERTO;
+const FOTOS = process.argv.find((a, i) => i > 1 && !a.startsWith("--")) || "";
 let falhas = 0; const ok = (c, m) => { console.log((c ? "OK    " : "FALHA ") + m); if (!c) falhas++; };
 const PORTA = 5199, REF = "ghjfsmwwcfpfvrouyrka", UID = "00000000-0000-0000-0000-000000000007";
 const ANA = { id: 7, cog: "ana", nome: "Ana Souza Lima", nome_site: "Ana", email: "ana@exemplo.com", twitter: "@ana", confirmado: true };
@@ -503,6 +505,22 @@ const estadoFoto = page => page.getByTestId("as-f-foto").getAttribute("data-esta
 // ── 9e) enviar o pedido para a GOM: abre o formulário padrão do Mercari, já preenchido, com a etiqueta antiSETS ───────────────────────────
 const todas = resp => Object.fromEntries(MEMBROS.map((_, i) => [i, i === 0 ? "ana" : resp]));
 const completoDaAna = (id, extra = {}) => ot8(id, "CLAIM TESTE", "ana", todas("bia_stay"), { verQuem: true, set: { status: "completo", valor_jpy: 1000, cambio: 29.25, total: 4386, foto: `${UID}/capa${id}.jpg`, ...extra } });
+// ── caixinha Mercari FECHADA (volta no início de janeiro): o set continua completo e guardado, mas o envio para a GOM espera
+if (FECHADA) {
+  const { ctx, page, reg } = await nova({ sets: [completoDaAna(10)] });
+  await abrir(page, 10);
+  const botao = page.getByTestId("as-enviar-gom");
+  ok(await botao.isDisabled() && /Caixinha fechada/i.test(await botao.innerText()) && /início de janeiro/i.test(await botao.innerText()), "set completo: o botão de enviar fica travado e diz que a caixinha volta no início de janeiro");
+  ok(/pausada e volta no início de janeiro/.test(await page.getByTestId("as-enviar-nota").innerText()) && /continua completo/.test(await page.getByTestId("as-enviar-nota").innerText()), "a nota explica que o set continua completo e o pedido segue quando a caixinha reabrir");
+  await botao.click({ force: true, timeout: 2000 }).catch(() => {}); await page.waitForTimeout(500);
+  ok(new URL(page.url()).pathname === "/mercari/antisets" && await page.evaluate(() => sessionStorage.getItem("anticeg_antiset_pedido")) === null, "clicar não leva à caixinha nem guarda o set para o pedido");
+  ok(chamadas(reg, "antisets_enviar_gom").length === 0, "e o set não é marcado como enviado");
+  ok(/Set completo! Falta enviar o pedido para a GOM/.test(await page.getByTestId("as-completo").innerText()), "o set segue como completo, aguardando o envio");
+  await ctx.close();
+  await browser.close(); await servidor.close();
+  console.log(falhas ? `\n${falhas} FALHA(S)` : "\nTudo certo."); process.exit(falhas ? 1 : 0);
+}
+
 {
   const { ctx, page, reg } = await nova({ sets: [completoDaAna(10), ot8(11, "COMPLETO DA DUDA", "duda", todas("x"), { set: { status: "completo" } })] });
   ok(await page.getByTestId("as-aba-gom").count() === 0, "não existe mais a aba 'Pedidos GOM' (o pedido vai pelo formulário do Mercari)");

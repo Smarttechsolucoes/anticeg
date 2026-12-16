@@ -9,6 +9,10 @@ import {
 } from "./antisetsDados.js";
 import { CAMBIO_IENES_POR_REAL, baixarFotoDoAnuncio } from "./mercariPuro.js";
 import { reduzirImagem } from "./reduzirImagem.js";
+import { mercariFechado, MERCARI_VOLTA_EM } from "./mercariAbertura.js";
+
+// o pedido do set é gravado pelo formulário da caixinha Mercari: com ela fechada, o envio para a GOM espera a reabertura
+const CAIXINHA_FECHADA = mercariFechado(import.meta.env);
 
 const BUCKET_FOTOS = "antisets-fotos";
 const linkDoAnuncio = id => `https://jp.mercari.com/item/${id}`;
@@ -187,6 +191,7 @@ function DetalheDoSet({ s, ehAdmin, perfil, onFechar, onAtualizar, onEditar, onA
   // O pedido vai pelo formulário padrão da Caixinha Mercari, já preenchido (link, valor e foto) e com a etiqueta antiSETS: a pessoa confere e envia.
   // Só o id do set vai junto; o formulário busca o resto no banco e confere se o set é mesmo dela. Quem marca "enviado à GOM" é o próprio formulário, depois que o pedido é gravado.
   function fazerPedido() {
+    if (CAIXINHA_FECHADA) return;
     try { sessionStorage.setItem(CHAVE_PEDIDO_DO_SET, s.id); } catch { setMsg("Seu navegador não deixou abrir o formulário do pedido. Libere o armazenamento do site e tente de novo."); return; }
     window.location.href = CAMINHO_MERCARI;
   }
@@ -264,8 +269,8 @@ function DetalheDoSet({ s, ehAdmin, perfil, onFechar, onAtualizar, onEditar, onA
           )}
           {podeEnviarGom(s) && (
             <>
-              <button type="button" className="as-btn primario largo" onClick={fazerPedido} data-testid="as-enviar-gom">Enviar pedido para a GOM</button>
-              <p className="as-nota" data-testid="as-enviar-nota">Abre o formulário do Mercari já preenchido (link, valor e foto) e com a etiqueta antiSETS. Você confere, anexa o comprovante e envia.</p>
+              <button type="button" className="as-btn primario largo" onClick={fazerPedido} disabled={CAIXINHA_FECHADA} data-testid="as-enviar-gom">{CAIXINHA_FECHADA ? `Caixinha fechada · volta no ${MERCARI_VOLTA_EM}` : "Enviar pedido para a GOM"}</button>
+              <p className="as-nota" data-testid="as-enviar-nota">{CAIXINHA_FECHADA ? `A caixinha Mercari está pausada e volta no ${MERCARI_VOLTA_EM}. Seu set continua completo e guardado; o pedido para a GOM é enviado quando ela reabrir.` : "Abre o formulário do Mercari já preenchido (link, valor e foto) e com a etiqueta antiSETS. Você confere, anexa o comprovante e envia."}</p>
             </>
           )}
           {avisoParaMim(s) && (
