@@ -75,7 +75,7 @@ const aba = (page, id) => page.locator("[role=tab][data-aba=" + id + "]");
   await aba(page, "online").click(); await page.waitForTimeout(500);
   if (TELAS) await page.screenshot({ path: TELAS + "/abas-online.png" });
   ok(await ehOnline(page) && await aba(page, "online").getAttribute("aria-selected") === "true", "clicar em ONLINE troca para o fundo azul e a arte do Online");
-  ok(await page.getByTestId("pob").count() === 0 && await page.getByText("SKZOO Reusable Bag", { exact: true }).count() === 1 && await page.getByText("SKZOO Reusable Bag M", { exact: true }).count() === 0, "aba ONLINE: sem a POB OFFLINE e com os itens do Online");
+  ok(!/POB OFFLINE/.test(await texto(page)) && await page.getByText("SKZOO Reusable Bag", { exact: true }).count() === 1 && await page.getByText("SKZOO Reusable Bag M", { exact: true }).count() === 0, "aba ONLINE: sem a POB OFFLINE (a Online pode ter a própria) e com os itens do Online");
   ok(/PEDIDOS ATÉ 07\/01/.test(await texto(page)) && !/1 unidade/.test(await texto(page)), "aba ONLINE: prazo 07/01 e carrinho começa limpo");
   ok(new URL(page.url()).pathname === "/na-coreia/winter-village-online", "o endereço acompanha a aba (…-online)");
   await aba(page, "offline").click(); await page.waitForTimeout(500);
