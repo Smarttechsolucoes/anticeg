@@ -320,6 +320,26 @@ const abrirMercari = async page => { await page.getByRole("button", { name: /Mer
   await vazio.ctx.close();
 }
 
+// ── painel: pedidos que vieram do antiSETS aparecem com a etiqueta e podem ser filtrados
+{
+  const um = (id, nome, extra = {}) => ({ id, joiner_cog: "ana", joiner_nome: "Ana Teste", status: "pendente", created_at: `2026-12-1${id - 90}T12:00:00Z`, metodo_pagamento: "pix", id_transacao: "x", comprovante_url: null, valor_jpy_total: 1000, valor_brl_total: 43.86,
+    itens: [{ nome, link: `https://jp.mercari.com/item/m${id}`, valor_jpy: 1000, valor_brl: 43.86, foto: publico(`ana/anuncios/${id}.jpg`), ...extra }] });
+  const pedidos = [um(91, "antiSETS · CLAIM TESTE", { antiset: "3841a6e7-0000-4000-8000-000000000001" }), um(92, "Pedido comum"), um(93, "antiSETS · OUTRO SET", { antiset: "3841a6e7-0000-4000-8000-000000000002" })];
+  const { ctx, page, erros } = await nova({ cog: ADMIN, url: "/admin", tela: { width: 1100, height: 850 }, pedidos });   // (o servidor de teste é o de desenvolvimento, que roda os efeitos 2x e volta ao início; no site publicado /admin/mercari abre direto na aba)
+  await page.getByRole("button", { name: /Mercari/ }).first().click();
+  await page.getByTestId("mc-admin-item").first().waitFor({ timeout: 10000 });
+  ok(await page.getByTestId("mc-admin-item").count() === 3 && await page.getByTestId("mc-admin-tag-antiset").count() === 2, "no painel do Mercari os pedidos do antiSETS aparecem com a etiqueta (2 de 3)");
+  ok(/antiSETS · CLAIM TESTE/.test(await page.getByTestId("mc-admin-item").filter({ has: page.locator("text=antiSETS · CLAIM TESTE") }).innerText()), "e o nome do item deixa claro de qual set veio");
+  const filtro = page.getByTestId("mc-admin-filtro-antiset");
+  ok(/Só antiSETS \(2\)/.test(await filtro.innerText()), `o botão do filtro mostra quantos são (${await filtro.innerText()})`);
+  await filtro.click();
+  ok(await page.getByTestId("mc-admin-item").count() === 2 && !(await page.locator("body").innerText()).includes("Pedido comum"), "o filtro mostra só os pedidos do antiSETS");
+  await filtro.click();
+  ok(await page.getByTestId("mc-admin-item").count() === 3, "desligar o filtro traz todos de volta");
+  ok(!erros.length, "sem erro de página " + erros.join(" | "));
+  await ctx.close();
+}
+
 await browser.close(); await servidor.close();
 console.log(falhas ? `${falhas} FALHA(S)` : "tudo certo");
 process.exit(falhas ? 1 : 0);

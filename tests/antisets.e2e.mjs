@@ -55,13 +55,15 @@ const CORS = { "access-control-allow-origin": "*" };
 async function nova(cen = {}) {
   const usuario = { ...ANA, ...(cen.usuario || {}) };
   const ctx = await browser.newContext({ viewport: cen.tela || { width: 390, height: 844 }, colorScheme: "dark" });
-  await ctx.addInitScript(([u, ref, s, t0, guardado]) => {
+  await ctx.addInitScript(([u, ref, s, t0, guardado, share]) => {
+    if (share) navigator.share = async d => { window.__share = d; };   // compartilhar nativo (celular); sem isto, o teste usa o caminho de copiar
+    else { try { Object.defineProperty(navigator, "share", { value: undefined, configurable: true }); } catch { /* sem compartilhar nativo */ } }
     if (guardado) sessionStorage.setItem("anticeg_antiset_pedido", guardado);   // o antiSETS deixa só o id do set; o formulário do Mercari busca o resto
     localStorage.setItem("anticeg_user_v2", JSON.stringify(u));
     localStorage.setItem("anticeg_session_at_v2", String(t0));
     localStorage.setItem("anticeg_session_v", "6"); localStorage.setItem("anticeg_tutorial_v1", "1"); localStorage.setItem("anticeg_push_asked", "1"); localStorage.setItem("anticeg_a2hs_asked", "1");
     localStorage.setItem(`sb-${ref}-auth-token`, JSON.stringify(s));
-  }, [usuario, REF, sessao(), Date.now(), cen.guardado || null]);
+  }, [usuario, REF, sessao(), Date.now(), cen.guardado || null, !!cen.share]);
   await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: `http://localhost:${PORTA}` });
   const banco = { sets: (cen.sets ?? fixtures()).map(s => JSON.parse(JSON.stringify(s))), muralFora: !!cen.muralFora };
   const reg = { rpcs: [], escritas: [], uploads: [], fotosBuscadas: [], pedidos: [], autorizados: [], ordem: [] };
@@ -727,6 +729,72 @@ const completoDaAna = (id, extra = {}) => ot8(id, "CLAIM TESTE", "ana", todas("b
   await abrir(page, 50);
   ok(/Aviso da responsável enviado em/.test(await page.getByTestId("as-aviso-admin").innerText()) && /Carol/.test(await page.getByTestId("as-aviso-admin").innerText()), "mas vê, no set, o que a responsável enviou");
   await ctx.close();
+}
+
+// ── 9g) ampliar a foto, compartilhar o set e abrir o set pelo link ──────────────────────────────────────────────────────────────────
+{
+  const { ctx, page } = await nova();
+  await page.waitForTimeout(400);
+  ok(await cartao(page, 1).getByTestId("as-foto-ampliar").count() === 1 && await cartao(page, 3).getByTestId("as-foto-ampliar").count() === 0, "o card com foto tem o toque para ampliar; o set sem foto (só a arte) não");
+  const pequena = await cartao(page, 1).getByTestId("as-foto").boundingBox();
+  await cartao(page, 1).getByTestId("as-foto-ampliar").click();
+  await page.getByTestId("as-foto-ampliada").waitFor({ timeout: 5000 }); await page.waitForTimeout(300);
+  const grande = await page.getByTestId("as-foto-grande").boundingBox();
+  ok(grande.height > pequena.height && grande.width >= 360 && await page.getByTestId("as-foto-grande").evaluate(e => e.naturalWidth > 0), `a foto abre grande e inteira, sem cortar (${Math.round(pequena.width)}×${Math.round(pequena.height)} → ${Math.round(grande.width)}×${Math.round(grande.height)})`);
+  if (FOTOS) await page.screenshot({ path: `${FOTOS}/antisets-foto-ampliada-celular.png` });
+  await page.keyboard.press("Escape"); await page.waitForTimeout(200);
+  ok(await page.getByTestId("as-foto-ampliada").count() === 0, "Esc fecha a foto");
+  await abrir(page, 1);
+  await page.getByTestId("as-detalhe").getByTestId("as-foto-ampliar").click();
+  await page.getByTestId("as-foto-ampliada").waitFor({ timeout: 5000 });
+  await page.getByTestId("as-foto-fechar").click(); await page.waitForTimeout(200);
+  ok(await page.getByTestId("as-foto-ampliada").count() === 0 && await page.getByTestId("as-detalhe").isVisible(), "no detalhe do set também amplia, e fechar a foto mantém o set aberto");
+  ok(await page.getByTestId("as-compartilhar").count() === 0, "set de outra pessoa: sem o botão de compartilhar");
+  await ctx.close();
+}
+{
+  const { ctx, page } = await nova({ sets: [...fixtures(), completoDaAna(60)] });
+  await abrir(page, 4);   // set aberto da ana (ela é a responsável)
+  ok(await page.getByTestId("as-compartilhar").count() === 1 && /Compartilhar set/.test(await page.getByTestId("as-compartilhar").innerText()), "a responsável vê 'Compartilhar set' no set aberto");
+  await page.getByTestId("as-compartilhar").click(); await espera(page);
+  const copiado = await page.evaluate(() => navigator.clipboard.readText());
+  ok(copiado.includes(`/mercari/antisets?set=${uuid(4)}`) && /DO IT · FANS Shop/.test(copiado) && /vaga/.test(copiado), `sem compartilhar nativo, copia o texto e o link do set (${copiado.replace(/\n/g, " | ").slice(0, 120)})`);
+  ok(/Link copiado/.test(await page.getByTestId("as-copiado").innerText()), "e avisa que copiou");
+  await page.getByTestId("as-fechar").click();
+  await abrir(page, 60);
+  ok(await page.getByTestId("as-compartilhar").count() === 0, "set completo: não há mais vagas para divulgar, sem o botão");
+  await ctx.close();
+}
+{
+  const { ctx, page } = await nova({ share: true });
+  await abrir(page, 4); await page.getByTestId("as-compartilhar").click(); await espera(page);
+  const c = await page.evaluate(() => window.__share);
+  ok(c && c.title === "DO IT · FANS Shop" && c.url.endsWith(`/mercari/antisets?set=${uuid(4)}`) && /faltam|falta/.test(c.text), "no celular abre o compartilhar do aparelho com título, texto e link");
+  ok(await page.getByTestId("as-copiado").count() === 0, "e não mostra o aviso de 'copiado'");
+  await ctx.close();
+}
+{
+  // a administradora também compartilha qualquer set aberto
+  const { ctx, page } = await nova({ admin: true, usuario: { cog: "nandaverseo_c", twitter: "@nandaverseo_c", email: "dona@exemplo.com" } });
+  await abrir(page, 1);
+  ok(await page.getByTestId("as-compartilhar").count() === 1, "a administradora vê 'Compartilhar set' nos sets abertos");
+  await ctx.close();
+}
+{
+  // abrir pelo link
+  const a = await nova({ caminho: `/mercari/antisets?set=${uuid(1)}` });
+  await a.page.getByTestId("as-detalhe").waitFor({ timeout: 8000 });
+  ok(/HOP · Soundwave LD/i.test(await a.page.getByTestId("as-detalhe").innerText()), "o link do set abre o antiSETS já com o set aberto");
+  await a.page.getByTestId("as-fechar").click(); await a.page.waitForTimeout(200);
+  ok(await a.page.getByTestId("as-detalhe").count() === 0 && await cards(a.page).count() === 6, "fechar volta ao mural normal");
+  await a.ctx.close();
+  const b = await nova({ caminho: `/mercari/antisets?set=${uuid(99)}` });
+  await b.page.getByTestId("as-aviso").waitFor({ timeout: 8000 });
+  ok(/não está mais no mural/.test(await b.page.getByTestId("as-aviso").innerText()) && await b.page.getByTestId("as-detalhe").count() === 0, "link de set que não está mais no mural: explica, sem abrir nada");
+  await b.ctx.close();
+  const c = await nova({ caminho: "/mercari/antisets?set=lixo" });
+  ok(await c.page.getByTestId("as-detalhe").count() === 0 && await c.page.getByTestId("as-aviso").count() === 0 && await cards(c.page).count() === 6, "link com id inválido é ignorado");
+  await c.ctx.close();
 }
 
 // ── 10) criar set variado ──────────────────────────────────────────────────────────────────────────────────────────────

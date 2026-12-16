@@ -14794,10 +14794,14 @@ function AdminMercari({ pedidos = [], onUpdate, separarSozinho = false }) {
   const [tela, setTela] = useState("pedidos");
 
   const [soSemFoto, setSoSemFoto] = useState(false);
+  const [soAntiset, setSoAntiset] = useState(false);   // só os pedidos que vieram do antiSETS (item com a etiqueta `antiset`)
   const [enviandoFoto, setEnviandoFoto] = useState(null);
   const doFiltro = filtro === "todos" ? pedidos : pedidos.filter(p => p.status === filtro);
   const semFoto = doFiltro.filter(faltaFoto).length;
-  const lista = soSemFoto ? doFiltro.filter(faltaFoto) : doFiltro;
+  const eAntiset = p => Array.isArray(p.itens) && p.itens.some(i => i?.antiset);
+  const nAntiset = doFiltro.filter(eAntiset).length;
+  const doTipo = soAntiset ? doFiltro.filter(eAntiset) : doFiltro;
+  const lista = soSemFoto ? doTipo.filter(faltaFoto) : doTipo;
   const ocupado = carregando !== null || enviandoFoto !== null;   // foto, separação e cancelamento regravam os itens: um de cada vez
 
   async function anexarFoto(p, indice, arquivo) {
@@ -14957,6 +14961,7 @@ function AdminMercari({ pedidos = [], onUpdate, separarSozinho = false }) {
       </div>
 
       <button className={`mc-admin-semfoto${soSemFoto ? " active" : ""}`} onClick={() => setSoSemFoto(v => !v)}>📷 {soSemFoto ? "Mostrando só sem foto" : "Só sem foto"} ({semFoto})</button>
+      <button className={`mc-admin-semfoto mc-admin-antiset${soAntiset ? " active" : ""}`} onClick={() => setSoAntiset(v => !v)} data-testid="mc-admin-filtro-antiset">✦ {soAntiset ? "Mostrando só antiSETS" : "Só antiSETS"} ({nAntiset})</button>
 
       {falharam > 0 && aindaAgrupados.length > 0 && (
         <div className="mc-admin-cancelado" style={{ marginBottom:12 }}>
@@ -14978,6 +14983,7 @@ function AdminMercari({ pedidos = [], onUpdate, separarSozinho = false }) {
               <div style={{ display:"flex", alignItems:"center", gap:8, marginBottom:4, flexWrap:"wrap" }}>
                 <span style={{ fontSize:13, fontWeight:700, color:"var(--offwhite)" }}>{p.joiner_nome}</span>
                 <span style={{ fontSize:10, color:"rgba(245,240,232,.4)", fontFamily:"'DM Mono',monospace" }}>@{p.joiner_cog}</span>
+                {eAntiset(p) && <span className="mc-tag-antiset" data-testid="mc-admin-tag-antiset">antiSETS</span>}
                 <span style={{ fontSize:9, color: STATUS_COLOR[p.status]||"rgba(245,240,232,.4)", background: STATUS_BG[p.status]||"rgba(245,240,232,.06)", border:`1px solid ${STATUS_BORDER[p.status]||"rgba(245,240,232,.1)"}`, borderRadius:4, padding:"1px 8px", fontFamily:"'DM Mono',monospace", fontWeight:700, textTransform:"uppercase" }}>
                   {p.status}
                 </span>
@@ -14989,8 +14995,7 @@ function AdminMercari({ pedidos = [], onUpdate, separarSozinho = false }) {
                   <div style={{ display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
                     <span style={{ fontSize:10, color:"rgba(245,240,232,.35)", fontFamily:"'DM Mono',monospace", fontWeight:700 }}>item {i+1}</span>
                     {it.cancelado && <span className="mc-tag-cancelado">cancelado</span>}
-                    {it.antiset && <span className="mc-tag-antiset" data-testid="mc-admin-tag-antiset">antiSETS</span>}
-                    {it.nome && <span className="mc-admin-nome">{it.nome}</span>}
+                        {it.nome && <span className="mc-admin-nome">{it.nome}</span>}
                     <span className="mc-admin-preco" style={{ fontSize:11, color:"var(--laranja)", fontFamily:"'DM Mono',monospace", fontWeight:700, marginLeft:"auto" }}>
                       ¥{(it.valor_jpy||0).toLocaleString("pt-BR")} → R$ {pf(it.valor_brl).toLocaleString("pt-BR",{minimumFractionDigits:2})}
                     </span>

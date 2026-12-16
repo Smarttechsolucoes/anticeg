@@ -1054,6 +1054,7 @@ td { padding:10px; vertical-align:middle; }
 .mc-antiset-box.erro { background:rgba(255,107,107,.1); border-color:rgba(255,107,107,.45); color:#ff6b6b; }
 .mc-antiset-box a { color:#C9A8F0; font-weight:600; text-underline-offset:3px; }
 .mc-antiset-box.erro a { color:#ff9b9b; }
+.mc-admin-antiset.active { color:#C9A8F0; border-color:#C9A8F0; background:rgba(201,168,240,.1); }
 .mc-item-card input[readonly] { opacity:.75; cursor:default; }
 .mc-tag-cancelado { display:inline-block; font-family:'DM Mono',monospace; font-size:9px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; color:#ff6b6b; background:rgba(255,107,107,.1); border:1px solid rgba(255,107,107,.3); border-radius:4px; padding:1px 6px; }
 
