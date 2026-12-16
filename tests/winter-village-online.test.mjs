@@ -97,7 +97,7 @@ test("Winter Village Online: fundo azul, sem POB OFFLINE, pagar agora ou depois,
 });
 
 test("Winter Village Online: rota, painel, exportação e histórico conhecem a tabela e usam os itens do ONLINE", () => {
-  assert.match(APP, /ehCaminho\(window\.location\.pathname, "\/na-coreia\/winter-village-online"\)\) return <ExigeContaAtiva><SmolMerchFormPage pixKey=\{PIX_KEY\} cfg=\{WINTER_VILLAGE_ONLINE_CFG\} produtos=\{WINTER_VILLAGE_ONLINE_PRODUTOS\} fotoDe=\{fotoWvOnline\}/);
+  assert.match(APP, /"\/na-coreia\/winter-village-online"\)\) return <ExigeContaAtiva><WinterVillageAbas pixKey=\{PIX_KEY\} abaInicial="online" \/>/, "o link antigo abre a página com abas na aba ONLINE");
   assert.match(APP, /<AdminSmolMerch cfg=\{WINTER_VILLAGE_ONLINE_CFG\} produtos=\{WINTER_VILLAGE_ONLINE_PRODUTOS\} fotoDe=\{fotoWvOnline\}/);
   assert.match(APP, /"winter-village-online": \{ tabela:"pedidos_winter_village_online"/);
 });
