@@ -8864,6 +8864,7 @@ function AdminTab({ owner = false, userCog = "", resetSignal = 0, calEventos, se
   const [skzooOnlineCount,  setSkzooOnlineCount]  = useState(0);
   const [esqHjCount,        setEsqHjCount]        = useState(0);
   const [marieClaireCount,  setMarieClaireCount]  = useState(0);
+  const [esqHanCount,        setEsqHanCount]        = useState(0);
   const [smolmerchCount,    setSmolmerchCount]    = useState(0);
   const [murceCount,        setMurceCount]        = useState(0);
   const [diconCount,        setDiconCount]        = useState(0);
@@ -9386,6 +9387,8 @@ function AdminTab({ owner = false, userCog = "", resetSignal = 0, calEventos, se
       .then(({ count }) => { if (count != null) setEsqHjCount(count); });
     supabase.from("pedidos_marie_claire_felix").select("id", { count: "exact", head: true }).neq("status", "confirmado").neq("status", "cancelado")
       .then(({ count }) => { if (count != null) setMarieClaireCount(count); });
+    supabase.from("pedidos_esquire_han").select("id", { count: "exact", head: true }).neq("status", "confirmado").neq("status", "cancelado")
+      .then(({ count }) => { if (count != null) setEsqHanCount(count); });
     supabase.from("pedidos_smolmerch").select("id", { count: "exact", head: true }).neq("status", "confirmado").neq("status", "cancelado")
       .then(({ count }) => { if (count != null) setSmolmerchCount(count); });
     supabase.from("pedidos_murce_itens").select("id", { count: "exact", head: true }).neq("status", "confirmado").neq("status", "cancelado")
@@ -9768,7 +9771,7 @@ function AdminTab({ owner = false, userCog = "", resetSignal = 0, calEventos, se
               </div>
               <div className="admin-sidebar-group">
                 <div className="admin-sidebar-group-label">Drops</div>
-                {nav("todos-drops", "Todos os drops", "◫", revistaCount + wmagCount + wmagLkCount + wmagDzCount + dazedHanCount + bazaarVCount + skzooOnlineCount + esqHjCount + marieClaireCount + popupCount + bazaarInCount + lightstickCount + popcornSleeveCount + singbaCount + waveMakerCount + runItCount + paperTalesCount + oddFreshCount + promo13Count + oddPopupCount + suiatsuCount + suiatsuPopupCount + smolmerchCount + murceCount + diconCount + promoMurceCount + makestarCount + promo50Count + wbfCount + fansCount + bubbleCount + winterCount)}
+                {nav("todos-drops", "Todos os drops", "◫", revistaCount + wmagCount + wmagLkCount + wmagDzCount + dazedHanCount + bazaarVCount + skzooOnlineCount + esqHjCount + marieClaireCount + esqHanCount + popupCount + bazaarInCount + lightstickCount + popcornSleeveCount + singbaCount + waveMakerCount + runItCount + paperTalesCount + oddFreshCount + promo13Count + oddPopupCount + suiatsuCount + suiatsuPopupCount + smolmerchCount + murceCount + diconCount + promoMurceCount + makestarCount + promo50Count + wbfCount + fansCount + bubbleCount + winterCount)}
               </div>
               <div className="admin-sidebar-group">
                 <div className="admin-sidebar-group-label">Na Coreia</div>
@@ -10561,12 +10564,12 @@ Isso é um pagamento feito por terceiros? Confirme só se o comprovante cobrir e
         <AdminMercari pedidos={mercariPedidos} onUpdate={setMercariPedidos} separarSozinho={!isDemo} />
       )}
 
-      {["revista","wmag","wmag-leeknow","dazed-seungmin","dazed-han","bazaar-v","esquire-hyunjin","marie-claire-felix","popup","bazaar-in","skzoo-rio","skzoo-online","lightstick","popcorn-sleeve","singba","wave-maker-admin","run-it-admin","paper-tales-admin","odd-fresh-admin","promo-13-admin","odd-fresh-popup-admin","suiatsu-admin","suiatsu-popup-admin","smolmerch","murce-itens","dicon-origin","promo-murce-50","promo-makestar","promo-50-murcekaly","weverse-black-friday","fans-promo","skzoo-bubble","winter-village"].includes(adminMainTab) && (
+      {["revista","wmag","wmag-leeknow","dazed-seungmin","dazed-han","bazaar-v","esquire-hyunjin","marie-claire-felix","esquire-han","popup","bazaar-in","skzoo-rio","skzoo-online","lightstick","popcorn-sleeve","singba","wave-maker-admin","run-it-admin","paper-tales-admin","odd-fresh-admin","promo-13-admin","odd-fresh-popup-admin","suiatsu-admin","suiatsu-popup-admin","smolmerch","murce-itens","dicon-origin","promo-murce-50","promo-makestar","promo-50-murcekaly","weverse-black-friday","fans-promo","skzoo-bubble","winter-village"].includes(adminMainTab) && (
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:10, flexWrap:"wrap", marginBottom:4 }}>
           <button onClick={() => setAdminMainTab("todos-drops")} style={{ display:"flex", alignItems:"center", gap:6, background:"none", border:"none", color:"rgba(245,240,232,.3)", fontFamily:"'DM Mono',monospace", fontSize:10, cursor:"pointer", marginBottom:0, padding:"4px 0", letterSpacing:".04em" }}>
             ← Todos os drops
           </button>
-            <ExportarPedidosDrop dropId={adminMainTab} label={{ "revista":"Revista Nylon", "wmag":"W Magazine Hyunjin", "wmag-leeknow":"W Magazine Lee Know", "dazed-seungmin":"Dazed & Confused Seungmin", "dazed-han":"Dazed & Confused Han", "bazaar-v":"Bazaar V","esquire-hyunjin":"Esquire Hyunjin", "marie-claire-felix":"Marie Claire Felix", "popup":"Pop-up This & That", "bazaar-in":"Bazaar IN", "skzoo-rio":"SKZOO Pop-up Rio", "skzoo-online":"SKZOO EAAW Online","lightstick":"Lightstick SKZ", "popcorn-sleeve":"Pop-corn Sleeve", "singba":"SINGBA", "wave-maker-admin":"WAVE MAKER", "run-it-admin":"RUN IT VOL 2", "paper-tales-admin":PT_CFG.titulo, "odd-fresh-admin":ODD_CFG.titulo, "promo-13-admin":PROMO13_CFG.titulo, "odd-fresh-popup-admin":ODD_POPUP_CFG.titulo, "suiatsu-admin":SUIATSU_CFG.titulo, "suiatsu-popup-admin":SUIATSU_POPUP_CFG.titulo, "smolmerch":"Smol Merch", "murce-itens":"Murcekaly Itens", "dicon-origin":"DICON x D'FESTA THE ORIGIN", "promo-murce-50":"PROMO-MURCE-50", "promo-makestar":"PROMO MAKESTAR", "promo-50-murcekaly":"PROMO 50 MURCEKALY", "weverse-black-friday":"WEVERSE BLACK FRIDAY", "fans-promo":"FANS PROMO", "skzoo-bubble":"SKZOO INSIDE BUBBLE", "winter-village":"WINTER VILLAGE POP-UP OFFLINE" }[adminMainTab]} />
+            <ExportarPedidosDrop dropId={adminMainTab} label={{ "revista":"Revista Nylon", "wmag":"W Magazine Hyunjin", "wmag-leeknow":"W Magazine Lee Know", "dazed-seungmin":"Dazed & Confused Seungmin", "dazed-han":"Dazed & Confused Han", "bazaar-v":"Bazaar V","esquire-hyunjin":"Esquire Hyunjin", "marie-claire-felix":"Marie Claire Felix", "esquire-han":"Esquire Han", "popup":"Pop-up This & That", "bazaar-in":"Bazaar IN", "skzoo-rio":"SKZOO Pop-up Rio", "skzoo-online":"SKZOO EAAW Online","lightstick":"Lightstick SKZ", "popcorn-sleeve":"Pop-corn Sleeve", "singba":"SINGBA", "wave-maker-admin":"WAVE MAKER", "run-it-admin":"RUN IT VOL 2", "paper-tales-admin":PT_CFG.titulo, "odd-fresh-admin":ODD_CFG.titulo, "promo-13-admin":PROMO13_CFG.titulo, "odd-fresh-popup-admin":ODD_POPUP_CFG.titulo, "suiatsu-admin":SUIATSU_CFG.titulo, "suiatsu-popup-admin":SUIATSU_POPUP_CFG.titulo, "smolmerch":"Smol Merch", "murce-itens":"Murcekaly Itens", "dicon-origin":"DICON x D'FESTA THE ORIGIN", "promo-murce-50":"PROMO-MURCE-50", "promo-makestar":"PROMO MAKESTAR", "promo-50-murcekaly":"PROMO 50 MURCEKALY", "weverse-black-friday":"WEVERSE BLACK FRIDAY", "fans-promo":"FANS PROMO", "skzoo-bubble":"SKZOO INSIDE BUBBLE", "winter-village":"WINTER VILLAGE POP-UP OFFLINE" }[adminMainTab]} />
         </div>
       )}
       {adminMainTab === "revista"   && <AdminRevista  onCountChange={setRevistaCount} />}
@@ -10577,6 +10580,7 @@ Isso é um pagamento feito por terceiros? Confirme só se o comprovante cobrir e
       {adminMainTab === "bazaar-v" && <AdminWMag cfg={BAZAAR_V_CFG} onCountChange={setBazaarVCount} />}
       {adminMainTab === "esquire-hyunjin" && <AdminWMag cfg={ESQUIRE_HJ_CFG} onCountChange={setEsqHjCount} />}
       {adminMainTab === "marie-claire-felix" && <AdminWMag cfg={MARIE_CLAIRE_FELIX_CFG} onCountChange={setMarieClaireCount} />}
+      {adminMainTab === "esquire-han" && <AdminWMag cfg={ESQUIRE_HAN_CFG} onCountChange={setEsqHanCount} />}
       {adminMainTab === "popup"     && <AdminPopup    onCountChange={setPopupCount} />}
       {adminMainTab === "bazaar-in" && <AdminBazaarIn onCountChange={setBazaarInCount} />}
       {adminMainTab === "skzoo-rio"   && <AdminSkzooRio modo="rio" />}
@@ -10604,7 +10608,7 @@ Isso é um pagamento feito por terceiros? Confirme só se o comprovante cobrir e
       {adminMainTab === "fans-promo" && <AdminSmolMerch cfg={FANS_PROMO_CFG} produtos={FANS_PRODUTOS} fotoDe={fotoFans} onCountChange={setFansCount} />}
       {adminMainTab === "skzoo-bubble" && <AdminSmolMerch cfg={SKZOO_BUBBLE_CFG} produtos={SKZOO_BUBBLE_PRODUTOS} fotoDe={fotoBubble} onCountChange={setBubbleCount} />}
       {adminMainTab === "winter-village" && <AdminSmolMerch cfg={WINTER_VILLAGE_CFG} produtos={WINTER_VILLAGE_PRODUTOS} fotoDe={fotoWv} onCountChange={setWinterCount} />}
-      {adminMainTab === "todos-drops"      && <AdminTodosDrops onNav={setAdminMainTab} revistaCount={revistaCount} wmagCount={wmagCount} wmagLkCount={wmagLkCount} wmagDzCount={wmagDzCount} dazedHanCount={dazedHanCount} bazaarVCount={bazaarVCount} skzooOnlineCount={skzooOnlineCount} esqHjCount={esqHjCount} marieClaireCount={marieClaireCount} popupCount={popupCount} bazaarInCount={bazaarInCount} lightstickCount={lightstickCount} popcornSleeveCount={popcornSleeveCount} singbaCount={singbaCount} waveMakerCount={waveMakerCount} runItCount={runItCount} paperTalesCount={paperTalesCount} oddFreshCount={oddFreshCount} promo13Count={promo13Count} oddPopupCount={oddPopupCount} suiatsuCount={suiatsuCount} suiatsuPopupCount={suiatsuPopupCount} smolmerchCount={smolmerchCount} murceCount={murceCount} diconCount={diconCount} promoMurceCount={promoMurceCount} makestarCount={makestarCount} promo50Count={promo50Count} wbfCount={wbfCount} fansCount={fansCount} bubbleCount={bubbleCount} winterCount={winterCount} dropsStats={dropsStats} />}
+      {adminMainTab === "todos-drops"      && <AdminTodosDrops onNav={setAdminMainTab} revistaCount={revistaCount} wmagCount={wmagCount} wmagLkCount={wmagLkCount} wmagDzCount={wmagDzCount} dazedHanCount={dazedHanCount} bazaarVCount={bazaarVCount} skzooOnlineCount={skzooOnlineCount} esqHjCount={esqHjCount} marieClaireCount={marieClaireCount} esqHanCount={esqHanCount} popupCount={popupCount} bazaarInCount={bazaarInCount} lightstickCount={lightstickCount} popcornSleeveCount={popcornSleeveCount} singbaCount={singbaCount} waveMakerCount={waveMakerCount} runItCount={runItCount} paperTalesCount={paperTalesCount} oddFreshCount={oddFreshCount} promo13Count={promo13Count} oddPopupCount={oddPopupCount} suiatsuCount={suiatsuCount} suiatsuPopupCount={suiatsuPopupCount} smolmerchCount={smolmerchCount} murceCount={murceCount} diconCount={diconCount} promoMurceCount={promoMurceCount} makestarCount={makestarCount} promo50Count={promo50Count} wbfCount={wbfCount} fansCount={fansCount} bubbleCount={bubbleCount} winterCount={winterCount} dropsStats={dropsStats} />}
       {adminMainTab === "claims-admin" && <AdminClaims pendentesInit={claimsAdminPendentes} onPendentesChange={setClaimsAdminPendentes} />}
 
       {adminMainTab === "storage" && owner && (() => {
@@ -24258,6 +24262,28 @@ const MARIE_CLAIRE_FELIX_CFG = {
   ],
 };
 
+// ESQUIRE HAN — 3 capas, R$ 70; pedidos até 20/12 às 23h59, pagamento imediato (PIX ou cartão com juros), compra fecha em 21/12, envio previsto 06/01, sem taxa da Receita Federal
+const ESQUIRE_HAN_CAPAS = [
+  { id:"a", label:"Capa A", img:"https://image.aladin.co.kr/product/40982/35/cover500/k402132786_1.jpg" },
+  { id:"b", label:"Capa B", img:"https://image.aladin.co.kr/product/40982/37/cover500/k562132786_1.jpg" },
+  { id:"c", label:"Capa C", img:"https://image.aladin.co.kr/product/40982/37/cover500/k532132786_1.jpg" },
+];
+const ESQUIRE_HAN_CFG = {
+  tabela: "pedidos_esquire_han", pasta: "esquire-han", produto: "ESQUIRE HAN",
+  titulo: "ESQUIRE", sub: "HAN", deadline: new Date("2026-12-20T23:59:59-03:00"), pedidosAte: "20/12/2026 às 23h59",
+  preco: 70, capas: ESQUIRE_HAN_CAPAS,
+  pagamentoImediato: true,   // sem "Pagar depois": o pedido já vai com o pagamento (PIX ou cartão com juros)
+  avisos: [
+    <><strong>Alto risco de sold-out.</strong></>,
+    <>Ao fechar a claim, seu pedido <strong>não poderá ser cancelado</strong>.</>,
+    <><strong>Pagamento imediato</strong>: o pedido é feito já com o pagamento (PIX ou cartão com juros).</>,
+    <>Formulário aberto até o dia <strong>20 de dezembro, às 23h59</strong>.</>,
+    <>O <strong>frete será adicionado no fechamento da compra</strong>, no dia <strong>21 de dezembro</strong>, com prazo a definir pela GOM.</>,
+    <>Envio previsto para <strong>6 de janeiro</strong>.</>,
+    <><strong>Não haverá taxa da Receita Federal.</strong></>,
+  ],
+};
+
 function WMagFormPage({ cfg = WMAG_HJ_CFG }) {
   const { capas: WMAG_CAPAS, preco: WMAG_PRECO } = cfg;
   const encerrado = !!cfg.deadline && new Date() > cfg.deadline;
@@ -26831,6 +26857,7 @@ function ExportarPedidosDrop({ dropId, label }) {
     "bazaar-v": { tabela:"pedidos_bazaar_v", linhas:p => BAZAAR_V_CAPAS.flatMap(c => rep(p[`capa_${c.id}`], `Bazaar V — ${c.label}`, BAZAAR_V_CFG.preco)) },
     "esquire-hyunjin": { tabela:"pedidos_esquire_hyunjin", linhas:p => [["Versão A", p.capa_a], ["Versão B", p.capa_b], ["Versão C", p.capa_c]].flatMap(([n, q]) => rep(q, `Esquire Hyunjin — ${n}`, ESQUIRE_HJ_CFG.preco)) },
     "marie-claire-felix": { tabela:"pedidos_marie_claire_felix", linhas:p => MARIE_CLAIRE_FELIX_CAPAS.flatMap(c => rep(p[`capa_${c.id}`], `Marie Claire Felix — ${c.label}`, MARIE_CLAIRE_FELIX_CFG.preco)) },
+    "esquire-han": { tabela:"pedidos_esquire_han", linhas:p => ESQUIRE_HAN_CAPAS.flatMap(c => rep(p[`capa_${c.id}`], `Esquire Han — ${c.label}`, ESQUIRE_HAN_CFG.preco)) },
     "smolmerch": { tabela:"pedidos_smolmerch", linhas:smolmerchLinhas },
     "murce-itens": { tabela:"pedidos_murce_itens", linhas:smolmerchLinhas },
     "dicon-origin": { tabela:"pedidos_dicon_origin", linhas:diconLinhas },
@@ -26985,7 +27012,7 @@ function AdminRecrutadores() {
 }
 
 // ── Admin Todos os Drops ────────────────────────────────────────
-function AdminTodosDrops({ onNav, revistaCount, wmagCount, wmagLkCount, wmagDzCount, dazedHanCount, bazaarVCount, skzooOnlineCount, esqHjCount, marieClaireCount, popupCount, bazaarInCount, lightstickCount, popcornSleeveCount, singbaCount, waveMakerCount, runItCount, paperTalesCount, oddFreshCount, promo13Count, oddPopupCount, suiatsuCount, suiatsuPopupCount, smolmerchCount, murceCount, diconCount, promoMurceCount, makestarCount, promo50Count, wbfCount, fansCount, bubbleCount, winterCount, dropsStats }) {
+function AdminTodosDrops({ onNav, revistaCount, wmagCount, wmagLkCount, wmagDzCount, dazedHanCount, bazaarVCount, skzooOnlineCount, esqHjCount, marieClaireCount, esqHanCount, popupCount, bazaarInCount, lightstickCount, popcornSleeveCount, singbaCount, waveMakerCount, runItCount, paperTalesCount, oddFreshCount, promo13Count, oddPopupCount, suiatsuCount, suiatsuPopupCount, smolmerchCount, murceCount, diconCount, promoMurceCount, makestarCount, promo50Count, wbfCount, fansCount, bubbleCount, winterCount, dropsStats }) {
   const mono = "'DM Mono',monospace";
   const agora = new Date();
   const DROPS = [
@@ -26997,6 +27024,7 @@ function AdminTodosDrops({ onNav, revistaCount, wmagCount, wmagLkCount, wmagDzCo
     { id:"bazaar-v",    label:"Bazaar V", icon:"◈", count:bazaarVCount, tipo:"externo",  cor:"rgba(245,240,232,.7)" , aberto:agora <= BAZAAR_V_CFG.deadline },
     { id:"esquire-hyunjin", label:"Esquire Hyunjin", icon:"◈", count:esqHjCount, tipo:"externo",  cor:"rgba(245,240,232,.7)", aberto:agora <= ESQUIRE_HJ_CFG.deadline },
     { id:"marie-claire-felix", label:"Marie Claire Felix", icon:"◈", count:marieClaireCount, tipo:"externo",  cor:"rgba(245,240,232,.7)", aberto:agora <= MARIE_CLAIRE_FELIX_CFG.deadline },
+    { id:"esquire-han", label:"Esquire Han", icon:"◈", count:esqHanCount, tipo:"externo",  cor:"rgba(245,240,232,.7)", aberto:agora <= ESQUIRE_HAN_CFG.deadline },
     { id:"smolmerch",        label:"Smol Merch",          icon:"◈", count:smolmerchCount,   tipo:"externo",  cor:"rgba(245,240,232,.7)" , aberto:agora <= SMOLMERCH_CFG.deadline },
     { id:"dicon-origin",     label:"DICON x D'FESTA THE ORIGIN", icon:"◈", count:diconCount, tipo:"externo",  cor:"rgba(245,240,232,.7)", aberto:!DICON_CFG.bloqueado && agora <= DICON_CFG.deadline },
     { id:"promo-murce-50",  label:"PROMO-MURCE-50", icon:"◈", count:promoMurceCount, tipo:"externo",  cor:"rgba(245,240,232,.7)", aberto:!PROMO_MURCE_50_CFG.bloqueado },
@@ -28286,6 +28314,16 @@ function PrevendaTab({ user }) {
   const singbaAberto = now <= SINGBA_DEADLINE;
 
   const formularios = [
+    {
+      key: "esquire-han",
+      ativo: now <= ESQUIRE_HAN_CFG.deadline,
+      titulo: "ESQUIRE",
+      subtitulo: "Han — 3 capas",
+      url: "/esquire-han",
+      img: ESQUIRE_HAN_CAPAS[0].img,
+      tags: ["Pedidos até 20/12, 23h59", "Pagamento imediato", "Risco de sold-out"],
+      info: "R$ 70,00 por unidade · PIX ou cartão com juros · frete somado em 21/12 · envio previsto 06/01 · sem taxa da Receita Federal",
+    },
     {
       key: "winter-village",
       ativo: !WINTER_VILLAGE_CFG.deadline || now <= WINTER_VILLAGE_CFG.deadline,
@@ -29906,6 +29944,7 @@ function AppPrincipal() {
   if (window.location.pathname === "/dazed-seungmin") return <ExigeContaAtiva><WMagFormPage cfg={DAZED_SM_CFG} /></ExigeContaAtiva>;
   if (window.location.pathname === "/esquire-hyunjin") return <ExigeContaAtiva><WMagFormPage cfg={ESQUIRE_HJ_CFG} /></ExigeContaAtiva>;
   if (window.location.pathname === "/marie-claire-felix") return <ExigeContaAtiva><WMagFormPage cfg={MARIE_CLAIRE_FELIX_CFG} /></ExigeContaAtiva>;
+  if (window.location.pathname === "/esquire-han") return <ExigeContaAtiva><WMagFormPage cfg={ESQUIRE_HAN_CFG} /></ExigeContaAtiva>;
   if (window.location.pathname === "/dazed-han") return <ExigeContaAtiva><WMagFormPage cfg={DAZED_HAN_CFG} /></ExigeContaAtiva>;
   if (window.location.pathname === "/bazaar-v") return <ExigeContaAtiva><WMagFormPage cfg={BAZAAR_V_CFG} /></ExigeContaAtiva>;
   if (window.location.pathname === "/smolmerch") return <ExigeContaAtiva><SmolMerchFormPage pixKey={PIX_KEY} /></ExigeContaAtiva>;
