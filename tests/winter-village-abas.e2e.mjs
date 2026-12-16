@@ -64,7 +64,7 @@ const aba = (page, id) => page.locator("[role=tab][data-aba=" + id + "]");
 {
   const { ctx, page, reg, erros } = await nova(ABERTO);
   const abas = page.getByRole("tab");
-  ok(await abas.count() === 2 && /OFFLINE/.test(await abas.nth(0).innerText()) && /ONLINE/.test(await abas.nth(1).innerText()), "duas abas: OFFLINE e ONLINE");
+  ok(await abas.count() === 3 && /OFFLINE/.test(await abas.nth(0).innerText()) && /ONLINE/.test(await abas.nth(1).innerText()) && /MEMBER CLAIM/.test(await abas.nth(2).innerText()), "três abas: OFFLINE, ONLINE e MEMBER CLAIM");
   ok(/até 26\/12/.test(await aba(page, "offline").innerText()) && /até 07\/01/.test(await aba(page, "online").innerText()), "cada aba mostra o prazo dos pedidos (26/12 e 07/01)");
   ok(await ehOffline(page) && await aba(page, "offline").getAttribute("aria-selected") === "true", "link geral abre a aba OFFLINE (fundo verde, arte do Offline)");
   ok(await page.getByTestId("pob").count() === 1, "aba OFFLINE mostra a POB OFFLINE");
@@ -95,6 +95,43 @@ for (const [id, tabela, item, total, rotulo] of [["offline", "pedidos_winter_vil
   ok(/Pedido registrado!/.test(await texto(page)) && !erros.length, "aba " + rotulo + ": tela de sucesso, sem erro de página"); await ctx.close();
 }
 
+// ── MEMBER CLAIM: só o Secret Ornament, R$130, sem POB, vermelho, só pagar depois ──
+const ehClaim = async page => /rgb\(214, 40, 57\)/.test(await fundo(page)) && await page.getByAltText("Winter Village Member Claim").isVisible();
+{
+  const { ctx, page, reg, erros } = await nova(ABERTO);
+  await aba(page, "claim").click(); await page.waitForTimeout(500);
+  if (TELAS) await page.screenshot({ path: TELAS + "/abas-claim.png" });
+  if (TELAS) { await page.getByText("ESCOLHER MEMBRO", { exact: false }).first().scrollIntoViewIfNeeded().catch(() => {}); await page.getByText("Wolf Chan", { exact: true }).first().scrollIntoViewIfNeeded(); await page.evaluate(() => window.scrollBy(0, -300)); await page.waitForTimeout(300); await page.screenshot({ path: TELAS + "/abas-claim-itens.png" }); }
+  const corpo = await texto(page);
+  ok(await ehClaim(page) && await aba(page, "claim").getAttribute("aria-selected") === "true" && new URL(page.url()).pathname === "/na-coreia/winter-village-member-claim", "aba MEMBER CLAIM: fundo vermelho, arte e endereço …-member-claim");
+  ok(await page.getByTestId("pob").count() === 0 && !/POB (OFFLINE|ONLINE)/.test(corpo) && /Não inclui nenhuma POB/.test(corpo), "MEMBER CLAIM: sem nenhuma POB (e o aviso diz isso)");
+  ok(await page.getByText("SKZOO Secret Ornament", { exact: true }).count() === 2 /* o item e o destaque no aviso */ && !/SKZOO Plush Giant|SKZOO Mug|Roll Sticker/.test(corpo), "MEMBER CLAIM: só o SKZOO Secret Ornament");
+  ok((corpo.match(/R\$130,00/g) || []).length >= 8 && !/PEDIDOS ATÉ/.test(corpo), "MEMBER CLAIM: R$130,00 em cada um dos 8 membros e sem prazo de pedidos");
+  ok(/MEMBER CLAIM:/.test(corpo) && /apenas depois de garantir o item/.test(corpo), "aviso: pagamento apenas depois de garantir o item");
+  ok(await page.getByRole("button", { name: "Pagar agora" }).count() === 0 && await page.getByRole("button", { name: "PIX" }).count() === 0 && await page.getByRole("button", { name: "Cartão" }).count() === 0 && await page.locator("input[type=file]").count() === 0, "MEMBER CLAIM: sem pagar agora (nem PIX, nem cartão, nem comprovante)");
+  // pedido: 1 × Leebit + 2 × FoxI.Ny = 3 × R$130 = R$390, pagar depois
+  const linha = n => page.locator("div").filter({ has: page.getByText(n, { exact: true }) }).filter({ has: page.getByLabel("aumentar") }).last();
+  await linha("Leebit").getByLabel("aumentar").click(); await page.waitForTimeout(80);
+  await linha("FoxI.Ny").getByLabel("aumentar").click(); await page.waitForTimeout(80); await linha("FoxI.Ny").getByLabel("aumentar").click(); await page.waitForTimeout(150);
+  ok(/3 unidades R\$390,00/.test(await texto(page)), "carrinho: 3 unidades, R$390,00 (3 × R$130)");
+  await page.getByRole("button", { name: /CONFIRMAR PEDIDO/ }).click(); await page.waitForTimeout(1200);
+  const e = reg.pedidos[0], d = e?.p_dados || {};
+  ok(reg.pedidos.length === 1 && e.p_tabela === "pedidos_winter_village_claim" && d.valor_total === 390 && d.qtd_total === 3 && d.forma_pagamento === "depois" && d.status === "pendente", "pedido vai para pedidos_winter_village_claim: 3 unidades, R$390, pagar depois, pendente");
+  ok(d.itens?.some(i => i.produto === "SKZOO Secret Ornament" && i.opcao === "Leebit" && i.qtd === 1 && i.preco === 130) && d.itens?.some(i => i.opcao === "FoxI.Ny" && i.qtd === 2), "itens gravados com membro, quantidade e preço R$130");
+  ok(reg.uploads.length === 0 && !d.comprovante_url, "nenhum comprovante enviado");
+  const fim = await texto(page);
+  ok(/Pedido registrado!/.test(fim) && /Avisaremos quando o seu item for garantido e como pagar\./.test(fim), "tela de sucesso: avisa que o pagamento vem depois de garantir o item");
+  ok(reg.escritas.filter(x => !/^PATCH joiners$/.test(x)).length === 0, "nenhuma outra escrita no banco além do pedido");
+  ok(!erros.length, "sem erro de página (member claim)" + (erros.length ? ": " + erros.join(" | ") : "")); await ctx.close();
+}
+{
+  const { ctx, page, erros } = await nova(ABERTO, "/na-coreia/winter-village-member-claim");
+  ok(await ehClaim(page) && await aba(page, "claim").getAttribute("aria-selected") === "true", "link /na-coreia/winter-village-member-claim abre a aba MEMBER CLAIM");
+  await aba(page, "offline").click(); await page.waitForTimeout(500);
+  ok(await ehOffline(page), "voltar para OFFLINE a partir do claim");
+  ok(!erros.length, "sem erro de página (link claim)"); await ctx.close();
+}
+
 // ── links antigos abrem a aba certa ──
 for (const [caminho, certa] of [["/na-coreia/winter-village-offline", "offline"], ["/na-coreia/winter-village-online", "online"], ["/na-coreia/winter-village-online/", "online"]]) {
   const { ctx, page, erros } = await nova(ABERTO, caminho);
@@ -115,9 +152,9 @@ for (const [caminho, certa] of [["/na-coreia/winter-village-offline", "offline"]
 // ── 08/01: tudo encerrado ──
 {
   const { ctx, page, erros } = await nova(TUDO_FECHADO);
-  ok(/encerrad/i.test(await texto(page)) && await page.getByLabel("aumentar").count() === 0, "08/01: as duas abas encerradas, sem botões de quantidade");
+  ok(await ehClaim(page) && /OFFLINE[\s\S]*encerrado/.test(await aba(page, "offline").innerText()) && /ONLINE[\s\S]*encerrado/.test(await aba(page, "online").innerText()), "08/01: Offline e Online encerrados; o link geral abre no MEMBER CLAIM (sem prazo, segue aberto)");
   await aba(page, "online").click(); await page.waitForTimeout(400);
-  ok(/encerrad/i.test(await texto(page)) && await page.getByLabel("aumentar").count() === 0, "08/01: aba ONLINE também encerrada");
+  ok(/encerrad/i.test(await texto(page)) && await page.getByLabel("aumentar").count() === 0, "08/01: aba ONLINE encerrada, sem botões de quantidade");
   ok(!erros.length, "sem erro de página (08/01)"); await ctx.close();
 }
 
