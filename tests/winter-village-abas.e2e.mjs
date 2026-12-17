@@ -15,7 +15,7 @@ const jwt = t => `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: UID, email: 
 const sessao = t => ({ access_token: jwt(t), token_type: "bearer", expires_in: 3600 * 24 * 30, expires_at: Math.floor(t / 1000) + 3600 * 24 * 30, refresh_token: "r",
   user: { id: UID, aud: "authenticated", role: "authenticated", email: ANA.email, app_metadata: {}, user_metadata: {}, created_at: "2026-01-01T00:00:00Z" } });
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
-const ABERTO = new Date("2026-12-20T12:00:00-03:00"), SO_ONLINE = new Date("2026-12-27T12:00:00-03:00"), TUDO_FECHADO = new Date("2027-01-08T00:30:00-03:00");
+const ABERTO = new Date("2026-12-15T12:00:00-03:00"), SO_ONLINE = new Date("2026-12-17T12:00:00-03:00"), TUDO_FECHADO = new Date("2027-01-08T00:30:00-03:00");
 
 const servidor = await createServer({ server: { port: PORTA, strictPort: true }, logLevel: "error" });
 await servidor.listen();
@@ -65,7 +65,7 @@ const aba = (page, id) => page.locator("[role=tab][data-aba=" + id + "]");
   const { ctx, page, reg, erros } = await nova(ABERTO);
   const abas = page.getByRole("tab");
   ok(await abas.count() === 3 && /OFFLINE/.test(await abas.nth(0).innerText()) && /ONLINE/.test(await abas.nth(1).innerText()) && /MEMBER CLAIM/.test(await abas.nth(2).innerText()), "três abas: OFFLINE, ONLINE e MEMBER CLAIM");
-  ok(/até 26\/12/.test(await aba(page, "offline").innerText()) && /até 07\/01/.test(await aba(page, "online").innerText()), "cada aba mostra o prazo dos pedidos (26/12 e 07/01)");
+  ok(/até 17\/12/.test(await aba(page, "offline").innerText()) && /até 07\/01/.test(await aba(page, "online").innerText()), "cada aba mostra o prazo dos pedidos (17/12 e 07/01)");
   ok(await ehOffline(page) && await aba(page, "offline").getAttribute("aria-selected") === "true", "link geral abre a aba OFFLINE (fundo verde, arte do Offline)");
   ok(await page.getByTestId("pob").count() === 1, "aba OFFLINE mostra a POB OFFLINE");
   ok(await page.getByText("SKZOO Reusable Bag M", { exact: true }).count() === 1, "aba OFFLINE: itens do Offline (Reusable Bag M separada)");
@@ -139,14 +139,14 @@ for (const [caminho, certa] of [["/na-coreia/winter-village-offline", "offline"]
   ok(!erros.length, "sem erro de página (" + caminho + ")"); await ctx.close();
 }
 
-// ── 27/12: o Offline já fechou (26/12), o link geral abre direto no Online ──
+// ── 17/12: o Offline já fechou, o link geral abre direto no Online ──
 {
   const { ctx, page, erros } = await nova(SO_ONLINE);
-  ok(await ehOnline(page) && await aba(page, "online").getAttribute("aria-selected") === "true", "27/12: o link geral abre no ONLINE (o Offline já fechou)");
-  ok(/OFFLINE[\s\S]*encerrado/.test(await aba(page, "offline").innerText()), "27/12: a aba OFFLINE mostra 'encerrado'");
+  ok(await ehOnline(page) && await aba(page, "online").getAttribute("aria-selected") === "true", "17/12: o link geral abre no ONLINE (o Offline já fechou)");
+  ok(/OFFLINE[\s\S]*encerrado/.test(await aba(page, "offline").innerText()), "17/12: a aba OFFLINE mostra 'encerrado'");
   await aba(page, "offline").click(); await page.waitForTimeout(500);
-  ok(await ehOffline(page) && /encerrad/i.test(await texto(page)) && await page.getByLabel("aumentar").count() === 0, "27/12: abrir a aba OFFLINE mostra o formulário encerrado, sem botões de quantidade");
-  ok(!erros.length, "sem erro de página (27/12)"); await ctx.close();
+  ok(await ehOffline(page) && /encerrad/i.test(await texto(page)) && await page.getByLabel("aumentar").count() === 0, "17/12: abrir a aba OFFLINE mostra o formulário encerrado, sem botões de quantidade");
+  ok(!erros.length, "sem erro de página (17/12)"); await ctx.close();
 }
 
 // ── 08/01: tudo encerrado ──

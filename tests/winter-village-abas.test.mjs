@@ -27,8 +27,8 @@ test("Winter Village abas: três abas, cada uma com a configuração, a tabela e
 });
 
 test("Winter Village abas: a aba padrão é a primeira que ainda aceita pedidos", () => {
-  assert.equal(abaPadrao(new Date("2026-12-20T12:00:00-03:00")), "offline", "as duas abertas: Offline primeiro");
-  assert.equal(abaPadrao(new Date("2026-12-27T12:00:00-03:00")), "online", "Offline fechou em 26/12: abre no Online");
+  assert.equal(abaPadrao(new Date("2026-12-15T12:00:00-03:00")), "offline", "as duas abertas: Offline primeiro");
+  assert.equal(abaPadrao(new Date("2026-12-17T12:00:00-03:00")), "online", "Offline fechou em 17/12: abre no Online");
   assert.equal(abaPadrao(new Date("2027-01-08T00:30:00-03:00")), "claim", "Offline e Online fecharam: o MEMBER CLAIM (sem prazo) segue aberto");
 });
 

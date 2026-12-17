@@ -1,4 +1,4 @@
-// Teste de navegador do formulário WINTER VILLAGE POP-UP OFFLINE (/na-coreia/winter-village-offline), já ABERTO (pedidos até 26/12, pagamento até 28/12). API SIMULADA (Playwright): NÃO toca no Supabase real, nada é enviado.
+// Teste de navegador do formulário WINTER VILLAGE POP-UP OFFLINE (/na-coreia/winter-village-offline), ENCERRADO em 17/12 (o formulário aberto é testado com o relógio em 15/12; pagamento até 28/12). API SIMULADA (Playwright): NÃO toca no Supabase real, nada é enviado.
 // Uso: node tests/winter-village.e2e.mjs [pasta-para-capturas-de-tela]
 import { chromium } from "playwright";
 import { createServer } from "vite";
@@ -17,9 +17,12 @@ const servidor = await createServer({ server: { port: PORTA, strictPort: true },
 await servidor.listen();
 const browser = await chromium.launch();
 
-async function nova(tela, reduzirMovimento = false, url = "/na-coreia/winter-village-offline") {
+const ABERTO = new Date("2026-12-15T12:00:00-03:00"), ENCERRADO = new Date("2026-12-17T12:00:00-03:00");
+
+async function nova(tela, reduzirMovimento = false, url = "/na-coreia/winter-village-offline", agora = ABERTO) {
   const ctx = await browser.newContext({ viewport: tela, colorScheme: "dark", reducedMotion: reduzirMovimento ? "reduce" : "no-preference" });
-  const t0 = Date.now();
+  const t0 = agora.getTime();
+  await ctx.clock.install({ time: agora }); await ctx.clock.resume();
   await ctx.addInitScript(([u, ref, s, t]) => {
     localStorage.setItem("anticeg_user_v2", JSON.stringify(u));
     localStorage.setItem("anticeg_session_at_v2", String(t));
@@ -63,10 +66,10 @@ async function nova(tela, reduzirMovimento = false, url = "/na-coreia/winter-vil
   ok(Object.values(linhas).every(l => l.length === 2 && l[0].h === l[1].h), "cada linha tem 2 cards com a foto na mesma altura (nomes alinhados)");
   for (const nome of ["SKZOO Plush Giant Ver.", "SKZOO Secret Ornament", "SKZOO Music Box", "SKZOO Reusable Bag XL", "SKZOO Pajama Robe"]) ok(corpo.includes(nome), `produto na tela: ${nome}`);
   ok(!/ainda não está aberto/i.test(corpo) && !/AINDA NÃO DISPONÍVEL/.test(corpo), "formulário aberto: sem o aviso amarelo de 'ainda não aberto'");
-  ok(/PEDIDOS ATÉ 26\/12/.test(corpo), "faixa 'PEDIDOS ATÉ 26/12' no topo");
+  ok(/PEDIDOS ATÉ 17\/12/.test(corpo), "faixa 'PEDIDOS ATÉ 17/12' no topo");
   ok(!/preço em breve/.test(corpo) && !/R\$0,00/.test(corpo), "todos os itens têm preço (sem 'preço em breve' nem R$0,00)");
   ok(/R\$105,00/.test(corpo) && /R\$45,00/.test(corpo) && /R\$606,00/.test(corpo), "preços na tela: Secret Ornament R$105, Roll Sticker R$45, Plush Giant R$606");
-  for (const t of ["Encomenda antecipada para a compra presencial no pop-up com a POB OFFLINE, na Coreia.", "Caso o item se esgote, poderá ser direcionado para a compra ONLINE.", "Os itens secret são aleatórios: não dá para escolher o design.", "Forms aberto até o dia 26 de dezembro", "Prazo de pagamento até o dia 28 de dezembro", "Envio Inter e Taxa RF previstos para final de janeiro/início de fevereiro.", "POB OFF: gastar aprox. R$200 e ganha 2 photocards ALEATÓRIOS."])
+  for (const t of ["Encomenda antecipada para a compra presencial no pop-up com a POB OFFLINE, na Coreia.", "Caso o item se esgote, poderá ser direcionado para a compra ONLINE.", "Os itens secret são aleatórios: não dá para escolher o design.", "Forms encerrado no dia 17 de dezembro", "Prazo de pagamento até o dia 28 de dezembro", "Envio Inter e Taxa RF previstos para final de janeiro/início de fevereiro.", "POB OFF: gastar aprox. R$200 e ganha 2 photocards ALEATÓRIOS."])
     ok(corpo.toLowerCase().includes(t.toLowerCase()), `aviso na tela: ${t}`);
   // caixa de avisos em verde sólido
   const caixaAviso = await page.evaluate(() => { const t = [...document.querySelectorAll("div")].find(d => d.firstElementChild && /AVISOS IMPORTANTES/.test(d.firstElementChild.textContent) && d.children.length >= 5); return { fundo: getComputedStyle(t).backgroundColor }; });
@@ -156,7 +159,7 @@ async function nova(tela, reduzirMovimento = false, url = "/na-coreia/winter-vil
   ok(iOff >= 0 && hrefs[iOff + 1] === "/na-coreia/winter-village-online", "Pré-vendas: o Winter Village Offline está entre as Abertas, e o ONLINE vem logo depois");
   const primeiro = page.locator('a[href="/na-coreia/winter-village-offline"]').filter({ hasText: "PREENCHER FORMULÁRIO →" }).first();
   const corpo = (await page.locator("body").innerText()).replace(/\s+/g, " ");
-  ok(/WINTER VILLAGE POP-UP OFFLINE ABERTO/.test(corpo) && /Pedidos até 26\/12/.test(corpo) && /de R\$ 45 a R\$ 606/.test(corpo), "Pré-vendas: título, selo ABERTO, prazo e faixa de preço");
+  ok(/WINTER VILLAGE POP-UP OFFLINE ABERTO/.test(corpo) && /Pedidos até 17\/12/.test(corpo) && /de R\$ 45 a R\$ 606/.test(corpo), "Pré-vendas: título, selo ABERTO, prazo e faixa de preço");
   const img = page.locator("img[src='/winter-village/card.jpg']").first();   // o cartão do ONLINE usa a mesma imagem
   ok(await img.evaluate(i => i.complete && i.naturalWidth > 0), "Pré-vendas: a imagem do cartão carrega");
   if (TELAS) await page.screenshot({ path: `${TELAS}/winter-village-prevendas.png` });
@@ -171,6 +174,26 @@ async function nova(tela, reduzirMovimento = false, url = "/na-coreia/winter-vil
   if (TELAS) await page.screenshot({ path: `${TELAS}/winter-village-pc-topo.png` });
   ok(await page.getByRole("button", { name: /CONFIRMAR PEDIDO/ }).isDisabled(), "computador: botão desligado até escolher um item");
   ok(!erros.length, "sem erro de página (computador)"); await ctx.close();
+}
+
+// ── depois do fechamento (17/12) ──
+{
+  const { ctx, page, reg, erros } = await nova({ width: 390, height: 844 }, false, "/na-coreia/winter-village-offline", ENCERRADO);
+  const corpo = (await page.locator("body").innerText()).replace(/\s+/g, " ");
+  ok(/Pedidos encerrados em 17\/12\./.test(corpo), "encerrado: aviso 'Pedidos encerrados em 17/12.'");
+  ok(await page.getByLabel("aumentar").count() === 0 && await page.getByRole("button", { name: /CONFIRMAR PEDIDO/ }).count() === 0, "encerrado: sem botões de quantidade nem de envio");
+  ok(reg.pedidos.length === 0 && !reg.escritas.some(e => /pedidos_/.test(e)) && !erros.length, "encerrado: nenhum pedido gravado e sem erro de página");
+  if (TELAS) await page.screenshot({ path: `${TELAS}/winter-village-encerrado.png` });
+  await ctx.close();
+}
+
+// ── Pré-vendas depois do fechamento: o Offline sai das Abertas e o Online continua ──
+{
+  const { ctx, page, erros } = await nova({ width: 390, height: 844 }, false, "/?tab=prevenda", ENCERRADO);
+  await page.locator('a[href="/na-coreia/winter-village-online"]').first().waitFor({ timeout: 10000 });
+  const hrefs = await page.getByText("PREENCHER FORMULÁRIO →").evaluateAll(l => l.map(e => e.getAttribute("href")));
+  ok(!hrefs.includes("/na-coreia/winter-village-offline") && hrefs.includes("/na-coreia/winter-village-online") && !erros.length, "Pré-vendas em 17/12: o Offline saiu das Abertas e o ONLINE continua");
+  await ctx.close();
 }
 
 await browser.close(); await servidor.close();
