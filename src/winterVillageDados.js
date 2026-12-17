@@ -2,7 +2,7 @@
 // SKZ x SKZOO POP-UP STORE · RUN IT & STAY in Winter Village. Compra presencial OFFLINE na Coreia em 31/12/2026
 // (primeira parada do Merch & Events). Lineup, nomes e tipos enviados pela dona; fotos em public/winter-village/.
 // Preços em reais (já convertidos), enviados pela dona em 09/12, na ordem da lista de produtos abaixo. Sem frete informado.
-// Aberto em 09/12 (prazos da dona): pedidos até 26/12 e pagamento até 28/12.
+// Aberto em 09/12 (pedidos até 26/12) e FECHADO antes do prazo em 17/12, a pedido da dona. Pagamento segue até 28/12.
 // Usa o mesmo formulário e o mesmo painel dos outros forms de loja (SmolMerchFormPage / AdminSmolMerch).
 export const fotoWv = arq => `/winter-village/${encodeURIComponent(arq)}`;
 
@@ -64,8 +64,8 @@ export const WINTER_VILLAGE_CFG = {
   neve: true,
   // true = "em breve": a página mostra os itens e os preços, mas não aceita pedido.
   bloqueado: false,
-  // pedidos até o fim do dia 26/12; pagamento até 28/12 (horário de Brasília)
-  deadline: new Date("2026-12-26T23:59:59-03:00"), pedidosAte: "26/12", pagarAte: "28 de dezembro",
+  // pedidos encerrados em 17/12 (horário de Brasília); o pagamento de quem já pediu segue até 28/12
+  deadline: new Date("2026-12-17T08:40:00-03:00"), pedidosAte: "17/12", pagarAte: "28 de dezembro",
   cabecalho: true,               // barra ANTICEG no topo
   dadosTravados: true,           // joiner cadastrada: dados do cadastro travados, com o botão "Editar"
   colunas: 2,                    // produtos em duas colunas; membro/versão numa janela
@@ -84,7 +84,7 @@ export const WINTER_VILLAGE_CFG = {
     "Encomenda antecipada para a compra **presencial** no pop-up com a **POB OFFLINE**, na Coreia.",
     "Caso o item se esgote, poderá ser direcionado para a compra **ONLINE**.",
     "Os itens **Secret** são aleatórios: não dá para escolher o design.",
-    "Forms aberto até o dia **26 de dezembro**.",
+    "Forms **encerrado** no dia **17 de dezembro**.",
     "Prazo de pagamento até o dia **28 de dezembro**.",
     "Envio Inter e Taxa RF previstos para **final de janeiro/início de fevereiro**.",
     "**POB OFF:** gastar aprox. **R$200** e ganha **2 photocards ALEATÓRIOS**.",

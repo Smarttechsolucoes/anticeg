@@ -52,11 +52,11 @@ test("preços: os 22 valores enviados pela dona (R$), na ordem da lista; todas a
   assert.deepEqual(WINTER_VILLAGE_FAIXA, { min: 45, max: 606 });
 });
 
-test("config: tabela e pasta certas, pagar agora ou depois; ABERTO com pedidos até 26/12 e pagamento até 28/12 (prazos dela, 09/12)", () => {
+test("config: tabela e pasta certas, pagar agora ou depois; pedidos ENCERRADOS em 17/12 (pedido dela) e pagamento até 28/12", () => {
   assert.equal(WINTER_VILLAGE_CFG.bloqueado, false);
   assert.equal(WINTER_VILLAGE_CFG.avisoDestaque, undefined, "sem o aviso amarelo de 'ainda não está aberto'");
-  assert.equal(WINTER_VILLAGE_CFG.deadline.toISOString(), "2026-12-27T02:59:59.000Z", "pedidos até o fim do dia 26/12 (horário de Brasília)");
-  assert.equal(WINTER_VILLAGE_CFG.pedidosAte, "26/12");
+  assert.equal(WINTER_VILLAGE_CFG.deadline.toISOString(), "2026-12-17T11:40:00.000Z", "pedidos encerrados em 17/12 (horário de Brasília)");
+  assert.equal(WINTER_VILLAGE_CFG.pedidosAte, "17/12");
   assert.match(WINTER_VILLAGE_CFG.pagarAte, /28 de dezembro/);
   assert.match(WINTER_VILLAGE_CFG.textoDepois, /28 de dezembro/);
   assert.match(WINTER_VILLAGE_CFG.sucessoDepois, /28 de dezembro/);
@@ -74,7 +74,7 @@ test("config: tabela e pasta certas, pagar agora ou depois; ABERTO com pedidos a
   assert.match(avisos, /Encomenda antecipada para a compra presencial no pop-up com a POB OFFLINE, na Coreia\./);
   assert.match(avisos, /Caso o item se esgote, poderá ser direcionado para a compra ONLINE\./);
   assert.match(avisos, /Os itens Secret são aleatórios: não dá para escolher o design\./);
-  assert.match(avisos, /Forms aberto até o dia 26 de dezembro/);
+  assert.match(avisos, /Forms encerrado no dia 17 de dezembro/);
   assert.match(avisos, /Prazo de pagamento até o dia 28 de dezembro/);
   assert.ok(avisos.includes("Envio Inter e Taxa RF previstos para final de janeiro/início de fevereiro."));
   assert.ok(avisos.includes("POB OFF: gastar aprox. R$200 e ganha 2 photocards ALEATÓRIOS."));
