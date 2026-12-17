@@ -67,6 +67,7 @@ async function nova(tela, reduzirMovimento = false, url = "/na-coreia/winter-vil
   for (const nome of ["SKZOO Plush Giant Ver.", "SKZOO Secret Ornament", "SKZOO Music Box", "SKZOO Reusable Bag XL", "SKZOO Pajama Robe"]) ok(corpo.includes(nome), `produto na tela: ${nome}`);
   ok(!/ainda não está aberto/i.test(corpo) && !/AINDA NÃO DISPONÍVEL/.test(corpo), "formulário aberto: sem o aviso amarelo de 'ainda não aberto'");
   ok(/PEDIDOS ATÉ 17\/12/.test(corpo), "faixa 'PEDIDOS ATÉ 17/12' no topo");
+  ok(await page.getByTestId("selo-encerrado").count() === 0, "aberto: sem o selo ENCERRADO na capa");
   ok(!/preço em breve/.test(corpo) && !/R\$0,00/.test(corpo), "todos os itens têm preço (sem 'preço em breve' nem R$0,00)");
   ok(/R\$105,00/.test(corpo) && /R\$45,00/.test(corpo) && /R\$606,00/.test(corpo), "preços na tela: Secret Ornament R$105, Roll Sticker R$45, Plush Giant R$606");
   for (const t of ["Encomenda antecipada para a compra presencial no pop-up com a POB OFFLINE, na Coreia.", "Caso o item se esgote, poderá ser direcionado para a compra ONLINE.", "Os itens secret são aleatórios: não dá para escolher o design.", "Forms encerrado no dia 17 de dezembro", "Prazo de pagamento até o dia 28 de dezembro", "Envio Inter e Taxa RF previstos para final de janeiro/início de fevereiro.", "POB OFF: gastar aprox. R$200 e ganha 2 photocards ALEATÓRIOS."])
@@ -183,7 +184,14 @@ async function nova(tela, reduzirMovimento = false, url = "/na-coreia/winter-vil
   ok(/Pedidos encerrados em 17\/12\./.test(corpo), "encerrado: aviso 'Pedidos encerrados em 17/12.'");
   ok(await page.getByLabel("aumentar").count() === 0 && await page.getByRole("button", { name: /CONFIRMAR PEDIDO/ }).count() === 0, "encerrado: sem botões de quantidade nem de envio");
   ok(reg.pedidos.length === 0 && !reg.escritas.some(e => /pedidos_/.test(e)) && !erros.length, "encerrado: nenhum pedido gravado e sem erro de página");
+  const cobre = async p => p.evaluate(() => { const s = document.querySelector("[data-testid=selo-encerrado]"); if (!s) return null; const a = s.getBoundingClientRect(), i = s.parentElement.querySelector("img").getBoundingClientRect(), t = s.firstElementChild.getBoundingClientRect(); return { capa: Math.abs(a.width - i.width) <= 1 && Math.abs(a.height - i.height) <= 1, dentro: t.left >= i.left && t.right <= i.right && t.top >= i.top && t.bottom <= i.bottom, texto: s.innerText.trim(), px: parseFloat(getComputedStyle(s.firstElementChild).fontSize) }; });
+  const cel = await cobre(page);
+  ok(cel && cel.texto === "ENCERRADO" && cel.capa && cel.dentro, "encerrado (celular): 'ENCERRADO' cobre a capa e cabe nela " + JSON.stringify(cel));
   if (TELAS) await page.screenshot({ path: `${TELAS}/winter-village-encerrado.png` });
+  await page.setViewportSize({ width: 1280, height: 800 }); await page.waitForTimeout(400);
+  const pc = await cobre(page);
+  ok(pc && pc.capa && pc.dentro && pc.px > cel.px, "encerrado (computador): selo maior, ainda dentro da capa " + JSON.stringify(pc));
+  if (TELAS) await page.screenshot({ path: `${TELAS}/winter-village-encerrado-computador.png` });
   await ctx.close();
 }
 

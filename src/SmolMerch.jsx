@@ -456,7 +456,15 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
         <div style={{ marginBottom: 28, textAlign: "center" }}>
           {cfg.selo !== "" && <div style={{ fontFamily: mono, fontSize: 9, letterSpacing: "4px", color: "var(--sm-t30, rgba(245,240,232,.3))", marginBottom: 8 }}>{cfg.selo ?? "ANTI CEGS × PRÉ-VENDA"}</div>}
           {cfg.capa
-            ? <img src={fotoDe(cfg.capa)} alt={cfg.titulo} style={{ display: "block", width: "100%", height: "auto", margin: "0 auto 4px", borderRadius: 12 }} />
+            ? <div style={{ position: "relative", margin: "0 auto 4px" }}>
+                <img src={fotoDe(cfg.capa)} alt={cfg.titulo} style={{ display: "block", width: "100%", height: "auto", borderRadius: 12 }} />
+                {/* cfg.seloEncerrado: depois do prazo, um "ENCERRADO" grande por cima da capa */}
+                {encerrado && cfg.seloEncerrado && (
+                  <div data-testid="selo-encerrado" style={{ position: "absolute", inset: 0, borderRadius: 12, background: "rgba(0,0,0,.55)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                    <div style={{ transform: "rotate(-6deg)", border: "4px solid #fff", borderRadius: 12, padding: "6px 16px", background: "rgba(0,0,0,.45)", color: "#fff", fontSize: "clamp(30px, 9vw, 72px)", fontWeight: 900, letterSpacing: "3px", lineHeight: 1.15 }}>ENCERRADO</div>
+                  </div>
+                )}
+              </div>
             : <div style={{ fontSize: "clamp(22px,6vw,32px)", fontWeight: 900, letterSpacing: "-1px", lineHeight: 1.1 }}>{cfg.titulo}</div>}
           {cfg.sub && <div style={{ fontFamily: mono, fontSize: 11, color: "var(--sm-t50, rgba(245,240,232,.5))", marginTop: 6 }}>{cfg.sub}</div>}
           {!encerrado && cfg.pedidosAte && (

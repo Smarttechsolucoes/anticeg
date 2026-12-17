@@ -58,6 +58,7 @@ export const WINTER_VILLAGE_CFG = {
   tabela: "pedidos_winter_village", pasta: "winter-village", produto: "WINTER VILLAGE POP-UP OFFLINE",
   titulo: "Winter Village Pop-up Offline", sub: "SKZ x SKZOO Pop-up Store · RUN IT & STAY in Winter Village · compra presencial OFFLINE",
   capa: "capa.jpg",              // a arte do evento entra no lugar do título escrito
+  seloEncerrado: true,           // depois do prazo, "ENCERRADO" grande por cima da arte (vale para as três abas, cada uma com o seu prazo)
   // fundo verde (o verde das fotos do evento), com neve caindo por cima (ver temaForm.js e Neve.jsx)
   // aviso = a caixa de AVISOS IMPORTANTES em verde sólido (o verde de fundo das fotos)
   tema: { escuro: true, fundo: "linear-gradient(180deg,#0f7a52 0%,#0b6444 45%,#07452f 100%)", preco: "#a6f2c9", aviso: "#088559" },
