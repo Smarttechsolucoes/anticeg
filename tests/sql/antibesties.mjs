@@ -111,6 +111,17 @@ ok(painel.denuncias.length === 1 && painel.denuncias[0].quantas === 3 && painel.
 await f("dona", "ab_admin_moderar", { p_tipo: "publicacao", p_alvo: p1.id, p_acao: "restaurar" });
 ok((await f("cami", "ab_feed")).some(x => x.id === p1.id) && (await f("dona", "ab_admin_painel")).denuncias.length === 0, "restaurar volta ao ar e encerra as denúncias");
 
+// ── link de uma publicação (modo "uma"): vale só para quem está dentro e só para o que ela pode ver ──
+const uma = (quem, id) => f(quem, "ab_feed", { p_modo: "uma", p_id: id });
+ok((await uma("cami", p1.id)).map(x => x.id).join() === p1.id, "o link abre a publicação para quem está na área");
+ok((await uma("cami", "00000000-0000-0000-0000-000000000000")).length === 0, "link de publicação que não existe volta vazio");
+await recusa(() => como(db, "anon", () => db.query("select public.ab_feed('uma', null, null, $1::uuid)", [p1.id])), "permission denied", "visitante não abre o link");
+await recusa(() => uma("meio", p1.id), "sem_acesso", "cadastro pela metade não abre o link");
+await recusa(() => uma("bloq", p1.id), "sem_acesso", "cadastro bloqueado não abre o link");
+await f("dona", "ab_admin_config", { p_acesso: "admin", p_regras: null });
+await recusa(() => uma("cami", p1.id), "sem_acesso", "com a área fechada, o link também fecha");
+await f("dona", "ab_admin_config", { p_acesso: "todas", p_regras: null });
+
 // ── foto enviada e não publicada ──
 const solta = await enviarFoto(db, "ana", "rascunho.jpg");
 ok((await como(db, "cami", async () => (await db.query("select 1 from storage.objects where name = $1", [solta])).rows.length)) === 0, "foto ainda não publicada não aparece para as outras");
@@ -140,6 +151,7 @@ ok(!(await f("ana", "ab_feed")).some(x => x.id === p2.id), "quem eu bloqueei som
 ok(!(await f("bia", "ab_feed")).some(x => x.id === p1.id), "e eu sumo do feed dela");
 await recusa(() => f("bia", "ab_comentar", { p_publicacao: p1.id, p_texto: "oi" }), "nao_encontrada", "bloqueada não comenta");
 await recusa(() => f("bia", "ab_perfil", { p_id: p1.autora.id }), "perfil_indisponivel", "bloqueada não vê meu perfil");
+ok((await uma("bia", p1.id)).length === 0 && (await uma("ana", p2.id)).length === 0, "o link não fura o bloqueio, nem de um lado nem do outro");
 ok((await f("ana", "ab_perfil", { p_id: p2.autora.id })).eu_bloqueei === true && (await f("ana", "ab_bloqueadas")).length === 1, "eu vejo quem bloqueei para poder desfazer");
 await f("ana", "ab_bloquear", { p_perfil: p2.autora.id, p_sim: false });
 ok((await f("ana", "ab_feed")).some(x => x.id === p2.id), "desbloquear volta");

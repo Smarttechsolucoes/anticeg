@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { apagarFotos, assinar, chamar, enviarFoto } from "./api.js";
 import {
-  ABAS, MAX_COMENTARIO, MAX_FOTOS, MAX_TEXTO, REDES, abaDoEndereco, emConversas, enderecoDaAba, linkDaRede, quando, textoDoAviso, textoDoErro,
+  ABAS, MAX_COMENTARIO, MAX_FOTOS, MAX_TEXTO, REDES, abaDoEndereco, emConversas, enderecoDaAba, enderecoDoPost, idDoEndereco, linkDaRede, quando, textoDoAviso, textoDoErro,
 } from "./puro.js";
 import "./AntiBesties.css";
 
@@ -110,7 +110,7 @@ function Compor({ eu, urls, onPublicou, avisar }) {
   );
 }
 
-function Comentarios({ publicacao, suspensa, urlsDe, avisar, onDenunciar, onMudou, verPerfil }) {
+function Comentarios({ publicacao, versao, suspensa, urlsDe, avisar, onDenunciar, onMudou, verPerfil }) {
   const [lista, setLista] = useState(null);
   const [texto, setTexto] = useState("");
   const [pai, setPai] = useState(null);
@@ -119,7 +119,7 @@ function Comentarios({ publicacao, suspensa, urlsDe, avisar, onDenunciar, onMudo
     () => chamar("ab_comentarios_de", { p_publicacao: publicacao }).then(l => { setLista(l); onMudou(l.length); }).catch(x => { setLista([]); avisar(textoDoErro(x), "erro"); }),
     [publicacao, avisar, onMudou],
   );
-  useEffect(() => { carregar(); }, [carregar]);
+  useEffect(() => { carregar(); }, [carregar, versao]);   // versão nova (botão Atualizar) busca os comentários de novo
   const urls = useFotos((lista || []).map(c => c.autora?.foto));
 
   async function enviar(e) {
@@ -167,7 +167,7 @@ function Comentarios({ publicacao, suspensa, urlsDe, avisar, onDenunciar, onMudo
   );
 }
 
-function Publicacao({ p, urls, suspensa, aberta, onMudar, onSumir, onDenunciar, avisar, verPerfil }) {
+function Publicacao({ p, urls, versao, suspensa, aberta, onMudar, onSumir, onDenunciar, avisar, verPerfil }) {
   const [comentando, setComentando] = useState(!!aberta);
   const [menu, setMenu] = useState(false);
   const aoContar = useCallback(n => onMudar(p.id, { comentarios: n }), [onMudar, p.id]);
@@ -184,6 +184,11 @@ function Publicacao({ p, urls, suspensa, aberta, onMudar, onSumir, onDenunciar, 
     if (!window.confirm("Apagar esta publicação? Os comentários vão junto.")) return;
     try { const fotos = await chamar("ab_apagar_publicacao", { p_id: p.id }); await apagarFotos(fotos); onSumir(p.id); }
     catch (x) { avisar(textoDoErro(x), "erro"); }
+  }
+  async function copiarLink() {
+    const url = `${window.location.origin}${enderecoDoPost(p.id)}`;
+    try { await navigator.clipboard.writeText(url); avisar("Link copiado. Só abre para quem tem conta ativa na antiCEG."); }
+    catch { window.prompt("Copie o link desta publicação:", url); }
   }
   async function bloquear() {
     setMenu(false);
@@ -225,23 +230,29 @@ function Publicacao({ p, urls, suspensa, aberta, onMudar, onSumir, onDenunciar, 
         <button type="button" className={p.curti ? "sel" : ""} aria-pressed={p.curti} disabled={suspensa} data-testid="ab-curtir"
           onClick={() => alternar("curti", "ab_curtir", on => ({ curtidas: p.curtidas + (on ? 1 : -1) }))}>{p.curti ? "♥" : "♡"} {p.curtidas}</button>
         <button type="button" aria-expanded={comentando} onClick={() => setComentando(v => !v)} data-testid="ab-comentarios">▤ {p.comentarios} {p.comentarios === 1 ? "comentário" : "comentários"}</button>
+        <button type="button" onClick={copiarLink} data-testid="ab-link" aria-label="Copiar o link desta publicação">↗ Link</button>
         <button type="button" className={p.salvei ? "sel" : ""} aria-pressed={p.salvei} onClick={() => alternar("salvei", "ab_salvar")} data-testid="ab-salvar">{p.salvei ? "◆ Salvo" : "◇ Salvar"}</button>
       </div>
-      {comentando && <Comentarios publicacao={p.id} suspensa={suspensa} urlsDe={urls} avisar={avisar} onDenunciar={onDenunciar} onMudou={aoContar} verPerfil={verPerfil} />}
+      {comentando && <Comentarios publicacao={p.id} versao={versao} suspensa={suspensa} urlsDe={urls} avisar={avisar} onDenunciar={onDenunciar} onMudou={aoContar} verPerfil={verPerfil} />}
     </article>
   );
 }
 
 // lista de publicações: feed, salvos, de uma pessoa, ou uma só (a que veio de um aviso)
-function Lista({ modo, perfil, uma, eu, suspensa, urlsMeus, avisar, onDenunciar, verPerfil, compor }) {
+function Lista({ modo, perfil, uma, titulo, onAtualizar, eu, suspensa, urlsMeus, avisar, onDenunciar, verPerfil, compor }) {
   const [itens, setItens] = useState(null);
   const [mais, setMais] = useState(false);
+  const [versao, setVersao] = useState(0);
+  const [atualizando, setAtualizando] = useState(false);
   const buscar = useCallback(antes => chamar("ab_feed", { p_modo: modo, p_antes: antes || null, p_perfil: perfil || null, p_id: uma || null }), [modo, perfil, uma]);
   useEffect(() => {
     let vivo = true;
-    buscar().then(l => { if (vivo) { setItens(l); setMais(l.length === 20); } }).catch(x => { if (vivo) { setItens([]); avisar(textoDoErro(x), "erro"); } });
+    // ao atualizar, a lista que já está na tela fica até a nova chegar (e se falhar, continua)
+    buscar().then(l => { if (vivo) { setItens(l); setMais(l.length === 20); setAtualizando(false); } })
+      .catch(x => { if (vivo) { setItens(a => a || []); setAtualizando(false); avisar(textoDoErro(x), "erro"); } });
     return () => { vivo = false; };
-  }, [buscar, avisar]);
+  }, [buscar, avisar, versao]);
+  function atualizar() { setAtualizando(true); setVersao(v => v + 1); onAtualizar?.(); }
   const urls = useFotos((itens || []).flatMap(p => [...p.fotos, p.autora?.foto]));
   const todas = { ...urlsMeus, ...urls };
   const mudar = useCallback((id, campos) => setItens(l => l.map(p => (p.id === id ? { ...p, ...campos } : p))), []);
@@ -253,6 +264,12 @@ function Lista({ modo, perfil, uma, eu, suspensa, urlsMeus, avisar, onDenunciar,
 
   return (
     <>
+      {titulo && (
+        <div className="ab-titulo-linha">
+          <h2>{titulo}</h2>
+          {onAtualizar && <button type="button" onClick={atualizar} disabled={atualizando} data-testid="ab-atualizar">{atualizando ? "Atualizando…" : "↻ Atualizar"}</button>}
+        </div>
+      )}
       {compor && !suspensa && <Compor eu={eu} urls={todas} avisar={avisar} onPublicou={nova => setItens(l => [{ ...nova, ordem: nova.criado }, ...(l || [])])} />}
       {!itens && <p className="ab-fraco">Carregando…</p>}
       {itens?.length === 0 && (
@@ -261,7 +278,7 @@ function Lista({ modo, perfil, uma, eu, suspensa, urlsMeus, avisar, onDenunciar,
         </div>
       )}
       {itens?.map(p => (
-        <Publicacao key={p.id} p={p} urls={todas} suspensa={suspensa} aberta={!!uma} onMudar={mudar} onSumir={sumir} onDenunciar={onDenunciar} avisar={avisar} verPerfil={verPerfil} />
+        <Publicacao key={p.id} p={p} urls={todas} versao={versao} suspensa={suspensa} aberta={!!uma} onMudar={mudar} onSumir={sumir} onDenunciar={onDenunciar} avisar={avisar} verPerfil={verPerfil} />
       ))}
       {mais && <button type="button" className="ab-carregar" onClick={carregarMais}>Ver mais antigas</button>}
     </>
@@ -507,17 +524,23 @@ function Moderacao({ avisar }) {
   );
 }
 
+// o que a tela mostra, a partir do endereço (inclui o link de uma publicação)
+const vistaDoEndereco = () => {
+  const aba = abaDoEndereco(window.location.pathname);
+  return aba === "uma" ? { aba, id: idDoEndereco(window.location.pathname) } : { aba };
+};
+
 export function AntiBestiesPage({ cabecalho }) {
   const [estado, setEstado] = useState(null);
   const [falhou, setFalhou] = useState(false);
-  const [vista, setVista] = useState(() => ({ aba: abaDoEndereco(window.location.pathname) }));
+  const [vista, setVista] = useState(vistaDoEndereco);
   const [editando, setEditando] = useState(false);
   const [denuncia, setDenuncia] = useState(null);
   const [msg, setMsg] = useState(null);
   const carregar = useCallback(() => chamar("ab_estado").then(setEstado).catch(() => setFalhou(true)), []);
   useEffect(() => { carregar(); }, [carregar]);
   useEffect(() => {
-    const voltar = () => setVista({ aba: abaDoEndereco(window.location.pathname) });
+    const voltar = () => setVista(vistaDoEndereco());
     window.addEventListener("popstate", voltar);
     return () => window.removeEventListener("popstate", voltar);
   }, []);
@@ -531,7 +554,8 @@ export function AntiBestiesPage({ cabecalho }) {
   const meus = useFotos([estado?.perfil?.foto]);   // só quem enviou foto própria antes de o nome vir do cadastro
 
   const ir = (aba, extra) => {
-    if (!extra) window.history.pushState({}, "", enderecoDaAba(aba));
+    if (aba === "uma") window.history.pushState({}, "", enderecoDoPost(extra.id));
+    else if (!extra) window.history.pushState({}, "", enderecoDaAba(aba));
     setVista({ aba, ...extra }); setEditando(false);
     window.scrollTo(0, 0);
   };
@@ -573,10 +597,10 @@ export function AntiBestiesPage({ cabecalho }) {
             <section className="ab-conteudo">
               {estado.suspensa && <p className="ab-msg erro">Sua conta está suspensa{estado.suspensa_ate ? ` até ${new Date(estado.suspensa_ate).toLocaleDateString("pt-BR")}` : ""}. Você ainda pode ler.</p>}
               {estado.admin && estado.acesso === "admin" && <p className="ab-nota">Teste fechado: só a administração vê esta área.</p>}
-              {vista.aba === "feed" && <><h2>Feed da comunidade</h2><Lista key="feed" modo="todas" compor {...comum} /></>}
-              {vista.aba === "salvos" && <><h2>Publicações salvas</h2><Lista key="salvos" modo="salvos" {...comum} /></>}
-              {vista.aba === "avisos" && <><h2>Avisos</h2><Avisos abrir={id => ir("uma", { id })} onLidos={lidos} avisar={avisar} /></>}
-              {vista.aba === "uma" && <><button type="button" onClick={() => ir("avisos")}>← Voltar</button><Lista key={vista.id} modo="uma" uma={vista.id} {...comum} /></>}
+              {vista.aba === "feed" && <Lista key="feed" modo="todas" titulo="Feed da comunidade" onAtualizar={carregar} compor {...comum} />}
+              {vista.aba === "salvos" && <Lista key="salvos" modo="salvos" titulo="Publicações salvas" onAtualizar={carregar} {...comum} />}
+              {vista.aba === "avisos" && <><h2>Avisos</h2><Avisos abrir={id => ir("uma", { id, de: "avisos" })} onLidos={lidos} avisar={avisar} /></>}
+              {vista.aba === "uma" && <><button type="button" onClick={() => ir(vista.de || "feed")} data-testid="ab-voltar">{vista.de === "avisos" ? "← Voltar aos avisos" : "← Ver o feed"}</button><Lista key={vista.id} modo="uma" uma={vista.id} {...comum} /></>}
               {vista.aba === "ver" && (
                 <><button type="button" onClick={() => ir("feed")}>← Voltar ao feed</button>
                   <CartaoPerfil key={vista.id} id={vista.id} onEditar={() => ir("perfil")} avisar={avisar} onDenunciar={setDenuncia} />

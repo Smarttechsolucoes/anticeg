@@ -5,12 +5,22 @@ export const MAX_FOTOS = 4, MAX_TEXTO = 1000, MAX_COMENTARIO = 500;
 
 export const ABAS = [["feed", "⌂", "Feed"], ["salvos", "◇", "Salvos"], ["avisos", "♡", "Avisos"], ["perfil", "○", "Meu perfil"]];
 
-/** /antibesties/salvos → "salvos"; endereço desconhecido → "feed". */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const partesDe = pathname => String(pathname || "").split("/").filter(Boolean);
+/** /antibesties/post/<id> → o id da publicação; qualquer outro endereço → null. */
+export function idDoEndereco(pathname) {
+  const p = partesDe(pathname);
+  return p[1]?.toLowerCase() === "post" && UUID.test(p[2] || "") ? p[2].toLowerCase() : null;
+}
+/** /antibesties/salvos → "salvos"; /antibesties/post/<id> → "uma"; endereço desconhecido → "feed". */
 export function abaDoEndereco(pathname) {
-  const parte = String(pathname || "").split("/").filter(Boolean)[1]?.toLowerCase();
+  if (idDoEndereco(pathname)) return "uma";
+  const parte = partesDe(pathname)[1]?.toLowerCase();
   return ["salvos", "avisos", "perfil", "moderacao"].includes(parte) ? parte : "feed";
 }
 export const enderecoDaAba = aba => (aba === "feed" ? CAMINHO : `${CAMINHO}/${aba}`);
+/** O link de uma publicação. Só abre para quem tem conta ativa na antiCEG e acesso à AntiBesties; o banco confere de novo a cada abertura. */
+export const enderecoDoPost = id => `${CAMINHO}/post/${id}`;
 
 export function quando(iso, agora = new Date()) {
   const s = Math.max(0, (agora - new Date(iso)) / 1000);

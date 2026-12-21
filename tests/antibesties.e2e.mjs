@@ -211,12 +211,58 @@ try {
   await ir(bia, "/antibesties");
   ok(await aparece(t(bia, "ab-vazio")), "publicação ocultada some para a joiner");
 
+  // ── atualizar o feed e o link de cada publicação ──
+  await ir(bia, "/antibesties");
+  ok(await aparece(t(bia, "ab-vazio")), "a joiner está com o feed aberto, sem nada novo");
+  await naFila(() => rpc(db, "dona", "ab_publicar", { p_texto: "Post para o link ☆" }));
+  ok(await bia.page.getByText("Post para o link").count() === 0, "a publicação nova só chega quando a joiner atualiza");
+  await t(bia, "ab-atualizar").click();
+  ok(await aparece(t(bia, "ab-publicacao")), "o botão Atualizar traz a publicação nova sem recarregar a página");
+  await bia.ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: `http://localhost:${PORTA}` });
+  await t(bia, "ab-link").click();
+  const link = await bia.page.evaluate(() => navigator.clipboard.readText());
+  ok(new RegExp(`^http://localhost:${PORTA}/antibesties/post/[0-9a-f-]{36}$`).test(link), "o botão Link copia o endereço da publicação");
+  ok(/só abre para quem tem conta/i.test(await bia.page.getByTestId("ab-recado").innerText()), "o aviso do link explica que só abre para quem tem conta");
+  ok(await cabeNaTela(bia), "com o botão Link, no celular tudo continua cabendo");
+  await foto(bia, "05-feed-com-atualizar-e-link");
+
+  await bia.page.goto(link);
+  ok(await aparece(t(bia, "ab-publicacao")) && await aparece(t(bia, "ab-comentar")), "o link abre a publicação com os comentários");
+  ok(/Post para o link/.test(await t(bia, "ab-publicacao").innerText()), "e é a publicação certa");
+  await t(bia, "ab-voltar").click();
+  ok(await aparece(t(bia, "ab-atualizar")) && !/\/post\//.test(bia.page.url()), "o botão Ver o feed volta ao feed");
+  await bia.page.goBack();
+  ok(await aparece(t(bia, "ab-publicacao")) && /\/post\//.test(bia.page.url()), "o botão Voltar do navegador volta ao link");
+
+  await ir(bia, "/antibesties/post/00000000-0000-0000-0000-000000000000");
+  ok(await aparece(t(bia, "ab-vazio")), "link de publicação que não existe mostra aviso, sem erro");
+
+  const ana = await pessoa("ana");   // dentro da área, mas sem perfil criado: não vê a publicação pelo link
+  await ana.page.goto(link);
+  ok(await aparece(t(ana, "ab-perfil-form")) && !/Post para o link/.test(await ana.page.locator("body").innerText()), "quem ainda não entrou na AntiBesties não vê a publicação, só a entrada");
+
+  // visitante, sem conta: o link não mostra nada e nem chega a pedir dados
+  const visitante = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const pedidosAb = [];
+  await visitante.route("**/*", route => {
+    const u = route.request().url();
+    if (u.startsWith(`http://localhost:${PORTA}`)) return route.continue();
+    if (/\/rpc\/ab_/.test(u)) pedidosAb.push(u);
+    return route.fulfill({ status: u.includes("supabase.co") ? 200 : 204, contentType: "application/json", body: u.includes("supabase.co") ? "[]" : "", headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" } });
+  });
+  const vis = await visitante.newPage();
+  await vis.goto(link);
+  await vis.getByTestId("exige-conta").waitFor({ timeout: 8000 });
+  const textoVis = await vis.locator("body").innerText();
+  ok(/Entre na sua conta para ver a AntiBesties/.test(textoVis) && !/Post para o link/.test(textoVis), "visitante sem conta vê só o pedido para entrar");
+  ok(pedidosAb.length === 0, "e o site nem pede a publicação ao banco para o visitante");
+
   // ── aba no painel principal ──
   await ir(bia, "/");
   await bia.page.getByRole("button", { name: /Mais/ }).last().click().catch(() => {});
   ok(await aparece(bia.page.locator(".bottom-nav-mais-item", { hasText: "AntiBesties" })), "no celular a aba aparece em “Mais”");
 
-  for (const p of [dona, bia, desk]) ok(p.erros.length === 0, `sem erro de tela (${p.quem}) ${p.erros[0] || ""}`);
+  for (const p of [dona, bia, desk, ana]) ok(p.erros.length === 0, `sem erro de tela (${p.quem}) ${p.erros[0] || ""}`);
 } catch (e) {
   falhas++; console.log("FALHA geral: " + String(e.message || e).split("\n").slice(0, 4).join(" | "));
 } finally {
