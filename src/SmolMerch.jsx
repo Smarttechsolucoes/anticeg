@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import supabase from "./supabase.js";
 import AcessoConfirmado from "./AcessoConfirmado.jsx";
 import { enviarComprovante as enviarArquivoSeguro, abrirComprovante } from "./comprovantes.js";
@@ -45,6 +45,7 @@ function CabProduto({ p, fotoDe, grande, onZoom, compacto = false, quadrada = fa
         {p.aba === "update" && <span style={{ display: "inline-block", marginRight: 8, padding: "1px 6px", borderRadius: 4, background: "rgba(255,92,26,.15)", color: "var(--laranja)", fontFamily: mono, fontSize: 9, letterSpacing: "1px", verticalAlign: "middle" }}>UPDATE</span>}
         {p.nome}
       </div>
+      {p.medidas && <div style={{ padding: "0 14px 8px", fontFamily: mono, fontSize: 10, lineHeight: 1.6, color: "var(--sm-t50, rgba(245,240,232,.5))" }}>{p.medidas}</div>}
       {notas}
     </div>
   );
@@ -238,6 +239,8 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
   const [aba,         setAba]         = useState("pedido"); // pedido | aovivo | historico (só com cfg.aoVivo)
   // cfg.secoes (opcional): ["ATEEZ", ...] separa os produtos em abas; cada produto traz p.secao
   const [secao,       setSecao]       = useState(cfg.secoes?.[0] || null);
+  // cfg.filtroMembro (opcional): [{ id, rotulo }] = botões que mostram só os produtos com p.membro igual ao id
+  const [membro,      setMembro]      = useState("");
   // cfg.confirmacao (opcional): texto de uma caixa que precisa estar marcada para enviar o pedido
   const [ciente,      setCiente]      = useState(false);
   // cfg.observacoes (opcional): { rotulo, exemplo } = campo de texto livre, gravado na coluna "observacoes" do pedido
@@ -315,6 +318,8 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
   async function handleSubmit(e) {
     e.preventDefault();
     if (cfg.bloqueado || aindaNaoAbriu) return;
+    // cfg.fechaNoClique: a tela pode ter ficado aberta e o prazo ter passado
+    if (cfg.fechaNoClique && cfg.deadline && new Date() > cfg.deadline) { setErro(`Os pedidos encerraram em ${cfg.pedidosAte}.`); return; }
     if (!qtdTotal || !nome.trim() || !email.trim()) { setErro("Preencha nome, e-mail e escolha ao menos 1 item."); return; }
     const travado = escolhidos.find(travada);
     if (travado) { setErro(`${travado.produto} — ${travado.label}: ${String(travado.trava).toLowerCase()}. Tire esse item do pedido.`); return; }
@@ -386,7 +391,20 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
   );
   const agora = pagamento !== "depois";
   // produtos da aba escolhida (sem cfg.secoes: todos) e quantas unidades já estão marcadas em cada aba
-  const visiveis = cfg.secoes ? produtos.filter(p => p.secao === secao) : produtos;
+  const visiveis = (cfg.secoes ? produtos.filter(p => p.secao === secao) : produtos).filter(p => !membro || p.membro === membro);
+  // cfg.secoesEmTitulos (opcional): um título (p.secao) antes do primeiro produto de cada categoria
+  const tituloDaSecao = i => cfg.secoesEmTitulos && (i === 0 || visiveis[i - 1].secao !== visiveis[i].secao)
+    ? <div role="heading" aria-level={2} style={{ gridColumn: "1 / -1", marginTop: i ? 14 : 0, fontFamily: mono, fontSize: 12, fontWeight: 700, letterSpacing: "2px", textTransform: "uppercase", color: "var(--offwhite)", borderBottom: "1px solid var(--sm-t15, rgba(245,240,232,.15))", paddingBottom: 6 }}>{visiveis[i].secao}</div>
+    : null;
+  const filtros = !cfg.filtroMembro ? null : (
+    <div role="group" aria-label="Filtrar por membro ou personagem" style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 14 }}>
+      {[{ id: "", rotulo: "Todos" }, ...cfg.filtroMembro].map(f => {
+        const on = membro === f.id;
+        return <button key={f.id || "todos"} type="button" aria-pressed={on} onClick={() => setMembro(f.id)}
+          style={{ padding: "7px 10px", borderRadius: 20, border: `1px solid ${on ? "var(--laranja)" : "var(--sm-t20, rgba(245,240,232,.2))"}`, background: on ? "rgba(255,92,26,.18)" : "transparent", color: on ? "var(--laranja)" : "var(--sm-t70, rgba(245,240,232,.7))", fontFamily: mono, fontSize: 10, cursor: "pointer" }}>{f.rotulo}</button>;
+      })}
+    </div>
+  );
   const contSecao = nome => produtos.filter(p => p.secao === nome).reduce((t, p) => t + p.opcoes.reduce((a, o) => a + (qtds[o.id] || 0), 0), 0);
   const abasSecoes = !cfg.secoes ? null : (
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
@@ -523,9 +541,12 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
             </div>
             <div style={labelStyle}>Itens da pré-venda</div>
             {abasSecoes}
+            {filtros}
             <div style={(cfg.colunas || 1) > 1 ? { display: "grid", gridTemplateColumns: `repeat(${cfg.colunas}, minmax(0, 1fr))`, gap: 10, alignItems: "stretch" } : { display: "flex", flexDirection: "column", gap: 14 }}>
-              {visiveis.map(p => (
-                <div key={p.id} style={{ background: "var(--sm-f03, rgba(245,240,232,.03))", border: "1px solid var(--sm-t08, rgba(245,240,232,.08))", borderRadius: 12, overflow: "hidden" }}>
+              {visiveis.map((p, i) => (
+                <Fragment key={p.id}>
+                {tituloDaSecao(i)}
+                <div style={{ background: "var(--sm-f03, rgba(245,240,232,.03))", border: "1px solid var(--sm-t08, rgba(245,240,232,.08))", borderRadius: 12, overflow: "hidden" }}>
                   <CabProduto p={p} fotoDe={fotoDe} grande={!!cfg.fotoGrande} onZoom={setLightbox} compacto={(cfg.colunas || 1) > 1} quadrada={cfg.fotoQuadrada || false} />
                   <div style={{ display: "flex", flexDirection: "column" }}>
                     {p.opcoes.map(o => (
@@ -536,6 +557,7 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
                     ))}
                   </div>
                 </div>
+                </Fragment>
               ))}
             </div>
           </>
@@ -548,6 +570,16 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
                 : pagamento === "cartao" && cfg.cartaoComprovante ? "Comprovante do cartão enviado. Aguardando confirmação."
                 : pagamento === "depois" ? cfg.sucessoDepois || "Pedido registrado! Avisaremos como pagar."
                 : "Abrimos o link de pagamento no cartão. Se não abriu, acesse linknabio.gg/anticeg-comu."}
+              {cfg.resumoNoSucesso && (
+                <div data-testid="resumo-sucesso" style={{ margin: "14px 0 0", textAlign: "left", padding: "12px 14px", borderRadius: 10, border: "1px solid var(--sm-t15, rgba(245,240,232,.15))", background: "var(--sm-f04, rgba(245,240,232,.04))", color: "var(--sm-t80, rgba(245,240,232,.8))" }}>
+                  {escolhidos.map(o => (
+                    <div key={o.id} style={{ display: "flex", justifyContent: "space-between", gap: 12, lineHeight: 1.8 }}>
+                      <span>{qtds[o.id]}× {o.produto} · {o.label}</span><span style={{ whiteSpace: "nowrap" }}>{fmtReais(qtds[o.id] * o.preco)}</span>
+                    </div>
+                  ))}
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: 12, marginTop: 8, paddingTop: 8, borderTop: "1px solid var(--sm-t15, rgba(245,240,232,.15))", fontWeight: 700, color: "var(--offwhite)" }}><span>Total · {qtdTotal} un</span><span>{fmtReais(total)}</span></div>
+                </div>
+              )}
               {cfg.aposPedido && <div style={{ marginTop: 10, color: "var(--sm-t75, rgba(245,240,232,.75))" }}>{cfg.aposPedido}</div>}
               {pedidoId && <div style={{ marginTop: 8, fontSize: 10, opacity: .5 }}>#{pedidoId}</div>}
             </div>
@@ -609,9 +641,12 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
               <div style={labelStyle}>Escolha os itens</div>
               {cfg.legendaItens && <div style={{ fontFamily: mono, fontSize: 10, lineHeight: 1.7, color: "var(--sm-t50, rgba(245,240,232,.5))", margin: "-4px 0 12px" }}>{avisoComLinks(cfg.legendaItens)}</div>}
               {abasSecoes}
+              {filtros}
               <div style={(cfg.colunas || 1) > 1 ? { display: "grid", gridTemplateColumns: `repeat(${cfg.colunas}, minmax(0, 1fr))`, gap: 10, alignItems: "stretch" } : { display: "flex", flexDirection: "column", gap: 14 }}>
-                {visiveis.map(p => (
-                  <div key={p.id} style={{ background: "var(--sm-f03, rgba(245,240,232,.03))", border: "1px solid var(--sm-t08, rgba(245,240,232,.08))", borderRadius: 12, overflow: "hidden", ...((cfg.colunas || 1) > 1 ? { display: "flex", flexDirection: "column" } : {}) }}>
+                {visiveis.map((p, i) => (
+                  <Fragment key={p.id}>
+                  {tituloDaSecao(i)}
+                  <div style={{ background: "var(--sm-f03, rgba(245,240,232,.03))", border: "1px solid var(--sm-t08, rgba(245,240,232,.08))", borderRadius: 12, overflow: "hidden", ...((cfg.colunas || 1) > 1 ? { display: "flex", flexDirection: "column" } : {}) }}>
                     <CabProduto p={p} fotoDe={fotoDe} grande={!!cfg.fotoGrande} onZoom={setLightbox} compacto={(cfg.colunas || 1) > 1} quadrada={cfg.fotoQuadrada || false} />
                     {(cfg.colunas || 1) > 1 && p.opcoes.length > 1 ? (() => {
                       const n = p.opcoes.reduce((t, o) => t + (qtds[o.id] || 0), 0);
@@ -647,17 +682,18 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
                     </div>
                     )}
                   </div>
+                  </Fragment>
                 ))}
               </div>
               {cfg.resumoPedido && escolhidos.length > 0 && (
                 <div style={{ marginTop: 18, background: "var(--sm-f04, rgba(245,240,232,.04))", border: "1px solid var(--sm-t10, rgba(245,240,232,.1))", borderRadius: 12, padding: "14px 16px" }}>
                   <div style={{ ...labelStyle, marginBottom: 10 }}>Seu pedido · confira antes de enviar</div>
-                  {produtos.map(p => {
-                    const linhas = escolhidos.filter(o => o.produto === p.nome);
+                  {[...new Set(produtos.map(p => p.nome))].map(nomeDoProduto => {
+                    const linhas = escolhidos.filter(o => o.produto === nomeDoProduto);
                     if (!linhas.length) return null;
                     return (
-                      <div key={p.id} style={{ marginBottom: 10 }}>
-                        <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>{p.nome}</div>
+                      <div key={nomeDoProduto} style={{ marginBottom: 10 }}>
+                        <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>{nomeDoProduto}</div>
                         {linhas.map(o => (
                           <div key={o.id} style={{ display: "flex", justifyContent: "space-between", gap: 12, fontFamily: mono, fontSize: 11, lineHeight: 1.8, color: "var(--sm-t70, rgba(245,240,232,.7))" }}>
                             <span>☆ {o.label}{qtds[o.id] > 1 ? ` × ${qtds[o.id]}` : ""}{preDe(o, qtds[o.id]) > 0 && <span style={{ color: "#FF9F40" }}> ({preDe(o, qtds[o.id])} pré-reserva)</span>}</span>
@@ -820,7 +856,7 @@ export function AdminSmolMerch({ onCountChange, cfg = SMOLMERCH_CFG, produtos = 
   const rotulo = s => ({ confirmado: "confirmado", cancelado: "cancelado", cartao: "cartão — confirmar no linknabio", pendente: "pagamento pendente", aguardando: "aguardando confirmação do PIX" }[s] || s);
 
   // resumo por item (para fazer a compra): tudo que não foi cancelado, e quanto já está confirmado
-  const porId = new Map(produtos.flatMap(p => p.opcoes.map(o => ({ ...o, produto: p.nome }))).map(o => [o.id, { ...o, pedido: 0, confirmado: 0 }]));
+  const porId = new Map(produtos.flatMap(p => p.opcoes.map(o => ({ ...o, produto: p.nome, foto: p.foto }))).map(o => [o.id, { ...o, pedido: 0, confirmado: 0 }]));
   pedidos.forEach(p => {
     if (p.status === "cancelado") return;
     (p.itens || []).forEach(i => {
@@ -838,8 +874,9 @@ export function AdminSmolMerch({ onCountChange, cfg = SMOLMERCH_CFG, produtos = 
   // visão "Itens": uma linha por produto, com a foto e quanto foi pedido de cada opção (cancelados ficam de fora)
   const porProduto = [];
   resumo.forEach(r => {
-    let g = porProduto.find(x => x.nome === r.produto);
-    if (!g) { g = { nome: r.produto, foto: produtos.find(p => p.nome === r.produto)?.foto, linhas: [], pedido: 0, confirmado: 0 }; porProduto.push(g); }
+    const foto = r.foto || produtos.find(p => p.nome === r.produto)?.foto, chave = `${r.produto}|${foto}`;
+    let g = porProduto.find(x => x.chave === chave);
+    if (!g) { g = { chave, nome: r.produto, foto, linhas: [], pedido: 0, confirmado: 0 }; porProduto.push(g); }
     g.linhas.push(r); g.pedido += r.pedido; g.confirmado += r.confirmado;
   });
   const visaoItens = !!cfg.itensComFoto && visao === "itens";
@@ -875,7 +912,7 @@ export function AdminSmolMerch({ onCountChange, cfg = SMOLMERCH_CFG, produtos = 
           </div>
           {porProduto.length === 0 && <div style={{ fontFamily: mono, fontSize: 12, opacity: .4, padding: "20px 0" }}>Nenhum pedido ainda.</div>}
           {porProduto.map(g => (
-            <div key={g.nome} style={{ display: "flex", gap: 14, background: "rgba(245,240,232,.04)", border: "1px solid rgba(245,240,232,.1)", borderRadius: 10, padding: 12, alignItems: "flex-start" }}>
+            <div key={g.chave} style={{ display: "flex", gap: 14, background: "rgba(245,240,232,.04)", border: "1px solid rgba(245,240,232,.1)", borderRadius: 10, padding: 12, alignItems: "flex-start" }}>
               {g.foto && (
                 <img src={fotoDe(g.foto)} alt={g.nome} loading="lazy" onClick={() => setZoom(fotoDe(g.foto, 2000))}
                   style={{ width: 110, height: 110, objectFit: "cover", borderRadius: 8, flexShrink: 0, cursor: "zoom-in", background: "rgba(245,240,232,.06)" }}

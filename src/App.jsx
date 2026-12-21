@@ -28,6 +28,7 @@ import { WINTER_VILLAGE_PRODUTOS, WINTER_VILLAGE_CFG, WINTER_VILLAGE_FAIXA, foto
 import { WINTER_VILLAGE_ONLINE_PRODUTOS, WINTER_VILLAGE_ONLINE_CFG, WINTER_VILLAGE_ONLINE_FAIXA, fotoWvOnline } from "./winterVillageOnlineDados.js";
 import { WINTER_VILLAGE_CLAIM_PRODUTOS, WINTER_VILLAGE_CLAIM_CFG, fotoWvClaim } from "./winterVillageClaimDados.js";
 import WinterVillageAbas from "./WinterVillageAbas.jsx";
+import { POP_UP_WAVE_MAKER_PRODUTOS, POP_UP_WAVE_MAKER_CFG, POP_UP_WAVE_MAKER_CAMINHO, POP_UP_WAVE_MAKER_FAIXA, fotoWm } from "./popUpWaveMakerDados.js";
 import { WINTER_VILLAGE_CAMINHO } from "./winterVillageAbasDados.js";
 import { PROMO_MURCE_50_PRODUTOS, PROMO_MURCE_50_CFG, PROMO_MURCE_50_FAIXA, fotoPm } from "./promoMurce50Dados.js";
 import { AdminAuthGate } from "./AdminAuth.jsx";
@@ -8884,6 +8885,7 @@ function AdminTab({ owner = false, userCog = "", resetSignal = 0, calEventos, se
   const [winterCount,       setWinterCount]       = useState(0);
   const [winterOnlineCount, setWinterOnlineCount] = useState(0);
   const [winterClaimCount, setWinterClaimCount] = useState(0);
+  const [popWaveCount, setPopWaveCount] = useState(0);
   const [popupCount,        setPopupCount]        = useState(0);
   const [bazaarInCount,     setBazaarInCount]     = useState(0);
   const [lightstickCount,   setLightstickCount]   = useState(0);
@@ -9424,6 +9426,8 @@ function AdminTab({ owner = false, userCog = "", resetSignal = 0, calEventos, se
       .then(({ count }) => { if (count != null) setWinterOnlineCount(count); });
     supabase.from("pedidos_winter_village_claim").select("id", { count: "exact", head: true }).neq("status", "confirmado").neq("status", "cancelado")
       .then(({ count }) => { if (count != null) setWinterClaimCount(count); });
+    supabase.from("pedidos_pop_up_wave_maker").select("id", { count: "exact", head: true }).neq("status", "confirmado").neq("status", "cancelado")
+      .then(({ count }) => { if (count != null) setPopWaveCount(count); });
     supabase.from("pedidos_bazaar_in").select("id", { count: "exact", head: true }).neq("status", "confirmado").neq("status", "cancelado")
       .then(({ count }) => { if (count != null) setBazaarInCount(count); });
     supabase.from("pedidos_lightstick").select("id", { count: "exact", head: true }).eq("status", "aguardando")
@@ -9782,7 +9786,7 @@ function AdminTab({ owner = false, userCog = "", resetSignal = 0, calEventos, se
               </div>
               <div className="admin-sidebar-group">
                 <div className="admin-sidebar-group-label">Drops</div>
-                {nav("todos-drops", "Todos os drops", "◫", revistaCount + wmagCount + wmagLkCount + wmagDzCount + dazedHanCount + bazaarVCount + skzooOnlineCount + esqHjCount + marieClaireCount + esqHanCount + popupCount + bazaarInCount + lightstickCount + popcornSleeveCount + singbaCount + waveMakerCount + runItCount + paperTalesCount + oddFreshCount + promo13Count + oddPopupCount + suiatsuCount + suiatsuPopupCount + smolmerchCount + murceCount + diconCount + promoMurceCount + makestarCount + promo50Count + wbfCount + fansCount + bubbleCount + winterCount + winterOnlineCount + winterClaimCount)}
+                {nav("todos-drops", "Todos os drops", "◫", revistaCount + wmagCount + wmagLkCount + wmagDzCount + dazedHanCount + bazaarVCount + skzooOnlineCount + esqHjCount + marieClaireCount + esqHanCount + popupCount + bazaarInCount + lightstickCount + popcornSleeveCount + singbaCount + waveMakerCount + runItCount + paperTalesCount + oddFreshCount + promo13Count + oddPopupCount + suiatsuCount + suiatsuPopupCount + smolmerchCount + murceCount + diconCount + promoMurceCount + makestarCount + promo50Count + wbfCount + fansCount + bubbleCount + winterCount + winterOnlineCount + winterClaimCount + popWaveCount)}
               </div>
               <div className="admin-sidebar-group">
                 <div className="admin-sidebar-group-label">Na Coreia</div>
@@ -10575,12 +10579,12 @@ Isso é um pagamento feito por terceiros? Confirme só se o comprovante cobrir e
         <AdminMercari pedidos={mercariPedidos} onUpdate={setMercariPedidos} separarSozinho={!isDemo} />
       )}
 
-      {["revista","wmag","wmag-leeknow","dazed-seungmin","dazed-han","bazaar-v","esquire-hyunjin","marie-claire-felix","esquire-han","popup","bazaar-in","skzoo-rio","skzoo-online","lightstick","popcorn-sleeve","singba","wave-maker-admin","run-it-admin","paper-tales-admin","odd-fresh-admin","promo-13-admin","odd-fresh-popup-admin","suiatsu-admin","suiatsu-popup-admin","smolmerch","murce-itens","dicon-origin","promo-murce-50","promo-makestar","promo-50-murcekaly","weverse-black-friday","fans-promo","skzoo-bubble","winter-village","winter-village-online","winter-village-claim"].includes(adminMainTab) && (
+      {["revista","wmag","wmag-leeknow","dazed-seungmin","dazed-han","bazaar-v","esquire-hyunjin","marie-claire-felix","esquire-han","popup","bazaar-in","skzoo-rio","skzoo-online","lightstick","popcorn-sleeve","singba","wave-maker-admin","run-it-admin","paper-tales-admin","odd-fresh-admin","promo-13-admin","odd-fresh-popup-admin","suiatsu-admin","suiatsu-popup-admin","smolmerch","murce-itens","dicon-origin","promo-murce-50","promo-makestar","promo-50-murcekaly","weverse-black-friday","fans-promo","skzoo-bubble","winter-village","winter-village-online","winter-village-claim","pop-up-wave-maker"].includes(adminMainTab) && (
         <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:10, flexWrap:"wrap", marginBottom:4 }}>
           <button onClick={() => setAdminMainTab("todos-drops")} style={{ display:"flex", alignItems:"center", gap:6, background:"none", border:"none", color:"rgba(245,240,232,.3)", fontFamily:"'DM Mono',monospace", fontSize:10, cursor:"pointer", marginBottom:0, padding:"4px 0", letterSpacing:".04em" }}>
             ← Todos os drops
           </button>
-            <ExportarPedidosDrop dropId={adminMainTab} label={{ "revista":"Revista Nylon", "wmag":"W Magazine Hyunjin", "wmag-leeknow":"W Magazine Lee Know", "dazed-seungmin":"Dazed & Confused Seungmin", "dazed-han":"Dazed & Confused Han", "bazaar-v":"Bazaar V","esquire-hyunjin":"Esquire Hyunjin", "marie-claire-felix":"Marie Claire Felix", "esquire-han":"Esquire Han", "popup":"Pop-up This & That", "bazaar-in":"Bazaar IN", "skzoo-rio":"SKZOO Pop-up Rio", "skzoo-online":"SKZOO EAAW Online","lightstick":"Lightstick SKZ", "popcorn-sleeve":"Pop-corn Sleeve", "singba":"SINGBA", "wave-maker-admin":"WAVE MAKER", "run-it-admin":"RUN IT VOL 2", "paper-tales-admin":PT_CFG.titulo, "odd-fresh-admin":ODD_CFG.titulo, "promo-13-admin":PROMO13_CFG.titulo, "odd-fresh-popup-admin":ODD_POPUP_CFG.titulo, "suiatsu-admin":SUIATSU_CFG.titulo, "suiatsu-popup-admin":SUIATSU_POPUP_CFG.titulo, "smolmerch":"Smol Merch", "murce-itens":"Murcekaly Itens", "dicon-origin":"DICON x D'FESTA THE ORIGIN", "promo-murce-50":"PROMO-MURCE-50", "promo-makestar":"PROMO MAKESTAR", "promo-50-murcekaly":"PROMO 50 MURCEKALY", "weverse-black-friday":"WEVERSE BLACK FRIDAY", "fans-promo":"FANS PROMO", "skzoo-bubble":"SKZOO INSIDE BUBBLE", "winter-village":"WINTER VILLAGE POP-UP OFFLINE", "winter-village-online":"WINTER VILLAGE POP-UP ONLINE", "winter-village-claim":"WINTER VILLAGE MEMBER CLAIM" }[adminMainTab]} />
+            <ExportarPedidosDrop dropId={adminMainTab} label={{ "revista":"Revista Nylon", "wmag":"W Magazine Hyunjin", "wmag-leeknow":"W Magazine Lee Know", "dazed-seungmin":"Dazed & Confused Seungmin", "dazed-han":"Dazed & Confused Han", "bazaar-v":"Bazaar V","esquire-hyunjin":"Esquire Hyunjin", "marie-claire-felix":"Marie Claire Felix", "esquire-han":"Esquire Han", "popup":"Pop-up This & That", "bazaar-in":"Bazaar IN", "skzoo-rio":"SKZOO Pop-up Rio", "skzoo-online":"SKZOO EAAW Online","lightstick":"Lightstick SKZ", "popcorn-sleeve":"Pop-corn Sleeve", "singba":"SINGBA", "wave-maker-admin":"WAVE MAKER", "run-it-admin":"RUN IT VOL 2", "paper-tales-admin":PT_CFG.titulo, "odd-fresh-admin":ODD_CFG.titulo, "promo-13-admin":PROMO13_CFG.titulo, "odd-fresh-popup-admin":ODD_POPUP_CFG.titulo, "suiatsu-admin":SUIATSU_CFG.titulo, "suiatsu-popup-admin":SUIATSU_POPUP_CFG.titulo, "smolmerch":"Smol Merch", "murce-itens":"Murcekaly Itens", "dicon-origin":"DICON x D'FESTA THE ORIGIN", "promo-murce-50":"PROMO-MURCE-50", "promo-makestar":"PROMO MAKESTAR", "promo-50-murcekaly":"PROMO 50 MURCEKALY", "weverse-black-friday":"WEVERSE BLACK FRIDAY", "fans-promo":"FANS PROMO", "skzoo-bubble":"SKZOO INSIDE BUBBLE", "winter-village":"WINTER VILLAGE POP-UP OFFLINE", "winter-village-online":"WINTER VILLAGE POP-UP ONLINE", "winter-village-claim":"WINTER VILLAGE MEMBER CLAIM", "pop-up-wave-maker":"WAVE MAKER COLEÇÃO" }[adminMainTab]} />
         </div>
       )}
       {adminMainTab === "revista"   && <AdminRevista  onCountChange={setRevistaCount} />}
@@ -10621,7 +10625,8 @@ Isso é um pagamento feito por terceiros? Confirme só se o comprovante cobrir e
       {adminMainTab === "winter-village" && <AdminSmolMerch cfg={WINTER_VILLAGE_CFG} produtos={WINTER_VILLAGE_PRODUTOS} fotoDe={fotoWv} onCountChange={setWinterCount} />}
       {adminMainTab === "winter-village-online" && <AdminSmolMerch cfg={WINTER_VILLAGE_ONLINE_CFG} produtos={WINTER_VILLAGE_ONLINE_PRODUTOS} fotoDe={fotoWvOnline} onCountChange={setWinterOnlineCount} />}
       {adminMainTab === "winter-village-claim" && <AdminSmolMerch cfg={WINTER_VILLAGE_CLAIM_CFG} produtos={WINTER_VILLAGE_CLAIM_PRODUTOS} fotoDe={fotoWvClaim} onCountChange={setWinterClaimCount} />}
-      {adminMainTab === "todos-drops"      && <AdminTodosDrops onNav={setAdminMainTab} revistaCount={revistaCount} wmagCount={wmagCount} wmagLkCount={wmagLkCount} wmagDzCount={wmagDzCount} dazedHanCount={dazedHanCount} bazaarVCount={bazaarVCount} skzooOnlineCount={skzooOnlineCount} esqHjCount={esqHjCount} marieClaireCount={marieClaireCount} esqHanCount={esqHanCount} popupCount={popupCount} bazaarInCount={bazaarInCount} lightstickCount={lightstickCount} popcornSleeveCount={popcornSleeveCount} singbaCount={singbaCount} waveMakerCount={waveMakerCount} runItCount={runItCount} paperTalesCount={paperTalesCount} oddFreshCount={oddFreshCount} promo13Count={promo13Count} oddPopupCount={oddPopupCount} suiatsuCount={suiatsuCount} suiatsuPopupCount={suiatsuPopupCount} smolmerchCount={smolmerchCount} murceCount={murceCount} diconCount={diconCount} promoMurceCount={promoMurceCount} makestarCount={makestarCount} promo50Count={promo50Count} wbfCount={wbfCount} fansCount={fansCount} bubbleCount={bubbleCount} winterCount={winterCount} winterOnlineCount={winterOnlineCount} winterClaimCount={winterClaimCount} dropsStats={dropsStats} />}
+      {adminMainTab === "pop-up-wave-maker" && <AdminSmolMerch cfg={POP_UP_WAVE_MAKER_CFG} produtos={POP_UP_WAVE_MAKER_PRODUTOS} fotoDe={fotoWm} onCountChange={setPopWaveCount} />}
+      {adminMainTab === "todos-drops"      && <AdminTodosDrops onNav={setAdminMainTab} revistaCount={revistaCount} wmagCount={wmagCount} wmagLkCount={wmagLkCount} wmagDzCount={wmagDzCount} dazedHanCount={dazedHanCount} bazaarVCount={bazaarVCount} skzooOnlineCount={skzooOnlineCount} esqHjCount={esqHjCount} marieClaireCount={marieClaireCount} esqHanCount={esqHanCount} popupCount={popupCount} bazaarInCount={bazaarInCount} lightstickCount={lightstickCount} popcornSleeveCount={popcornSleeveCount} singbaCount={singbaCount} waveMakerCount={waveMakerCount} runItCount={runItCount} paperTalesCount={paperTalesCount} oddFreshCount={oddFreshCount} promo13Count={promo13Count} oddPopupCount={oddPopupCount} suiatsuCount={suiatsuCount} suiatsuPopupCount={suiatsuPopupCount} smolmerchCount={smolmerchCount} murceCount={murceCount} diconCount={diconCount} promoMurceCount={promoMurceCount} makestarCount={makestarCount} promo50Count={promo50Count} wbfCount={wbfCount} fansCount={fansCount} bubbleCount={bubbleCount} winterCount={winterCount} winterOnlineCount={winterOnlineCount} winterClaimCount={winterClaimCount} popWaveCount={popWaveCount} dropsStats={dropsStats} />}
       {adminMainTab === "claims-admin" && <AdminClaims pendentesInit={claimsAdminPendentes} onPendentesChange={setClaimsAdminPendentes} />}
 
       {adminMainTab === "storage" && owner && (() => {
@@ -26899,6 +26904,7 @@ function ExportarPedidosDrop({ dropId, label }) {
     "winter-village": { tabela:"pedidos_winter_village", linhas:smolmerchLinhas },
     "winter-village-online": { tabela:"pedidos_winter_village_online", linhas:smolmerchLinhas },
     "winter-village-claim": { tabela:"pedidos_winter_village_claim", linhas:smolmerchLinhas },
+    "pop-up-wave-maker": { tabela:"pedidos_pop_up_wave_maker", linhas:smolmerchLinhas },
     "popup":   { tabela:"pedidos_popup",   linhas:p => (p.itens || []).flatMap(i => rep(i.qtd || 1, `${i.item_nome}${i.versao ? " (" + i.versao + ")" : ""} [wk ${i.week}]`, POPUP_ITEMS.find(x => x.id === i.item_id)?.preco ?? null)) },
     "bazaar-in": { tabela:"pedidos_bazaar_in", linhas:p => [["capaA", p.capa_a], ["capaB", p.capa_b], ["capaC", p.capa_c], ["caixaF", p.caixa_f], ["caixaG", p.caixa_g]].flatMap(([id, q]) => { const b = BAZAAR_IN_TODOS.find(x => x.id === id); return rep(q, b.label, b.preco); }) },
     "lightstick":     { tabela:"pedidos_lightstick",     linhas:() => [{ item:"Lightstick SKZ", preco:450 }] },
@@ -27043,7 +27049,7 @@ function AdminRecrutadores() {
 }
 
 // ── Admin Todos os Drops ────────────────────────────────────────
-function AdminTodosDrops({ onNav, revistaCount, wmagCount, wmagLkCount, wmagDzCount, dazedHanCount, bazaarVCount, skzooOnlineCount, esqHjCount, marieClaireCount, esqHanCount, popupCount, bazaarInCount, lightstickCount, popcornSleeveCount, singbaCount, waveMakerCount, runItCount, paperTalesCount, oddFreshCount, promo13Count, oddPopupCount, suiatsuCount, suiatsuPopupCount, smolmerchCount, murceCount, diconCount, promoMurceCount, makestarCount, promo50Count, wbfCount, fansCount, bubbleCount, winterCount, winterOnlineCount, winterClaimCount, dropsStats }) {
+function AdminTodosDrops({ onNav, revistaCount, wmagCount, wmagLkCount, wmagDzCount, dazedHanCount, bazaarVCount, skzooOnlineCount, esqHjCount, marieClaireCount, esqHanCount, popupCount, bazaarInCount, lightstickCount, popcornSleeveCount, singbaCount, waveMakerCount, runItCount, paperTalesCount, oddFreshCount, promo13Count, oddPopupCount, suiatsuCount, suiatsuPopupCount, smolmerchCount, murceCount, diconCount, promoMurceCount, makestarCount, promo50Count, wbfCount, fansCount, bubbleCount, winterCount, winterOnlineCount, winterClaimCount, popWaveCount, dropsStats }) {
   const mono = "'DM Mono',monospace";
   const agora = new Date();
   const DROPS = [
@@ -27065,6 +27071,7 @@ function AdminTodosDrops({ onNav, revistaCount, wmagCount, wmagLkCount, wmagDzCo
     { id:"skzoo-bubble", label:"SKZOO INSIDE BUBBLE", icon:"◈", count:bubbleCount, tipo:"externo", cor:"rgba(245,240,232,.7)", aberto:!SKZOO_BUBBLE_CFG.bloqueado && (!SKZOO_BUBBLE_CFG.deadline || agora <= SKZOO_BUBBLE_CFG.deadline) },
     { id:"winter-village", label:"WINTER VILLAGE POP-UP OFFLINE", icon:"◈", count:winterCount, tipo:"externo", cor:"rgba(245,240,232,.7)", aberto:!WINTER_VILLAGE_CFG.bloqueado && (!WINTER_VILLAGE_CFG.deadline || agora <= WINTER_VILLAGE_CFG.deadline) },
     { id:"winter-village-online", label:"WINTER VILLAGE POP-UP ONLINE", icon:"◈", count:winterOnlineCount, tipo:"externo", cor:"rgba(245,240,232,.7)", aberto:!WINTER_VILLAGE_ONLINE_CFG.bloqueado && (!WINTER_VILLAGE_ONLINE_CFG.deadline || agora <= WINTER_VILLAGE_ONLINE_CFG.deadline) },
+    { id:"pop-up-wave-maker", label:"WAVE MAKER COLEÇÃO", icon:"◈", count:popWaveCount, tipo:"externo", cor:"rgba(245,240,232,.7)", aberto:!POP_UP_WAVE_MAKER_CFG.deadline || agora <= POP_UP_WAVE_MAKER_CFG.deadline },
     { id:"winter-village-claim", label:"WINTER VILLAGE MEMBER CLAIM", icon:"◈", count:winterClaimCount, tipo:"externo", cor:"rgba(245,240,232,.7)", aberto:!WINTER_VILLAGE_CLAIM_CFG.bloqueado && (!WINTER_VILLAGE_CLAIM_CFG.deadline || agora <= WINTER_VILLAGE_CLAIM_CFG.deadline) },
     { id:"fans-promo", label:"FANS PROMO", icon:"◈", count:fansCount, tipo:"externo", cor:"rgba(245,240,232,.7)", aberto:!FANS_PROMO_CFG.bloqueado && (!FANS_PROMO_CFG.deadline || agora <= FANS_PROMO_CFG.deadline) },
     { id:"murce-itens",     label:"Murcekaly Itens",     icon:"◈", count:murceCount,      tipo:"externo",  cor:"rgba(245,240,232,.7)" , aberto:agora <= PHOTOCARD_CFG.deadline },
@@ -28380,6 +28387,16 @@ function PrevendaTab({ user }) {
       img: fotoWv("card.jpg"),
       tags: ["Pedidos até 07/01", "Compra em 8 de janeiro", "Pagar agora ou depois", "ONLINE"],
       info: `${WINTER_VILLAGE_ONLINE_PRODUTOS.length} itens · de R$ ${WINTER_VILLAGE_ONLINE_FAIXA.min} a R$ ${WINTER_VILLAGE_ONLINE_FAIXA.max} · pague agora ou depois`,
+    },
+    {
+      key: "pop-up-wave-maker",
+      ativo: now <= POP_UP_WAVE_MAKER_CFG.deadline,
+      titulo: "WAVE MAKER · COLEÇÃO OFICIAL",
+      subtitulo: "Stray Kids JAPAN  ·  JYP Japan Online Store",
+      url: POP_UP_WAVE_MAKER_CAMINHO,
+      img: fotoWm("jacket-m.jpg"),
+      tags: [`Pedidos até ${POP_UP_WAVE_MAKER_CFG.pedidosAte}`, "Pagar agora ou depois", "Envio pela loja: abril/2027"],
+      info: `${POP_UP_WAVE_MAKER_PRODUTOS.length} itens · de R$ ${POP_UP_WAVE_MAKER_FAIXA.min} a R$ ${POP_UP_WAVE_MAKER_FAIXA.max} · + frete internacional, taxa RF e frete nacional`,
     },
     {
       key: "skzoo-bubble",
@@ -30002,6 +30019,7 @@ function AppPrincipal() {
   if (window.location.pathname === "/promo-makestar") return <ExigeContaAtiva><PromoMakestarFormPage pixKey={PIX_KEY} /></ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, "/na-coreia/personal-shop")) return <ExigeContaAtiva><PersonalShopFormPage cabecalho={<CabecalhoSite usuario={user} ehAdmin={isAdminUser(user)} onlineUsers={onlineUsers} onSair={handleLogout} />} /></ExigeContaAtiva>;
   // Winter Village: uma página com duas abas (OFFLINE e ONLINE); os links antigos abrem a aba certa
+  if (ehCaminho(window.location.pathname, POP_UP_WAVE_MAKER_CAMINHO)) return <ExigeContaAtiva><SmolMerchFormPage pixKey={PIX_KEY} cfg={POP_UP_WAVE_MAKER_CFG} produtos={POP_UP_WAVE_MAKER_PRODUTOS} fotoDe={fotoWm} /></ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, WINTER_VILLAGE_CAMINHO)) return <ExigeContaAtiva><WinterVillageAbas pixKey={PIX_KEY} /></ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, "/na-coreia/winter-village-offline")) return <ExigeContaAtiva><WinterVillageAbas pixKey={PIX_KEY} abaInicial="offline" /></ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, "/na-coreia/winter-village-online")) return <ExigeContaAtiva><WinterVillageAbas pixKey={PIX_KEY} abaInicial="online" /></ExigeContaAtiva>;
