@@ -54,7 +54,7 @@ import { JOINERS_AUTH_ATIVO, criarJoinerAuth, itensDoCeg, resumoDosCegs, vencime
 import { resolverRecrutador, contarRecrutados, buscarLinkComunidade } from "./recrutador.js";
 import { reduzirImagem } from "./reduzirImagem.js";
 import { FotoAnuncio, EspacoDeFoto, MeuStorage, StorageMercari } from "./MercariFotos.jsx";
-import { mercariFechado, MERCARI_AVISO_TITULO, MERCARI_AVISO_TEXTO, MERCARI_BOTAO_FECHADO, MERCARI_CARD_TAGS_FECHADO, MERCARI_CARD_INFO_FECHADO } from "./mercariAbertura.js";
+import { mercariFechado, MERCARI_ABERTO_TITULO, MERCARI_ABERTO_TEXTO, MERCARI_AVISO_TITULO, MERCARI_AVISO_TEXTO, MERCARI_BOTAO_FECHADO, MERCARI_CARD_TAGS_ABERTO, MERCARI_CARD_TAGS_FECHADO, MERCARI_CARD_INFO_ABERTO, MERCARI_CARD_INFO_FECHADO } from "./mercariAbertura.js";
 import { CAMBIO_IENES_POR_REAL, itensAtivos, totaisCancelados, marcarItem, caminhoDaFoto, linhasDaCompra, planoDeSeparacao, copiasRepetidas, faltaFoto, comFoto, caminhoDaFotoInterna, idDoAnuncio, baixarFotoDoAnuncio } from "./mercariPuro.js";
 import { escolherJoiner, escaparLike } from "./escolherJoiner.js";
 import bonequinha from "./assets/bonequinha.png";
@@ -14422,7 +14422,7 @@ function MercariTab({ user = null }) {
   const FECHADO = mercariFechado(import.meta.env);
 
   const enviar = async () => {
-    if(FECHADO) return;
+    if(mercariFechado(import.meta.env)) { setFormErr(MERCARI_AVISO_TEXTO); return; }
     setSending(true); setFormErr('');
     const fotos=[];
     for(let i=0;i<items.length;i++){
@@ -14502,6 +14502,15 @@ function MercariTab({ user = null }) {
         </div>
       </div>
 
+      {!FECHADO && (
+        <div data-testid="mc-prazo" style={{ margin:"16px 0", background:"rgba(255,209,102,.08)", border:"1px solid rgba(255,209,102,.35)", borderRadius:10, padding:"14px 18px", display:"flex", alignItems:"center", gap:12 }}>
+          <span style={{ fontSize:18 }}>⏳</span>
+          <div>
+            <div style={{ fontFamily:"'Bebas Neue',sans-serif", fontSize:16, letterSpacing:1, color:"#ffd166" }}>{MERCARI_ABERTO_TITULO}</div>
+            <div style={{ fontFamily:"'DM Mono',monospace", fontSize:11, color:"rgba(245,240,232,.5)", marginTop:2 }}>{MERCARI_ABERTO_TEXTO}</div>
+          </div>
+        </div>
+      )}
       {FECHADO && (
         <div style={{ margin:"16px 0", background:"rgba(255,107,107,.08)", border:"1px solid rgba(255,107,107,.35)", borderRadius:10, padding:"14px 18px", display:"flex", alignItems:"center", gap:12 }}>
           <span style={{ fontSize:18 }}>🔒</span>
@@ -28694,8 +28703,8 @@ function PrevendaTab({ user }) {
       url: null,
       tab: "mercari",
       img: null,
-      tags: mercariFechado(import.meta.env) ? MERCARI_CARD_TAGS_FECHADO : ["Pedidos abertos"],
-      info: mercariFechado(import.meta.env) ? MERCARI_CARD_INFO_FECHADO : "Encontrou algo no Mercari Japão? Manda o link e a gente compra pra você.",
+      tags: mercariFechado(import.meta.env) ? MERCARI_CARD_TAGS_FECHADO : MERCARI_CARD_TAGS_ABERTO,
+      info: mercariFechado(import.meta.env) ? MERCARI_CARD_INFO_FECHADO : MERCARI_CARD_INFO_ABERTO,
     },
     {
       key: "wmag-hyunjin",

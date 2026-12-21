@@ -11,9 +11,6 @@ import { CAMBIO_IENES_POR_REAL, baixarFotoDoAnuncio } from "./mercariPuro.js";
 import { reduzirImagem } from "./reduzirImagem.js";
 import { mercariFechado, MERCARI_VOLTA_EM } from "./mercariAbertura.js";
 
-// o pedido do set é gravado pelo formulário da caixinha Mercari: com ela fechada, o envio para a GOM espera a reabertura
-const CAIXINHA_FECHADA = mercariFechado(import.meta.env);
-
 const BUCKET_FOTOS = "antisets-fotos";
 const linkDoAnuncio = id => `https://jp.mercari.com/item/${id}`;
 // A foto do set fica num bucket público: o banco guarda só o caminho (<id do login>/<arquivo>.jpg) e a tela monta o endereço.
@@ -190,8 +187,10 @@ function DetalheDoSet({ s, ehAdmin, perfil, onFechar, onAtualizar, onEditar, onA
 
   // O pedido vai pelo formulário padrão da Caixinha Mercari, já preenchido (link, valor e foto) e com a etiqueta antiSETS: a pessoa confere e envia.
   // Só o id do set vai junto; o formulário busca o resto no banco e confere se o set é mesmo dela. Quem marca "enviado à GOM" é o próprio formulário, depois que o pedido é gravado.
+  // o pedido do set é gravado pelo formulário da caixinha Mercari: com ela fechada, o envio para a GOM espera a reabertura
+  const CAIXINHA_FECHADA = mercariFechado(import.meta.env);
   function fazerPedido() {
-    if (CAIXINHA_FECHADA) return;
+    if (mercariFechado(import.meta.env)) { setMsg(`A caixinha Mercari fechou e volta no ${MERCARI_VOLTA_EM}.`); return; }
     try { sessionStorage.setItem(CHAVE_PEDIDO_DO_SET, s.id); } catch { setMsg("Seu navegador não deixou abrir o formulário do pedido. Libere o armazenamento do site e tente de novo."); return; }
     window.location.href = CAMINHO_MERCARI;
   }
