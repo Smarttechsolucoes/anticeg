@@ -1,4 +1,4 @@
-// Caixinha Mercari pausada (volta no início de janeiro): aviso, botão travado, nada é enviado, abas de consulta seguem funcionando e o card da pré-venda mostra "TEMP. FECHADO".
+// Caixinha Mercari aberta até o fim de 22/12 e depois pausada (volta no início de janeiro). Fechada: aviso, botão travado, nada é enviado, abas de consulta seguem funcionando e o card da pré-venda mostra "TEMP. FECHADO".
 // API SIMULADA (Playwright): NÃO toca no Supabase real. Uso: node tests/mercari-fechado.e2e.mjs
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
@@ -10,9 +10,11 @@ const FOTOS = process.argv[2] || "";
 let falhas = 0; const ok = (c, m) => { console.log((c ? "OK    " : "FALHA ") + m); if (!c) falhas++; };
 const PORTA = 5198, REF = "ghjfsmwwcfpfvrouyrka", UID = "00000000-0000-0000-0000-000000000006";
 const usuario = { id: 6, cog: "ana", nome: "Conta de Teste", nome_site: "Teste", email: "teste@exemplo.com", twitter: "@ana", confirmado: true };
+// relógio do navegador: primeiro antes do prazo, depois passado o prazo
+const ANTES = Date.parse("2026-12-22T22:00:00-03:00"), DEPOIS = Date.parse("2026-12-23T00:05:00-03:00");
 const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
-const jwt = () => `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: UID, email: "teste@exemplo.com", role: "authenticated", aal: "aal1", session_id: "s1", exp: Math.floor(Date.now() / 1000) + 3600 })}.assinatura`;
-const sessao = () => ({ access_token: jwt(), token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: "r",
+const jwt = () => `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: UID, email: "teste@exemplo.com", role: "authenticated", aal: "aal1", session_id: "s1", exp: Math.floor(DEPOIS / 1000) + 3600 })}.assinatura`;
+const sessao = () => ({ access_token: jwt(), token_type: "bearer", expires_in: 3600, expires_at: Math.floor(DEPOIS / 1000) + 3600, refresh_token: "r",
   user: { id: UID, aud: "authenticated", role: "authenticated", email: "teste@exemplo.com", app_metadata: {}, user_metadata: {}, created_at: "2026-01-01T00:00:00Z" } });
 
 const servidor = await createServer({ server: { port: PORTA, strictPort: true }, logLevel: "error" });
@@ -40,9 +42,22 @@ await ctx.route("**/*", async route => {
   const objeto = (req.headers()["accept"] || "").includes("pgrst.object");
   return json(200, objeto ? {} : [], { "content-range": "*/0" });
 });
+await ctx.clock.setFixedTime(ANTES);
 const page = await ctx.newPage(); const erros = []; page.on("pageerror", e => erros.push(String(e)));
 
-// ── a caixinha
+// ── antes do prazo: aberta, com o aviso de até quando
+await page.goto(`http://localhost:${PORTA}/mercari`, { waitUntil: "networkidle" }); await page.waitForTimeout(900);
+await page.getByTestId("mc-prazo").waitFor({ timeout: 30000 }).catch(() => {});
+let a = await page.locator("body").innerText();
+ok(a.includes("ABERTA ATÉ 22/12 ÀS 23H59") && !a.includes("TEMPORARIAMENTE FECHADO"), "antes do prazo: aviso de aberta até 22/12 às 23h59, sem aviso de fechada");
+ok(!/Caixinha fechada/i.test(await page.locator(".mc-btn-primary").innerText()), "antes do prazo: o botão é o de enviar pedido");
+if (FOTOS) await page.screenshot({ path: `${FOTOS}/mercari-aberto-celular.png` });
+await page.goto(`http://localhost:${PORTA}/prevenda`, { waitUntil: "networkidle" }); await page.waitForTimeout(1200);
+a = await page.locator("div").filter({ hasText: "Compras no Japão" }).filter({ hasText: "VER FORMUL|ACESSAR|PREENCHER" }).last().innerText().catch(() => "") || await page.locator("body").innerText();
+ok(/Pedidos abertos/i.test(a) && /Até 22\/12/i.test(a), "antes do prazo: o card MERCARI mostra 'Pedidos abertos' e 'Até 22/12'");
+
+// ── depois do prazo: fecha sozinha
+await page.clock.setFixedTime(DEPOIS);
 await page.goto(`http://localhost:${PORTA}/mercari`, { waitUntil: "networkidle" }); await page.waitForTimeout(900);
 const corpo = () => page.locator("body").innerText();
 let t = await corpo();

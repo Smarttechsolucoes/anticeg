@@ -10,6 +10,7 @@ process.env.VITE_JOINERS_AUTH = "true";
 const FECHADA = process.argv.includes("--fechada");
 if (!FECHADA) process.env.VITE_MERCARI_TESTE_ABERTO = "true";   // o pedido do set é gravado pelo formulário da caixinha: aqui ele precisa estar aberto
 else delete process.env.VITE_MERCARI_TESTE_ABERTO;
+const AGORA = FECHADA ? Date.parse("2026-12-23T10:00:00-03:00") : Date.now();   // fechada = depois do prazo de 22/12
 const FOTOS = process.argv.find((a, i) => i > 1 && !a.startsWith("--")) || "";
 let falhas = 0; const ok = (c, m) => { console.log((c ? "OK    " : "FALHA ") + m); if (!c) falhas++; };
 const PORTA = 5199, REF = "ghjfsmwwcfpfvrouyrka", UID = "00000000-0000-0000-0000-000000000007";
@@ -66,7 +67,8 @@ async function nova(cen = {}) {
     localStorage.setItem("anticeg_session_at_v2", String(t0));
     localStorage.setItem("anticeg_session_v", "6"); localStorage.setItem("anticeg_tutorial_v1", "1"); localStorage.setItem("anticeg_push_asked", "1"); localStorage.setItem("anticeg_a2hs_asked", "1");
     localStorage.setItem(`sb-${ref}-auth-token`, JSON.stringify(s));
-  }, [usuario, REF, sessao(), Date.now(), cen.guardado || null, !!cen.share]);
+  }, [usuario, REF, sessao(AGORA), AGORA, cen.guardado || null, !!cen.share]);
+  if (FECHADA) await ctx.clock.setFixedTime(AGORA);
   await ctx.grantPermissions(["clipboard-read", "clipboard-write"], { origin: `http://localhost:${PORTA}` });
   const banco = { sets: (cen.sets ?? fixtures()).map(s => JSON.parse(JSON.stringify(s))), muralFora: !!cen.muralFora };
   const reg = { rpcs: [], escritas: [], uploads: [], fotosBuscadas: [], pedidos: [], autorizados: [], ordem: [] };
