@@ -198,7 +198,7 @@ function Publicacao({ p, urls, suspensa, aberta, onMudar, onSumir, onDenunciar, 
         <Avatar pessoa={p.autora} urls={urls} />
         <div>
           <strong><button type="button" className="ab-nome" onClick={() => verPerfil(p.autora.id)}>{p.autora.apelido}</button>{p.autora.gom && <span className="ab-tag">GOM</span>}</strong>
-          <span>{quando(p.criado)}</span>
+          <span>{p.autora.arroba ? `@${p.autora.arroba} · ` : ""}{quando(p.criado)}</span>
         </div>
         {!(p.minha && p.oculta) && <button type="button" className="ab-mais" aria-label="Mais opções" aria-expanded={menu} onClick={() => setMenu(v => !v)}>···</button>}
         {menu && (
@@ -268,33 +268,67 @@ function Lista({ modo, perfil, uma, eu, suspensa, urlsMeus, avisar, onDenunciar,
   );
 }
 
-const CAMPOS = [["apelido", "Apelido", 24], ["grupos", "Grupos favoritos", 80], ["bias", "Bias", 40], ["wrecker", "Bias wrecker", 40], ["coleciona", "Coleciono", 140],
+// nome, @ e foto vêm do cadastro que a comunidade já usa: aqui só se muda o que é extra
+const CAMPOS = [["grupos", "Grupos favoritos", 80], ["bias", "Bias", 40], ["wrecker", "Bias wrecker", 40], ["coleciona", "Coleciono", 140],
   ["instagram", "Instagram (só o nome)", 31], ["x", "X (só o nome)", 16], ["tiktok", "TikTok (só o nome)", 25]];
 
-function EditarPerfil({ estado, urls, novo, onSalvo, onCancelar, avisar }) {
-  const [p, setP] = useState(() => estado.perfil || { apelido: estado.nome_sugerido || "", bio: "" });
+function QuemSou({ eu, urls }) {
+  return (
+    <div className="ab-quem" data-testid="ab-quem-sou">
+      <Avatar pessoa={eu} urls={urls} grande />
+      <div><strong>{eu.apelido}</strong>{eu.arroba && <span>@{eu.arroba}</span>}</div>
+    </div>
+  );
+}
+
+// primeira vez: nada para preencher, só conferir quem é e aceitar as regras
+function Entrar({ estado, onSalvo }) {
   const [aceito, setAceito] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState("");
-  const minhas = useFotos([p.foto, p.capa]);
+  const eu = estado.eu || { apelido: estado.nome_sugerido, foto_site: estado.foto_site };
+  async function entrar(e) {
+    e.preventDefault();
+    setOcupado(true); setErro("");
+    try { await chamar("ab_salvar_perfil", { p: { aceito: String(aceito), apelido: eu.apelido } }); onSalvo(); }
+    catch (x) { setErro(textoDoErro(x)); setOcupado(false); }
+  }
+  return (
+    <form className="ab-painel ab-form" onSubmit={entrar} data-testid="ab-perfil-form">
+      <h2>Entrar na AntiBesties</h2>
+      <QuemSou eu={eu} urls={{}} />
+      <p className="ab-fraco">É o mesmo nome, @ e foto do seu cadastro. Para mudar, use o <a className="ab-nome" href="/perfil">Meu Perfil</a>. Nome civil, e-mail, endereço e pagamentos não aparecem.</p>
+      <div className="ab-regras">{estado.regras}</div>
+      <label className="ab-aceite"><input type="checkbox" checked={aceito} onChange={e => setAceito(e.target.checked)} data-testid="ab-aceito" /> Li e aceito as regras da comunidade.</label>
+      {erro && <p className="ab-msg erro" data-testid="ab-erro">{erro}</p>}
+      <div className="ab-linha"><button type="submit" className="ab-principal" disabled={ocupado || !aceito}>Entrar na AntiBesties →</button></div>
+    </form>
+  );
+}
+
+function EditarPerfil({ estado, urls, onSalvo, onCancelar, avisar }) {
+  const [p, setP] = useState(() => estado.perfil);
+  const [ocupado, setOcupado] = useState(false);
+  const [erro, setErro] = useState("");
+  const minhas = useFotos([p.capa]);
   const todas = { ...urls, ...minhas };
   const mudar = (campo, valor) => setP(a => ({ ...a, [campo]: valor }));
 
-  async function foto(campo, e) {
+  async function capa(e) {
     const arquivo = e.target.files[0];
     e.target.value = "";
     if (!arquivo) return;
     setOcupado(true);
-    try { mudar(campo, await enviarFoto(arquivo)); } catch (x) { setErro(textoDoErro(x)); }
+    try { mudar("capa", await enviarFoto(arquivo)); } catch (x) { setErro(textoDoErro(x)); }
     setOcupado(false);
   }
   async function salvar(e) {
     e.preventDefault();
     setOcupado(true); setErro("");
     try {
-      const salvo = await chamar("ab_salvar_perfil", { p: { ...p, aceito: String(aceito) } });
-      // a foto antiga deixa de ser usada: apaga o arquivo
-      await apagarFotos(["foto", "capa"].filter(c => estado.perfil?.[c] && estado.perfil[c] !== salvo[c]).map(c => estado.perfil[c]));
+      const salvo = await chamar("ab_salvar_perfil", { p });
+      // a capa antiga deixa de ser usada: apaga o arquivo
+      if (estado.perfil.capa && estado.perfil.capa !== salvo.capa) await apagarFotos([estado.perfil.capa]);
       avisar("Perfil salvo.");
       onSalvo(salvo);
     } catch (x) { setErro(textoDoErro(x)); }
@@ -302,37 +336,27 @@ function EditarPerfil({ estado, urls, novo, onSalvo, onCancelar, avisar }) {
   }
 
   return (
-    <form className="ab-painel ab-form" onSubmit={salvar} data-testid="ab-perfil-form">
-      {novo && <><h2>Crie seu perfil</h2><p className="ab-fraco">Só o apelido e o aceite das regras são obrigatórios.</p></>}
-      <p className="ab-nota">Aqui vai só o que você quer mostrar. Seu @, nome, e-mail, endereço e pagamentos não aparecem na AntiBesties.</p>
+    <form className="ab-painel ab-form" onSubmit={salvar} data-testid="ab-perfil-editar">
+      <QuemSou eu={estado.eu || estado.perfil} urls={urls} />
+      <p className="ab-nota">Nome, @ e foto vêm do seu cadastro: mude no <a className="ab-nome" href="/perfil">Meu Perfil</a>. Abaixo é tudo opcional.</p>
       <div className="ab-duas">
         {CAMPOS.map(([c, nome, max]) => (
-          <label key={c}>{nome}<input value={p[c] || ""} onChange={e => mudar(c, e.target.value)} maxLength={max} required={c === "apelido"} autoCapitalize="none" name={c} /></label>
+          <label key={c}>{nome}<input value={p[c] || ""} onChange={e => mudar(c, e.target.value)} maxLength={max} autoCapitalize="none" name={c} /></label>
         ))}
       </div>
       <label>Bio<textarea value={p.bio || ""} onChange={e => mudar("bio", e.target.value)} maxLength={280} rows={3} /></label>
-      <div className="ab-duas">
-        {[["foto", "Foto de perfil"], ["capa", "Capa"]].map(([c, nome]) => (
-          <div key={c} className="ab-campo-foto">
-            <span>{nome}</span>
-            {p[c] && todas[p[c]] && <img src={todas[p[c]]} alt={`${nome} escolhida`} />}
-            <div className="ab-linha">
-              <label className="ab-foto-botao">Escolher<input type="file" accept="image/*" onChange={e => foto(c, e)} disabled={ocupado} /></label>
-              {p[c] && <button type="button" onClick={() => mudar(c, "")}>Tirar</button>}
-            </div>
-          </div>
-        ))}
+      <div className="ab-campo-foto">
+        <span>Capa</span>
+        {p.capa && todas[p.capa] && <img src={todas[p.capa]} alt="Capa escolhida" />}
+        <div className="ab-linha">
+          <label className="ab-foto-botao">Escolher<input type="file" accept="image/*" onChange={capa} disabled={ocupado} /></label>
+          {p.capa && <button type="button" onClick={() => mudar("capa", "")}>Tirar</button>}
+        </div>
       </div>
-      {novo && (
-        <>
-          <div className="ab-regras">{estado.regras}</div>
-          <label className="ab-aceite"><input type="checkbox" checked={aceito} onChange={e => setAceito(e.target.checked)} data-testid="ab-aceito" /> Li e aceito as regras da comunidade.</label>
-        </>
-      )}
       {erro && <p className="ab-msg erro" data-testid="ab-erro">{erro}</p>}
       <div className="ab-linha">
-        {onCancelar && <button type="button" onClick={onCancelar}>Cancelar</button>}
-        <button type="submit" className="ab-principal" disabled={ocupado || (novo && !aceito) || String(p.apelido || "").trim().length < 2}>{novo ? "Entrar na AntiBesties →" : "Salvar perfil"}</button>
+        <button type="button" onClick={onCancelar}>Cancelar</button>
+        <button type="submit" className="ab-principal" disabled={ocupado}>Salvar perfil</button>
       </div>
     </form>
   );
@@ -357,7 +381,7 @@ function CartaoPerfil({ id, onEditar, avisar, onDenunciar }) {
   return (
     <div className="ab-painel ab-cartao" data-testid="ab-cartao">
       <div className="ab-capa">{p.capa && urls[p.capa] ? <img src={urls[p.capa]} alt="" /> : <strong>MY COLLECTION ☆</strong>}</div>
-      <div className="ab-quem"><Avatar pessoa={p} urls={urls} grande /><div><h2>{p.apelido}{p.gom && <span className="ab-tag">GOM</span>}</h2><span>{p.publicacoes} {p.publicacoes === 1 ? "publicação" : "publicações"}</span></div></div>
+      <div className="ab-quem"><Avatar pessoa={p} urls={urls} grande /><div><h2>{p.apelido}{p.gom && <span className="ab-tag">GOM</span>}</h2><span>{p.arroba ? `@${p.arroba} · ` : ""}{p.publicacoes} {p.publicacoes === 1 ? "publicação" : "publicações"}</span></div></div>
       {p.bio && <p className="ab-texto">{p.bio}</p>}
       <div className="ab-etiquetas">
         {p.grupos && <span className="ab-tag">{p.grupos}</span>}
@@ -504,7 +528,7 @@ export function AntiBestiesPage({ cabecalho }) {
   }, [msg]);
   const avisar = useCallback((texto, tipo = "ok") => setMsg({ texto, tipo }), []);
   const lidos = useCallback(() => setEstado(e => (e ? { ...e, avisos_novos: 0 } : e)), []);
-  const meus = useFotos([estado?.perfil?.foto]);
+  const meus = useFotos([estado?.perfil?.foto]);   // só quem enviou foto própria antes de o nome vir do cadastro
 
   const ir = (aba, extra) => {
     if (!extra) window.history.pushState({}, "", enderecoDaAba(aba));
@@ -534,7 +558,7 @@ export function AntiBestiesPage({ cabecalho }) {
         {estado && !estado.pode && (
           <div className="ab-painel" data-testid="ab-fechada"><h2>Em breve ☆</h2><p className="ab-fraco">A AntiBesties ainda não está aberta para a sua conta.</p><a className="ab-nome" href="/">← Voltar para a antiCEG</a></div>
         )}
-        {estado?.pode && !eu && <EditarPerfil estado={estado} urls={meus} novo avisar={avisar} onSalvo={carregar} />}
+        {estado?.pode && !eu && <Entrar estado={estado} onSalvo={carregar} />}
 
         {estado?.pode && eu && (
           <div className="ab-grade">

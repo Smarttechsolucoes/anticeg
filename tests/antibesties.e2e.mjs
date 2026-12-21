@@ -2,7 +2,7 @@
 // Uso: npm i --no-save @electric-sql/pglite && node tests/antibesties.e2e.mjs [pasta-para-fotos-das-telas]
 import { chromium } from "playwright";
 import { createServer } from "vite";
-import { banco, como, rpc, UID, PESSOAS } from "./helpers/antibesties-banco.mjs";
+import { banco, como, rpc, UID, PESSOAS, CADASTRO } from "./helpers/antibesties-banco.mjs";
 
 process.env.VITE_JOINERS_AUTH = "true";
 const FOTOS = process.argv[2] || "";
@@ -11,6 +11,8 @@ const ok = (c, m) => { total++; console.log((c ? "OK    " : "FALHA ") + m); if (
 const PORTA = 5199, REF = "ghjfsmwwcfpfvrouyrka";
 
 const db = await banco();
+await db.query("update public.joiners set nome_site = 'antiGOM' where cog = 'dona_c'");
+await db.exec(CADASTRO);
 let fila = Promise.resolve();                                  // o PGlite tem uma conexão só: uma chamada por vez
 const naFila = fn => { const r = fila.then(fn); fila = r.catch(() => {}); return r; };
 const arquivos = new Map();
@@ -119,7 +121,8 @@ try {
   ok(await aparece(t(dona, "ab-perfil-form")), "administradora entra e vê a criação do perfil");
   const botao = dona.page.getByRole("button", { name: /Entrar na AntiBesties/ });
   ok(await botao.isDisabled(), "sem aceitar as regras não entra");
-  await dona.page.locator('input[name="apelido"]').fill("antiGOM");
+  ok(await dona.page.locator("main.ab input:not([type=checkbox]), main.ab textarea").count() === 0, "não há nada para preencher");
+  ok(/antiGOM[\s\S]*@dona_c/.test(await t(dona, "ab-quem-sou").innerText()), "nome e @ já vêm do cadastro");
   await t(dona, "ab-aceito").check();
   await foto(dona, "01-criar-perfil-celular");
   await botao.click();
@@ -148,12 +151,18 @@ try {
 
   await ir(bia, "/antibesties");
   ok(await aparece(t(bia, "ab-perfil-form")), "joiner entra depois de aberta");
-  ok((await bia.page.locator('input[name="apelido"]').inputValue()) === "Bia", "apelido vem sugerido do nome do site");
-  await bia.page.locator('input[name="apelido"]').fill("Biazinha");
-  await bia.page.locator('input[name="instagram"]').fill("biazinha.stay");
+  ok(/Bia[\s\S]*@bia_c/.test(await t(bia, "ab-quem-sou").innerText()), "joiner vê o próprio nome e @");
   await t(bia, "ab-aceito").check();
   await bia.page.getByRole("button", { name: /Entrar na AntiBesties/ }).click();
   ok(await aparece(t(bia, "ab-publicacao")), "joiner vê a publicação");
+  ok(/@dona_c/.test(await t(bia, "ab-publicacao").innerText()), "a publicação mostra o @ de quem publicou");
+  await t(bia, "ab-aba-perfil").click();
+  await bia.page.getByRole("button", { name: "Editar perfil" }).click();
+  await bia.page.locator('input[name="instagram"]').fill("biazinha.stay");
+  await bia.page.getByRole("button", { name: "Salvar perfil" }).click();
+  ok(await aparece(t(bia, "ab-cartao")), "extras opcionais são salvos depois");
+  await t(bia, "ab-aba-feed").click();
+  await aparece(t(bia, "ab-publicacao"));
   await t(bia, "ab-curtir").click();
   await t(bia, "ab-salvar").click();
   await t(bia, "ab-comentarios").click();
@@ -164,7 +173,7 @@ try {
   await foto(bia, "02-feed-celular");
   ok(await cabeNaTela(bia), "no celular tudo cabe na largura da tela");
   const tela = await bia.page.locator("main.ab").innerText();
-  ok(!/dona_c|Dona Admin|@exemplo/.test(tela), "a tela da joiner não mostra @, nome civil nem e-mail de outra pessoa");
+  ok(!/Dona Admin|@exemplo/.test(tela), "a tela da joiner não mostra nome civil nem e-mail de outra pessoa");
   await t(bia, "ab-aba-salvos").click();
   ok(await aparece(t(bia, "ab-publicacao")), "publicação aparece em Salvos");
 
@@ -173,7 +182,7 @@ try {
   ok(await aparece(t(dona, "ab-aviso")) && await t(dona, "ab-aviso").count() === 2, "administradora recebe o aviso da curtida e do comentário");
   await t(dona, "ab-aviso").first().click();
   ok(await aparece(t(dona, "ab-comentario")), "o aviso abre a publicação com os comentários");
-  await dona.page.getByRole("button", { name: "Biazinha" }).first().click();
+  await dona.page.getByRole("button", { name: "Bia", exact: true }).first().click();
   ok(await aparece(t(dona, "ab-cartao")), "clicar no apelido abre o perfil");
   ok((await dona.page.getByRole("link", { name: /Instagram/ }).getAttribute("href")) === "https://instagram.com/biazinha.stay", "link da rede é montado pelo site");
 

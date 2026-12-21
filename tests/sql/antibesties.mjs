@@ -1,6 +1,6 @@
 // Teste das regras da AntiBesties (supabase/sql/antibesties.sql e antibesties_reverter.sql) num Postgres de verdade (PGlite), com DADOS FICTÍCIOS.
 // Uso: npm i --no-save @electric-sql/pglite && node tests/sql/antibesties.mjs
-import { banco, como, rpc, enviarFoto, UID, REVERTER, SQL } from "../helpers/antibesties-banco.mjs";
+import { banco, como, rpc, enviarFoto, UID, REVERTER, SQL, CADASTRO } from "../helpers/antibesties-banco.mjs";
 
 let falhas = 0, total = 0;
 const ok = (c, m) => { total++; if (!c) { falhas++; console.log("FALHOU " + m); } else console.log("OK    " + m); };
@@ -168,6 +168,35 @@ await db.exec("rollback").catch(() => {});
 await db.exec(REVERTER);
 ok((await db.query("select count(*)::int as n from pg_class where relname like 'ab\\_%' and relkind = 'r'")).rows[0].n === 0, "reverter tira as tabelas");
 ok((await db.query("select count(*)::int as n from pg_policies where policyname like 'ab\\_%'")).rows[0].n === 0, "reverter tira as regras das fotos");
+
+// ── nome, @ e foto do cadastro (antibesties_dados_do_cadastro.sql) ──
+{
+  const d = await banco({ fase: null });
+  const g = (quem, nome, args) => rpc(d, quem, nome, args);
+  await d.query("update public.joiners set foto_perfil = 'https://exemplo.com/ana.jpg' where cog = 'ana_c'");
+  await d.exec(CADASTRO);
+  const e = await g("ana", "ab_estado");
+  ok(e.eu.apelido === "Ana" && e.eu.arroba === "ana_c" && e.eu.foto_site.endsWith("ana.jpg") && e.perfil === null, "antes de entrar já mostra nome, @ e foto do cadastro");
+  await recusa(() => g("ana", "ab_salvar_perfil", { p: {} }), "aceite_necessario", "continua exigindo o aceite das regras");
+  const meu = await g("ana", "ab_salvar_perfil", { p: { aceito: "true" } });
+  ok(meu.apelido === "Ana" && meu.arroba === "ana_c", "entra só aceitando as regras");
+  await d.query("update public.joiners set nome_site = 'Ana Banana' where cog = 'ana_c'");
+  const post = await g("ana", "ab_publicar", { p_texto: "oi" });
+  ok(post.autora.apelido === "Ana Banana" && post.autora.arroba === "ana_c", "mudou no cadastro, mudou na AntiBesties");
+  await d.query("update public.joiners set nome_site = '' where cog = 'bia_c'");
+  await d.query("update public.joiners set nome_site = 'Anti GOM' where cog = 'cami_c'");
+  await d.query("update public.joiners set nome_site = 'antiGOM' where cog = 'dona_c'");
+  ok((await g("bia", "ab_salvar_perfil", { p: { aceito: "true" } })).apelido === "bia_c", "sem nome do site, aparece o @");
+  ok((await g("cami", "ab_salvar_perfil", { p: { aceito: "true" } })).apelido === "cami_c", "nome que imita a administração aparece como @");
+  ok((await g("dona", "ab_salvar_perfil", { p: { aceito: "true" } })).apelido === "antiGOM", "a administração mantém o nome dela");
+  await d.query("update public.joiners set nome_site = 'Ana Banana' where cog = 'duda_c'");
+  ok((await g("duda", "ab_salvar_perfil", { p: { aceito: "true" } })).apelido === "Ana Banana", "nomes iguais são permitidos: o @ distingue");
+  const tudo = JSON.stringify([await g("bia", "ab_feed"), await g("bia", "ab_perfil", { p_id: post.autora.id }), await g("dona", "ab_admin_painel")]);
+  ok(!/Ana Souza|Bia Lima|@exemplo\.com|joiner_id/.test(tudo), "continua sem nome civil, e-mail ou número do cadastro");
+  await recusa(() => como(d, "ana", () => d.query("select public.ab_nome(2)")), "permission denied", "a função do nome é interna");
+  await recusa(() => como(d, "anon", () => d.query("select public.ab_estado()")), "permission denied", "visitante continua sem acesso");
+  await recusa(() => d.exec(CADASTRO), "Nada foi alterado", "o script do cadastro não roda duas vezes");
+}
 
 console.log(`\n${total - falhas} OK, ${falhas} falhas`);
 process.exit(falhas ? 1 : 0);
