@@ -184,11 +184,12 @@
   .strip:nth-child(odd){transform:rotate(-1.2deg)}
   .strip:nth-child(even){transform:rotate(1deg)}
   .strip.in-view{transform:rotate(0) translateY(-4px) scale(1.015);box-shadow:0 16px 26px rgba(0,0,0,.58);z-index:5} /* celular: a faixa no centro da tela */
-  .strip:hover,.strip:focus-visible,.strip.is-on{transform:rotate(0) translateY(-6px) scale(1.025);box-shadow:0 18px 28px rgba(0,0,0,.6);z-index:5}
+  .strip:hover,.strip:focus-visible,.strip.is-on{transform:rotate(0) translateY(-6px) scale(1.025);box-shadow:0 18px 28px rgba(0,0,0,.6);z-index:6}
   .s1{--bg:#161616;--ink:var(--offwhite);--acc:var(--laranja);z-index:1}
   .s2{--bg:var(--offwhite);--ink:#141414;--acc:#c23a0c;z-index:2}
   .s3{--bg:var(--laranja);--ink:#141414;--acc:#f5f0e8;z-index:3}
   .s4{--bg:var(--lilas);--ink:#141414;--acc:#7a3fd1;z-index:4}
+  .s5{--bg:var(--verde);--ink:#141414;--acc:#3f6b00;z-index:5}
   .s-top{position:relative;z-index:1;display:flex;gap:10px;align-items:baseline;font-size:12px;font-weight:500}
   .s-top .dur{color:var(--acc)}
   .s-top .ttl{font-family:'Instrument Serif',serif;font-style:italic;font-size:15px;font-weight:400;color:var(--acc)}
@@ -201,6 +202,9 @@
   .t4{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
   .t4 i{font-family:'Instrument Serif',serif;font-size:clamp(28px,8vw,36px)}
   .t4 b{font-family:'Bebas Neue',sans-serif;font-weight:400;font-size:clamp(54px,16vw,70px);line-height:.85;letter-spacing:.01em}
+  .t5{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+  .t5 b{font-family:'Bebas Neue',sans-serif;font-weight:400;font-size:clamp(54px,16vw,70px);line-height:.85;letter-spacing:.01em}
+  .t5 i{font-family:'Instrument Serif',serif;font-size:clamp(28px,8vw,36px)}
   .s-cred{position:relative;z-index:1;display:grid;grid-template-columns:auto 1fr;gap:1px 10px;font-size:10px;line-height:1.55}
   .s-cred dt{font-weight:500;text-transform:uppercase;letter-spacing:.06em;white-space:nowrap}
   .s-cred dd{opacity:.78}
@@ -310,6 +314,16 @@
         <span class="s-title t4"><i>fale com a</i><b>NANDA</b></span>
         <dl class="s-cred">
           <dt>Contains</dt><dd>dúvidas e contato direto</dd>
+          <dt>Recorded at</dt><dd>WhatsApp</dd>
+        </dl>
+      </a>
+
+      <a class="strip s5" data-name="Antigom comu" href="https://chat.whatsapp.com/BUSX3go4re09fddJMNRex4" target="_blank" rel="noopener">
+        <span class="s-top"><span>(05)</span><span class="dur">03:25</span></span>
+        <span class="s-play">▶ play</span>
+        <span class="s-title t5"><b>ANTIGOM</b><i>comu</i></span>
+        <dl class="s-cred">
+          <dt>Contains</dt><dd>o grupo da comunidade</dd>
           <dt>Recorded at</dt><dd>WhatsApp</dd>
         </dl>
       </a>
