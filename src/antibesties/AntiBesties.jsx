@@ -297,7 +297,7 @@ function Entrar({ estado, onSalvo }) {
     <form className="ab-painel ab-form" onSubmit={entrar} data-testid="ab-perfil-form">
       <h2>Entrar na AntiBesties</h2>
       <QuemSou eu={eu} urls={{}} />
-      <p className="ab-fraco">É o mesmo nome, @ e foto do seu cadastro. Para mudar, use o <a className="ab-nome" href="/perfil">Meu Perfil</a>. Nome civil, e-mail, endereço e pagamentos não aparecem.</p>
+      <p className="ab-fraco">É o mesmo nome, @ e foto do seu cadastro. Para mudar, use o <a className="ab-nome" href="/perfil">Meu Perfil</a>.</p>
       <div className="ab-regras">{estado.regras}</div>
       <label className="ab-aceite"><input type="checkbox" checked={aceito} onChange={e => setAceito(e.target.checked)} data-testid="ab-aceito" /> Li e aceito as regras da comunidade.</label>
       {erro && <p className="ab-msg erro" data-testid="ab-erro">{erro}</p>}
