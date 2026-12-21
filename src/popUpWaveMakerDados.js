@@ -62,6 +62,7 @@ const SKZOO = { "Bang Chan": "Wolf Chan", "Lee Know": "Leebit", "Changbin": "DWA
 
 export const POP_UP_WAVE_MAKER_CFG = {
   tabela: "pedidos_pop_up_wave_maker", pasta: "pop-up-wave-maker", produto: "WAVE MAKER · COLEÇÃO OFICIAL",
+  grupoWhatsapp: "https://chat.whatsapp.com/LoJCNp8htV31x9oeYvPqyc",
   titulo: "WAVE MAKER", sub: "Stray Kids JAPAN SEASON'S GREETINGS 2027 · produtos oficiais da JYP Japan Online Store",
   tema: { escuro: true, fundo: "linear-gradient(180deg,#0b3c9e 0%,#082c78 45%,#061a47 100%)", preco: "#9fd0ff", aviso: "#0d47b8" },
   // pedidos até 12/01 às 23h59 (horário de Brasília); quem escolher pagar depois tem até 13/01

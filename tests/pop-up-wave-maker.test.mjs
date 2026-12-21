@@ -44,6 +44,7 @@ test("prazos, aceite obrigatório e regras; sem brinde/POB na página", () => {
   assert.equal(CFG.pedidosAte, "12/01 às 23h59");
   assert.equal(CFG.pagarAte, "13 de janeiro");
   assert.equal(CFG.fechaNoClique, true);
+  assert.equal(CFG.grupoWhatsapp, "https://chat.whatsapp.com/LoJCNp8htV31x9oeYvPqyc", "grupo WAVE MAKER, não o geral");
   assert.match(CFG.confirmacao, /random não têm escolha.*estoque.*meados de abril de 2027/);
   const texto = [CFG.sub, ...CFG.avisos].join(" ");
   assert.doesNotMatch(texto, /brinde|\bPOB\b|photocard/i);
