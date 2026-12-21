@@ -2064,15 +2064,23 @@ function InfoCell({ info, isOpen, onToggleDrawer, onReport, isPending }) {
 
 // ── Rodada de dezembro/2026 (envio simplificado): formulário → cotação + lista → aprovação da lista → pagamento → postagem.
 // Pedidos criados a partir de `inicio` seguem esse fluxo; os anteriores continuam exatamente como eram.
+// grava o que a própria joiner muda e CONFERE: se o banco recusar (ou nada mudar), avisa em vez de a tela fingir que salvou
+async function gravarDaJoiner(tabela, campos, id) {
+  const { data, error } = await supabase.from(tabela).update(campos).eq("id", id).select("id");
+  if (!error && data?.length) return true;
+  alert("Não foi possível salvar agora. Atualize a página e tente de novo; se continuar, fale com a GOM.");
+  return false;
+}
 const ENVIO_RODADA = {
   inicio:          "2026-12-10T00:00:00-03:00",
   solicitacoes:    "10 a 12/12",
-  pagamentoAte:    "18/12",
-  pagamentoFimISO: "2026-12-18T23:59:59-03:00",
+  // 21/12: sem prazo de pagamento (as cotações saíram depois de 18/12 e a dona mandou desbloquear). Com uma data nos dois campos, o site volta a mostrar e a travar.
+  pagamentoAte:    null,
+  pagamentoFimISO: null,
   postagemAte:     "23/12",
 };
 const envioFluxoLista = (s) => !!s && !!s.created_at && new Date(s.created_at) >= new Date(ENVIO_RODADA.inicio);
-const envioPagamentoEncerrado = () => Date.now() > new Date(ENVIO_RODADA.pagamentoFimISO).getTime();
+const envioPagamentoEncerrado = () => !!ENVIO_RODADA.pagamentoFimISO && Date.now() > new Date(ENVIO_RODADA.pagamentoFimISO).getTime();
 // Pedidos antigos montados pelas fotos do Storage: o `id` é o número da FOTO, não o do item na masterlist.
 // Gravar na masterlist por esse número muda o item de outra pessoa.
 const envioItemDeFoto = (it) => it?.ceg === "Storage GOM";
@@ -2105,7 +2113,7 @@ function PrazosEnvio() {
     ["📮", "Envio exclusivamente por", "Correios com seguro"],
     ["💳", "Pagamento da etiqueta até", ENVIO_RODADA.pagamentoAte],
     ["📦", "Postagem até", ENVIO_RODADA.postagemAte],
-  ];
+  ].filter(([, , valor]) => valor);
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:5, fontFamily:mono, fontSize:12, color:"rgba(245,240,232,.7)" }}>
       {linhas.map(([ic, t, v]) => (
@@ -5364,7 +5372,7 @@ ${compHTML}
 
               async function cancelarRepasse(id) {
                 if (!window.confirm("Cancelar este repasse? Essa ação não pode ser desfeita.")) return;
-                await supabase.from("repassos").update({ status: "cancelado" }).eq("id", id);
+                if (!(await gravarDaJoiner("repassos", { status: "cancelado" }, id))) return;
                 setMeusRepassos(prev => prev.map(x => x.id === id ? { ...x, status:"cancelado" } : x));
               }
 
@@ -5817,7 +5825,7 @@ ${compHTML}
                                 const waMsg = encodeURIComponent(`Olá! Gostaria de confirmar meu envio.\n\nNome: ${s.joiner_nome}\nModalidade: ${chosen.forma} (até ${chosen.prazo})\nTotal: R$ ${totalChosen}\n\nVou realizar o PIX! 💚`);
                                 return (
                                   <button onClick={async () => {
-                                    await supabase.from("envio_solicitacoes").update({ modalidade_escolhida: chosen, status:"pagamento em aberto" }).eq("id", s.id);
+                                    if (!(await gravarDaJoiner("envio_solicitacoes", { modalidade_escolhida: chosen, status:"pagamento em aberto" }, s.id))) return;
                                     setMeuEnvios(prev => prev.map(x => x.id === s.id ? { ...x, modalidade_escolhida: chosen, status:"pagamento em aberto" } : x));
                                     window.open(`https://wa.me/${WHATSAPP_NUM}?text=${waMsg}`, "_blank");
                                   }} style={{ width:"100%", marginTop:6, padding:"10px", background:"rgba(201,168,240,.15)", color:"#C9A8F0", border:"1px solid rgba(201,168,240,.35)", borderRadius:7, fontFamily:"'DM Mono',monospace", fontSize:11, fontWeight:700, cursor:"pointer" }}>
@@ -5845,7 +5853,7 @@ ${compHTML}
                 {["solicitação de envio","cotação em andamento","pagamento em aberto"].includes(s.status) && (
                   <button onClick={async () => {
                     if (!window.confirm("Cancelar esta solicitação de envio?")) return;
-                    await supabase.from("envio_solicitacoes").update({ status:"cancelado" }).eq("id", s.id);
+                    if (!(await gravarDaJoiner("envio_solicitacoes", { status:"cancelado" }, s.id))) return;
                     setMeuEnvios(prev => prev.map(x => x.id === s.id ? { ...x, status:"cancelado" } : x));
                   }} style={{ marginTop:10, fontSize:10, fontFamily:"'DM Mono',monospace", background:"transparent", color:"rgba(245,240,232,.25)", border:"1px solid rgba(245,240,232,.1)", borderRadius:5, padding:"6px 14px", cursor:"pointer", width:"100%" }}>
                     Cancelar solicitação
@@ -9235,7 +9243,7 @@ function AdminTab({ owner = false, userCog = "", resetSignal = 0, calEventos, se
       if (esc && !preenchidas.some(o => o.forma === esc.forma && String(o.valor) === String(esc.valor) && o.prazo === esc.prazo)) payload.modalidade_escolhida = null;
     }
     const msgPush = fluxoLista
-      ? `Sua cotação e a lista de itens da caixa estão em Envio Nacional → Minhas Solicitações. Aprove a lista (ou peça correção) e pague a etiqueta até ${ENVIO_RODADA.pagamentoAte}.`
+      ? `Sua cotação e a lista de itens da caixa estão em Envio Nacional → Minhas Solicitações. Aprove a lista (ou peça correção) e pague a etiqueta${ENVIO_RODADA.pagamentoAte ? ` até ${ENVIO_RODADA.pagamentoAte}` : ""}.`
       : `Sua cotação de envio está disponível! A partir de R$ ${totalFmt} via ${bestOp.forma}. Acesse Meu Perfil → Envios para ver as opções.`;
 
     setEnviandoCot(true);
@@ -22777,7 +22785,7 @@ function EnvioTab({ user, proximoEnvio = "", envioAberturaInicio = "", envioAber
                                     <div style={{ fontSize:11, color:"#FFD166", marginTop:6, lineHeight:1.5 }}>Cotação atualizada: antes R$ {s.cotacao_valor_anterior}, agora a partir de R$ {s.cotacao_valor}.</div>
                                   )}
                                   <div style={{ fontSize:11, color:"rgba(245,240,232,.7)", marginTop:8, lineHeight:1.6 }}>
-                                    💳 Pagamento da etiqueta até <strong style={{ color:"#F5F0E8" }}>{ENVIO_RODADA.pagamentoAte}</strong> · 📦 Postagem até <strong style={{ color:"#F5F0E8" }}>{ENVIO_RODADA.postagemAte}</strong>
+                                    {ENVIO_RODADA.pagamentoAte && <>💳 Pagamento da etiqueta até <strong style={{ color:"#F5F0E8" }}>{ENVIO_RODADA.pagamentoAte}</strong> · </>}📦 Postagem até <strong style={{ color:"#F5F0E8" }}>{ENVIO_RODADA.postagemAte}</strong>
                                   </div>
                                 </div>
                               )}
@@ -22910,7 +22918,7 @@ function EnvioTab({ user, proximoEnvio = "", envioAberturaInicio = "", envioAber
                                                     const { error: upErr } = await enviarArquivoSeguro("comprovantes", path, cf.file, { upsert: false });
                                                     if (upErr) { alert("Erro no upload: " + upErr.message); setComprovFiles(prev => ({ ...prev, [s.id]: { ...cf, uploading: false } })); return; }
                                                     const { data: { publicUrl } } = supabase.storage.from("comprovantes").getPublicUrl(path);
-                                                    await supabase.from("envio_solicitacoes").update({ comprovante_url: publicUrl }).eq("id", s.id);
+                                                    if (!(await gravarDaJoiner("envio_solicitacoes", { comprovante_url: publicUrl }, s.id))) { setComprovFiles(prev => ({ ...prev, [s.id]: { ...cf, uploading: false } })); return; }
                                                     setMeuEnvios(prev => prev.map(x => x.id === s.id ? { ...x, comprovante_url: publicUrl } : x));
                                                     setComprovFiles(prev => ({ ...prev, [s.id]: null }));
                                                   }} style={{ padding:"9px", background: uploading ? "rgba(186,255,57,.05)" : "rgba(186,255,57,.12)", color:"#BAFF39", border:"1px solid rgba(186,255,57,.3)", borderRadius:7, fontSize:11, fontWeight:700, cursor: uploading ? "not-allowed" : "pointer", fontFamily:"'DM Mono',monospace" }}>
@@ -22954,7 +22962,7 @@ function EnvioTab({ user, proximoEnvio = "", envioAberturaInicio = "", envioAber
                                   {opcaoEscolhida[s.id] !== undefined && !["enviado","cancelado"].includes(s.status) && (
                                     <button onClick={async () => {
                                       const op = opcoes[opcaoEscolhida[s.id]];
-                                      await supabase.from("envio_solicitacoes").update({ modalidade_escolhida: op, status: "pagamento em aberto" }).eq("id", s.id);
+                                      if (!(await gravarDaJoiner("envio_solicitacoes", { modalidade_escolhida: op, status: "pagamento em aberto" }, s.id))) return;
                                       setMeuEnvios(prev => prev.map(x => x.id === s.id ? { ...x, modalidade_escolhida: op, status: "pagamento em aberto" } : x));
                                     }} style={{ width:"100%", marginTop:10, padding:"10px", background:"var(--laranja)", color:"#111", border:"none", borderRadius:7, fontSize:11, fontWeight:700, cursor:"pointer" }}>
                                       Confirmar modalidade →
