@@ -102,7 +102,7 @@ async function nova(cen = {}) {
       const q = new URL(u).searchParams;
       if (m === "POST") { const linhas = [].concat(JSON.parse(req.postData() || "[]")); reg.pedidos.push(...linhas); reg.ordem.push("pedido"); return json(201, linhas.map((l, i) => ({ ...l, id: 900 + i, created_at: new Date().toISOString() }))); }
       if (m === "GET") {
-        if ((q.get("itens") || "").startsWith("cs.")) return json(200, cen.jaPediu ? [{ id: 77 }] : [], { "content-range": "*/0" });
+        if ((q.get("itens") || "").startsWith("cs.")) return json(200, cen.jaPediu && !(cen.jaPediu === "recusado" && q.get("status") === "neq.recusado") ? [{ id: 77 }] : [], { "content-range": "*/0" });   // pedido recusado some quando a consulta o exclui
         return json(200, pedidosDaAna, { "content-range": "*/0" });
       }
     }
@@ -583,6 +583,13 @@ if (FECHADA) {
   ok(/já foi enviado para a GOM/.test(await page.getByTestId("mc-antiset-msg").innerText()) && await page.getByTestId("mc-antiset-aviso").count() === 0, "pedido já gravado antes: avisa e NÃO preenche o item de novo");
   ok(chamadas(reg, "antisets_enviar_gom").length >= 1 && reg.pedidos.length === 0, "termina a marcação do set sem gravar outro pedido");
   ok(await page.evaluate(() => sessionStorage.getItem("anticeg_antiset_pedido")) === null, "e apaga o id guardado (o aviso não se repete nas próximas visitas)");
+  await ctx.close();
+}
+{
+  // o pedido anterior foi RECUSADO e a GOM devolveu o set: a responsável precisa conseguir enviar um pedido novo
+  const { ctx, page, reg } = await nova({ caminho: "/mercari", guardado: uuid(10), jaPediu: "recusado", sets: [completoDaAna(10)] });
+  const preencheu = await page.getByTestId("mc-antiset-aviso").waitFor({ timeout: 8000 }).then(() => true).catch(() => false);
+  ok(preencheu && chamadas(reg, "antisets_enviar_gom").length === 0, "com o pedido antigo recusado, o formulário abre preenchido de novo (e não marca o set sozinho)");
   await ctx.close();
 }
 {

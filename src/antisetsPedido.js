@@ -57,7 +57,7 @@ export async function prepararPedidoDoSet(supabase, cog) {
   if (!podeEnviarGom(s)) return { erro: "Esse set ainda não está completo: o pedido só vai para a GOM quando todas as vagas estiverem reservadas." };
   // o pedido pode ter sido gravado numa tentativa anterior (faltou só marcar o set): não duplica, só termina a marcação
   try {
-    const { data: ja } = await supabase.from("mercari_pedidos").select("id").eq("joiner_cog", cog).contains("itens", [{ antiset: s.id }]).limit(1);
+    const { data: ja } = await supabase.from("mercari_pedidos").select("id").eq("joiner_cog", cog).contains("itens", [{ antiset: s.id }]).neq("status", "recusado").limit(1);   // recusado não vale: pode pedir de novo
     if (ja?.length) { await marcarSetComoEnviado(supabase, s.id); return { jaEnviado: true, set: s, limpar: true }; }
   } catch { /* sem a conferência o pedido continua possível */ }
   return { set: s, item: { ...itemDoPedido(s), foto: await fotoDoSet(supabase, s) } };

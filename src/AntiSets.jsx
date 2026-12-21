@@ -229,7 +229,7 @@ function DetalheDoSet({ s, ehAdmin, perfil, onFechar, onAtualizar, onEditar, onA
   }
 
   async function devolver() {
-    if (!window.confirm(`Devolver o pedido do set “${s.nome}” para o responsável? Ele poderá enviar o pedido de novo (o pedido que já foi feito no Mercari continua lá).`)) return;
+    if (!window.confirm(`Devolver o pedido do set “${s.nome}” para o responsável? Para ele conseguir enviar um pedido novo, o antigo precisa estar como recusado no painel do Mercari.`)) return;
     const { error } = await supabase.rpc("antisets_desfazer_envio", { p_set: s.id });
     if (error) { setMsg(mensagemDoErro(error)); onAtualizar(true); return; }
     onAviso("Pedido devolvido ao responsável.");
