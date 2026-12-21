@@ -49,6 +49,7 @@ import AvisoPendenciasSite from "./AvisoPendenciasSite.jsx";
 import { diasAtraso, diasCobradosMulta, multaDoItem, isentoMulta, vencimentoDaMulta, diasParaVencer, temDescontoMulta, MULTA_DESCONTO, dataDeMulta } from "./multa.js";
 import { casadorDeDemandas, estadoDosPagamentos } from "./demandaItem.js";
 import { BottomNav, CabecalhoSite } from "./NavegacaoSite.jsx";
+import { useAntiBestiesLiberada } from "./antibesties/liberada.js";
 import { JoinerAtivacaoGate, AreaProtegida, ExigeContaAtiva, RecuperacaoSenhaGate, DefinirSenhaPorCodigo, TrocarSenhaJoiner, AvisoAjudaPerfil, AtivacaoPorEmail } from "./JoinerAuth.jsx";
 import { enviarComprovante as enviarArquivoSeguro, abrirComprovante, resolverComprovantesNoHtml, useUrlComprovante } from "./comprovantes.js";
 import { JOINERS_AUTH_ATIVO, criarJoinerAuth, itensDoCeg, resumoDosCegs, vencimentosDosCegs, AREAS_PROTEGIDAS, buscarAcessoSimples, carregarDadosPrivados, listarJoinersPublicos, fotosDeJoiners, meusRecrutados as buscarMeusRecrutados, joinersOnline, gravarAssinaturaPush, consultarGrupoEnvio, quadroDeClaims, claimsVendidos, criarPedidoLoja, TABELA_FORMULARIO_PUBLICA } from "./joinerAuth.js";
@@ -640,6 +641,7 @@ async function badgesParaWrapped(cog, itens) {
 }
 // carregada só quando alguém abre /wrapped (traz as fontes e o CSS da retrospectiva junto)
 const WrappedPage = lazy(() => import("./Wrapped.jsx").then(m => ({ default: m.WrappedPage })));
+const AntiBestiesPage = lazy(() => import("./antibesties/AntiBesties.jsx").then(m => ({ default: m.AntiBestiesPage })));
 
 function NovoBadgePopup({ badge, onClose }) {
   useEffect(() => {
@@ -29661,6 +29663,7 @@ function AppPrincipal() {
     } catch { return visitanteDeClaim(); }
   });
   const [itens, setItens] = useState([]);
+  const temAntiBesties = useAntiBestiesLiberada(!!user && !user.guest && !user.pre_cadastro);
   useEffect(() => { if (PUSH_DESLIGADO) desligarPushNesteAparelho(); }, []);
   const TAB_SLUGS = ["masterlist","cegs","calendario","perfil","regras","envio","admin","mercari","disponiveis","prevenda","wave-maker","run-it-vol-2","paper-tales","odd-fresh","promo-13","odd-fresh-popup","suiatsu","suiatsu-popup"];
   const parseUrlParts = () => {
@@ -30035,6 +30038,7 @@ function AppPrincipal() {
   if (ehCaminho(window.location.pathname, "/na-coreia/pocamarket")) return <ExigeContaAtiva><PocamarketFormPage cabecalho={<CabecalhoSite usuario={user} ehAdmin={isAdminUser(user)} onlineUsers={onlineUsers} onSair={handleLogout} />} /></ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, ANTISETS_CAMINHO)) return <ExigeContaAtiva><AntiSetsPage ehAdmin={isAdminUser(user)} perfil={{ nome: user?.nome_site || String(user?.nome || "").split(" ")[0], whatsapp: user?.whatsapp || "" }} cabecalho={<CabecalhoSite usuario={user} ehAdmin={isAdminUser(user)} onlineUsers={onlineUsers} onSair={handleLogout} />} /></ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, COOLHUNTING_CFG.caminho)) return <ExigeContaAtiva><CoolhuntingPage meuCog={user?.cog} ehAdmin={isAdminUser(user)} cabecalho={<CabecalhoSite usuario={user} ehAdmin={isAdminUser(user)} onlineUsers={onlineUsers} onSair={handleLogout} />} /></ExigeContaAtiva>;
+  if (window.location.pathname.replace(/\/+$/, "").toLowerCase().split("/")[1] === "antibesties") return <ExigeContaAtiva><Suspense fallback={null}><AntiBestiesPage cabecalho={<CabecalhoSite usuario={user} ehAdmin={isAdminUser(user)} onlineUsers={onlineUsers} onSair={handleLogout} ativa="antibesties" />} /></Suspense></ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, "/wrapped")) return <ExigeContaAtiva><Suspense fallback={null}><WrappedPage carregarBadges={badgesParaWrapped} /></Suspense></ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, CAMINHO_NA_COREIA)) {
     const cabecalhoNC = <CabecalhoSite usuario={user} ehAdmin={isAdminUser(user)} onlineUsers={onlineUsers} onSair={handleLogout} />;
@@ -30306,6 +30310,7 @@ function AppPrincipal() {
         <button className={`tab-btn ${tab === "prevenda" ? "active" : ""}`} onClick={() => changeTab("prevenda")}>◈ Pré-vendas</button>
         <button className={`tab-btn ${window.location.pathname === "/claim" ? "active" : ""}`} onClick={() => { window.location.href = "/claim"; }}>◉ Claims</button>
         {/* <button className={`tab-btn ${tab === "mercari" ? "active" : ""}`} onClick={() => changeTab("mercari")}>🎌 Mercari</button> */}
+        {temAntiBesties && <button className="tab-btn" onClick={() => { window.location.href = "/antibesties"; }}>✧ AntiBesties</button>}
         <button className={`tab-btn ${tab === "regras" ? "active" : ""}`} onClick={() => changeTab("regras")}>☆ Regras</button>
         {isAdminUser(user) && (
           <button className={`tab-btn ${tab === "admin" ? "active" : ""}`} onClick={() => {

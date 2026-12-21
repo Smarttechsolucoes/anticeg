@@ -1,0 +1,124 @@
+/* AntiBesties: layout do protótipo com as cores e fontes do site (variáveis do App.css, para o alto contraste continuar valendo). */
+.ab { --ab-painel: color-mix(in srgb, var(--offwhite) 4%, var(--preto)); --ab-linha: color-mix(in srgb, var(--offwhite) 13%, var(--preto));
+  --ab-fraco: color-mix(in srgb, var(--offwhite) 58%, var(--preto));
+  width: 100%; max-width: 1000px; min-width: 0; margin: 0 auto; padding: 26px 20px 110px; color: var(--offwhite); font: 14px/1.55 'DM Mono', monospace; }
+.ab *, .ab-fundo * { box-sizing: border-box; }
+.ab h1, .ab h2 { font-family: 'Bebas Neue', Impact, sans-serif; font-weight: 400; letter-spacing: .5px; margin: 0; }
+.ab h1 { font-size: 60px; line-height: .92; margin-top: 6px; }
+.ab h1 span { color: var(--laranja); }
+.ab h2 { font-size: 30px; line-height: 1.05; margin-bottom: 12px; }
+.ab h3 { font-size: 14px; margin: 0 0 10px; }
+.ab p { margin: 0 0 8px; }
+
+.ab button, .ab-fundo button, .ab-foto-botao { font: inherit; font-size: 12px; cursor: pointer; background: var(--ab-painel); color: var(--offwhite);
+  border: 1px solid var(--ab-linha); border-radius: 7px; padding: 8px 12px; }
+.ab button:hover:not(:disabled), .ab-foto-botao:hover { border-color: var(--laranja); }
+.ab button:disabled, .ab-foto-botao.cheio { opacity: .4; cursor: not-allowed; }
+.ab button.sel { border-color: var(--laranja); color: var(--laranja); }
+.ab button.ab-principal, .ab-fundo button.ab-principal { background: var(--laranja); border-color: var(--laranja); color: #15100d; font-weight: 700; }
+.ab button:focus-visible, .ab input:focus-visible, .ab textarea:focus-visible, .ab-foto-botao:focus-within { outline: 2px solid var(--lilas); outline-offset: 2px; }
+.ab input:not([type=checkbox]):not([type=file]), .ab textarea, .ab-fundo textarea { font: inherit; width: 100%; min-width: 0; background: var(--preto); color: var(--offwhite);
+  border: 1px solid var(--ab-linha); border-radius: 7px; padding: 10px; }
+.ab textarea { resize: vertical; }
+.ab button.ab-nome, .ab a.ab-nome { background: none; border: 0; padding: 0; color: var(--lilas); font-size: inherit; font-weight: 700; text-decoration: none; }
+
+.ab-topo { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; border-bottom: 1px solid var(--ab-linha); padding-bottom: 18px; margin-bottom: 20px; }
+.ab-olho { font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--ab-fraco); }
+.ab-olho::before { content: ""; display: inline-block; width: 23px; height: 3px; background: var(--laranja); vertical-align: middle; margin-right: 10px; }
+.ab button.ab-eu { display: flex; align-items: center; gap: 10px; background: none; border: 0; padding: 0; }
+.ab-grade { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 20px; align-items: start; }
+.ab-lado { position: sticky; top: 14px; display: grid; gap: 3px; min-width: 0; }
+.ab-conteudo { min-width: 0; }
+.ab .ab-lado button { display: flex; align-items: center; gap: 10px; text-align: left; border-color: transparent; background: transparent; color: var(--ab-fraco); font-size: 13px; }
+.ab .ab-lado button.sel { background: color-mix(in srgb, var(--laranja) 14%, var(--preto)); color: var(--laranja); font-weight: 700; }
+.ab-lado button span { width: 18px; text-align: center; }
+.ab-lado em { margin-left: auto; font-style: normal; background: var(--laranja); color: #15100d; border-radius: 9px; padding: 0 7px; font-size: 11px; }
+
+.ab-painel { display: block; width: 100%; background: var(--ab-painel); border: 1px solid var(--ab-linha); border-radius: 11px; padding: 16px; margin-bottom: 12px; }
+.ab-fraco, .ab-conteudo .ab-fraco { color: var(--ab-fraco); font-size: 12px; }
+.ab-nota { font-size: 12px; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--lilas) 35%, var(--preto)); border-radius: 7px; color: var(--lilas); }
+.ab-msg.erro { color: var(--laranja); font-size: 12px; }
+.ab-linha { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.ab-linha.entre { justify-content: space-between; }
+form.ab-linha input, .ab-comentarios .ab-linha input { flex: 1; width: auto !important; }
+
+.ab-quem { display: flex; align-items: center; gap: 11px; position: relative; }
+.ab-quem > div:not(.ab-menu) { flex: 1; min-width: 0; }
+.ab-quem span:not(.ab-avatar):not(.ab-tag) { display: block; font-size: 11px; color: var(--ab-fraco); }
+.ab-avatar { flex-shrink: 0; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; overflow: hidden; font-weight: 700;
+  background: color-mix(in srgb, var(--lilas) 22%, var(--preto)); color: var(--lilas); border: 1px solid color-mix(in srgb, var(--lilas) 40%, var(--preto)); }
+.ab-avatar.grande { width: 68px; height: 68px; font-size: 26px; }
+.ab-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.ab-tag { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 400; padding: 2px 8px; border-radius: 5px; color: var(--lilas);
+  border: 1px solid color-mix(in srgb, var(--lilas) 40%, var(--preto)); }
+.ab-tag.laranja { color: var(--laranja); border-color: color-mix(in srgb, var(--laranja) 45%, var(--preto)); }
+.ab .ab-mais { border: 0; background: transparent; }
+.ab-menu { position: absolute; right: 0; top: 36px; z-index: 5; display: grid; gap: 4px; padding: 6px; background: var(--preto); border: 1px solid var(--ab-linha); border-radius: 9px; }
+
+.ab-texto, .ab-comentario p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ab-painel > .ab-texto { margin: 13px 0; }
+.ab-fotos { display: grid; gap: 5px; margin: 10px 0; grid-template-columns: 1fr 1fr; }
+.ab-fotos.n1 { grid-template-columns: 1fr; }
+.ab-fotos img, .ab-foto-vazia { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; background: var(--preto); }
+.ab-fotos.n1 img { aspect-ratio: auto; max-height: 520px; object-fit: contain; }
+.ab-fotos.n3 > :first-child { grid-column: 1 / -1; }
+.ab-acoes { display: flex; gap: 18px; border-top: 1px solid var(--ab-linha); padding-top: 9px; margin-top: 11px; }
+.ab .ab-acoes button { border: 0; background: transparent; padding: 4px 0; color: var(--ab-fraco); }
+.ab .ab-acoes button.sel { color: var(--laranja); }
+.ab .ab-acoes button:last-child { margin-left: auto; }
+
+.ab-compor textarea { margin: 11px 0 0; }
+.ab-previas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.ab-previas span { position: relative; }
+.ab-previas img, .ab-campo-foto img { width: 76px; height: 76px; object-fit: cover; border-radius: 7px; display: block; }
+.ab .ab-previas button { position: absolute; top: -6px; right: -6px; padding: 0 7px; border-radius: 50%; }
+.ab-foto-botao { position: relative; display: inline-block; }
+.ab-foto-botao input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+
+.ab-comentarios { border-top: 1px solid var(--ab-linha); margin-top: 10px; padding-top: 10px; }
+.ab-comentario { display: flex; gap: 10px; margin-bottom: 10px; }
+.ab-comentario.resposta { margin-left: 38px; }
+.ab-comentario .ab-avatar { width: 30px; height: 30px; font-size: 12px; }
+.ab-comentario p { margin: 2px 0; }
+.ab-miudo { display: flex; gap: 12px; font-size: 11px; color: var(--ab-fraco); }
+.ab .ab-miudo button { border: 0; background: none; padding: 0; font-size: 11px; color: var(--ab-fraco); }
+
+.ab-form { display: grid; gap: 11px; }
+.ab-form label { display: grid; gap: 4px; font-size: 12px; color: var(--ab-fraco); }
+.ab-duas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ab-campo-foto { display: grid; gap: 6px; align-content: start; font-size: 12px; color: var(--ab-fraco); }
+.ab-campo-foto .ab-foto-botao { display: inline-block; color: var(--offwhite); }
+.ab-regras { white-space: pre-wrap; font-size: 12px; border: 1px solid var(--ab-linha); border-radius: 7px; padding: 12px; }
+.ab-form label.ab-aceite { display: flex; align-items: center; gap: 8px; color: var(--offwhite); }
+.ab-cartao .ab-capa { height: 120px; border-radius: 8px; overflow: hidden; margin-bottom: 13px; display: flex; align-items: center; padding-left: 0;
+  background: linear-gradient(130deg, color-mix(in srgb, var(--laranja) 20%, var(--preto)), color-mix(in srgb, var(--lilas) 28%, var(--preto)) 65%, var(--preto)); }
+.ab-capa img { width: 100%; height: 100%; object-fit: cover; }
+.ab-capa strong { font: 36px 'Bebas Neue', Impact, sans-serif; color: var(--lilas); padding-left: 18px; }
+.ab-cartao h2 { margin: 0; }
+.ab-etiquetas { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.ab-etiquetas .ab-tag { margin: 0; }
+.ab-redes { display: flex; gap: 14px; }
+.ab-redes a { color: var(--lilas); }
+.ab button.ab-aviso { display: flex; align-items: center; gap: 11px; text-align: left; font-size: 13px; margin-bottom: 8px; }
+.ab button.ab-aviso.novo { border-color: var(--laranja); }
+.ab-aviso small { display: block; color: var(--ab-fraco); }
+.ab-denuncia { border-top: 1px solid var(--ab-linha); padding-top: 10px; margin-top: 10px; }
+.ab .ab-carregar { display: block; margin: 0 auto; }
+
+.ab-fundo { position: fixed; inset: 0; z-index: 300; background: rgba(0, 0, 0, .75); display: grid; place-items: center; padding: 16px; }
+.ab-caixa { width: min(440px, 100%); background: var(--preto); color: var(--offwhite); border: 1px solid color-mix(in srgb, var(--offwhite) 20%, var(--preto)); border-radius: 12px; padding: 20px; font: 13px 'DM Mono', monospace; }
+.ab-caixa h2 { font: 26px 'Bebas Neue', Impact, sans-serif; margin: 0 0 10px; }
+.ab-recado { position: fixed; left: 50%; transform: translateX(-50%); bottom: 90px; z-index: 310; margin: 0; max-width: calc(100% - 32px); padding: 11px 16px;
+  background: var(--preto); color: var(--offwhite); border: 1px solid var(--verde); border-radius: 8px; }
+.ab-recado.erro { border-color: var(--laranja); }
+
+@media (max-width: 720px) {
+  .ab { padding: 18px 12px 110px; }
+  .ab h1 { font-size: 44px; }
+  .ab-eu b { display: none; }
+  .ab-grade { display: block; }
+  .ab-lado { position: static; display: flex; overflow-x: auto; gap: 5px; margin-bottom: 14px; }
+  .ab .ab-lado button { white-space: nowrap; border-color: var(--ab-linha); font-size: 12px; gap: 6px; }
+  .ab-duas { grid-template-columns: 1fr; }
+  .ab input:not([type=checkbox]):not([type=file]), .ab textarea { font-size: 16px; }   /* sem zoom automático no celular */
+}

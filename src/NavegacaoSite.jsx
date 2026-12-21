@@ -3,9 +3,10 @@
 // O painel principal (App.jsx) monta a própria barra do topo/abas; aqui fica só a versão para páginas soltas, que navegam por endereço.
 import { useState } from "react";
 import bonequinha from "./assets/bonequinha.png";
+import { useAntiBestiesLiberada } from "./antibesties/liberada.js";
 
 /** Abas do painel, na mesma ordem e com as mesmas regras de visibilidade do App.jsx (visitante e pré-cadastro não veem as privadas). */
-function abasDoPainel({ privadas, ehAdmin }) {
+function abasDoPainel({ privadas, ehAdmin, antiBesties }) {
   return [
     { id: "masterlist", rotulo: "☰ Masterlist" },
     { id: "cegs", rotulo: "◈ CEGs" },
@@ -13,6 +14,7 @@ function abasDoPainel({ privadas, ehAdmin }) {
     ...(privadas ? [{ id: "perfil", rotulo: "⚙ Meu Perfil" }, { id: "envio", rotulo: "◫ Envio Nacional" }, { id: "disponiveis", rotulo: "◱ Itens da COMU" }] : []),
     { id: "prevenda", rotulo: "◈ Pré-vendas" },
     { id: "claim", rotulo: "◉ Claims" },
+    ...(antiBesties ? [{ id: "antibesties", rotulo: "✧ AntiBesties" }] : []),
     { id: "regras", rotulo: "☆ Regras" },
     ...(ehAdmin ? [{ id: "admin", rotulo: "⚙ Admin" }] : []),
   ];
@@ -24,10 +26,11 @@ const irPara = id => { window.location.href = "/" + id; };   // "claim" → /cla
  * Barra do topo + abas para páginas fora do painel (ex.: /na-coreia). Nenhuma aba fica marcada.
  * `usuario` = o mesmo usuário do painel (pode ser null); `onlineUsers` = quem está online agora; `onSair` = sair da conta.
  */
-export function CabecalhoSite({ usuario, ehAdmin, onlineUsers = [], onSair }) {
+export function CabecalhoSite({ usuario, ehAdmin, onlineUsers = [], onSair, ativa }) {
   const [listaAberta, setListaAberta] = useState(false);
   const visitante = !!usuario?.guest;
   const privadas = !usuario?.guest && !usuario?.pre_cadastro;
+  const antiBesties = useAntiBestiesLiberada(!!usuario && privadas);
   return (
     <>
       <div className="topbar" data-testid="site-topbar">
@@ -86,11 +89,11 @@ export function CabecalhoSite({ usuario, ehAdmin, onlineUsers = [], onSair }) {
         </div>
       </div>
       <nav className="tabs-bar" aria-label="Painel da comunidade" data-testid="site-abas">
-        {abasDoPainel({ privadas, ehAdmin }).map(a => (
-          <button key={a.id} type="button" className="tab-btn" onClick={() => irPara(a.id)}>{a.rotulo}</button>
+        {abasDoPainel({ privadas, ehAdmin, antiBesties }).map(a => (
+          <button key={a.id} type="button" className={`tab-btn${a.id === ativa ? " active" : ""}`} onClick={() => irPara(a.id)}>{a.rotulo}</button>
         ))}
       </nav>
-      <BottomNav tab={null} setTab={irPara} isGuest={visitante || !!usuario?.pre_cadastro} isAdmin={ehAdmin} />
+      <BottomNav tab={ativa || null} setTab={irPara} isGuest={visitante || !!usuario?.pre_cadastro} isAdmin={ehAdmin} />
     </>
   );
 }
@@ -98,6 +101,7 @@ export function CabecalhoSite({ usuario, ehAdmin, onlineUsers = [], onSair }) {
 export function BottomNav({ tab, setTab, isGuest, isAdmin }) {
   const isClaimPage = window.location.pathname === "/claim";
   const [maisOpen, setMaisOpen] = useState(false);
+  const antiBesties = useAntiBestiesLiberada(!isGuest);
 
   const pinned = [
     { id:"masterlist", icon:"☰", label:"Lista" },
@@ -115,6 +119,7 @@ export function BottomNav({ tab, setTab, isGuest, isAdmin }) {
     ...(!isGuest ? [{ id:"cegs",       icon:"◈", label:"CEGs"       }] : []),
     { id:"calendario",  icon:"◫", label:"Datas"       },
     { id:"prevenda",    icon:"✦", label:"Pré-vendas"  },
+    ...(antiBesties ? [{ id:"antibesties", icon:"✧", label:"AntiBesties" }] : []),
     ...(!isGuest ? [{ id:"disponiveis", icon:"◱", label:"Loja"       }] : []),
     { id:"regras",      icon:"☆", label:"Regras"      },
     ...(isAdmin ? [{ id:"admin", icon:"⚙", label:"Admin" }] : []),
@@ -153,7 +158,7 @@ export function BottomNav({ tab, setTab, isGuest, isAdmin }) {
                 const active = tab === item.id && !isClaimPage;
                 return (
                   <button key={item.id} className={`bottom-nav-mais-item${active ? " active" : ""}`}
-                    onClick={() => { setTab(item.id); setMaisOpen(false); }}>
+                    onClick={() => { if (item.id === "antibesties") window.location.href = "/antibesties"; else setTab(item.id); setMaisOpen(false); }}>
                     <span className="bottom-nav-icon">{item.icon}</span>
                     <span className="bottom-nav-label">{item.label}</span>
                   </button>
