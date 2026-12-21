@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 const RAIZ = new URL("../../supabase/sql/", import.meta.url);
 export const SQL = readFileSync(new URL("antibesties.sql", RAIZ), "utf8");
 export const REVERTER = readFileSync(new URL("antibesties_reverter.sql", RAIZ), "utf8");
+export const CADASTRO = readFileSync(new URL("antibesties_dados_do_cadastro.sql", RAIZ), "utf8");
 
 const uid = n => `00000000-0000-0000-0000-${String(n).padStart(12, "0")}`;
 // nome -> [número do cadastro, @, nome civil, apelido do site]
