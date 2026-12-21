@@ -738,7 +738,7 @@ export function AvisoAjudaPerfil({ user }) {
 
 // D2: páginas de pedido (pré-vendas, revista, W Magazine, Smol Merch...) só abrem para conta ATIVADA e vinculada. Com o login novo desligado não muda nada.
 // Enviar comprovante e criar pedido também são recusados pelo servidor sem conta; esta tela só evita o pedido incompleto.
-export function ExigeContaAtiva({ children }) {
+export function ExigeContaAtiva({ children, titulo, texto }) {
   const [api] = useState(() => criarJoinerAuth());
   const [estado, setEstado] = useState(JOINERS_AUTH_ATIVO ? "carregando" : "ativa");
   const [perfil, setPerfil] = useState(null);
@@ -758,8 +758,8 @@ export function ExigeContaAtiva({ children }) {
     <div style={{ minHeight: "100vh", background: "var(--bg, #131310)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
       <div data-testid="exige-conta" style={{ background: C.bg, border: `1px solid ${C.borda}`, borderRadius: 14, padding: "26px 22px", width: "min(420px, 100%)", color: C.texto, display: "grid", gap: 12, textAlign: "center" }}>
         {estado === "carregando" ? <div style={{ fontFamily: mono, fontSize: 12, color: C.mudo }}>carregando…</div> : (<>
-          <div style={{ fontFamily: mono, fontSize: 14, fontWeight: 700, color: C.destaque }}>🔒 Entre na sua conta para fazer o pedido</div>
-          <div style={{ fontSize: 12, color: C.mudo, lineHeight: 1.6 }}>Pedidos e comprovantes agora são feitos com a sua conta ativada, para ficarem ligados ao seu cadastro e só você e a administração os verem. Entre com o seu @ e a sua senha; se ainda não ativou, a ativação aparece depois que você entra com o @. Nada do que já foi pedido se perde.</div>
+          <div style={{ fontFamily: mono, fontSize: 14, fontWeight: 700, color: C.destaque }}>🔒 {titulo || "Entre na sua conta para fazer o pedido"}</div>
+          <div style={{ fontSize: 12, color: C.mudo, lineHeight: 1.6 }}>{texto || "Pedidos e comprovantes agora são feitos com a sua conta ativada, para ficarem ligados ao seu cadastro e só você e a administração os verem. Entre com o seu @ e a sua senha; se ainda não ativou, a ativação aparece depois que você entra com o @. Nada do que já foi pedido se perde."}</div>
           <button style={botao} onClick={() => { window.location.href = "/"; }}>Ir para a entrada do site</button>
         </>)}
       </div>

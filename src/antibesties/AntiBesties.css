@@ -62,7 +62,9 @@ form.ab-linha input, .ab-comentarios .ab-linha input { flex: 1; width: auto !imp
 .ab-fotos img, .ab-foto-vazia { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; background: var(--preto); }
 .ab-fotos.n1 img { aspect-ratio: auto; max-height: 520px; object-fit: contain; }
 .ab-fotos.n3 > :first-child { grid-column: 1 / -1; }
-.ab-acoes { display: flex; gap: 18px; border-top: 1px solid var(--ab-linha); padding-top: 9px; margin-top: 11px; }
+.ab-titulo-linha { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
+.ab-titulo-linha h2 { margin: 0; }
+.ab-acoes { display: flex; flex-wrap: wrap; gap: 6px 16px; border-top: 1px solid var(--ab-linha); padding-top: 9px; margin-top: 11px; }
 .ab .ab-acoes button { border: 0; background: transparent; padding: 4px 0; color: var(--ab-fraco); }
 .ab .ab-acoes button.sel { color: var(--laranja); }
 .ab .ab-acoes button:last-child { margin-left: auto; }
