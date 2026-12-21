@@ -104,6 +104,7 @@ const botao = page => page.getByRole("button", { name: /CONFIRMAR PEDIDO/ });
     "pedido: 5 unidades, R$ 1.085, pagar depois, com os dados do cadastro");
   const resumo = (await page.getByTestId("resumo-sucesso").innerText().catch(() => "")).replace(/\s+/g, " ");
   ok(/2× Jacket · M R\$\s?980,00/.test(resumo) && /1× Photo Badge · Hyunjin/.test(resumo) && /Total · 5 un R\$\s?1\.?085,00/.test(resumo), "a confirmação mostra o resumo do pedido");
+  ok(await page.getByRole("link", { name: /Entrar no grupo/ }).getAttribute("href") === "https://chat.whatsapp.com/LoJCNp8htV31x9oeYvPqyc", "o botão leva ao grupo da WAVE MAKER");
   if (TELAS) await page.screenshot({ path: `${TELAS}/wm-celular-sucesso.png` });
   ok(reg.escritas.filter(e => !/^PATCH joiners$/.test(e)).length === 0, "nenhuma outra escrita no banco");
   ok(!erros.length, "sem erro de página " + erros.join(" | "));
