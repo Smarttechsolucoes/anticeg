@@ -1,6 +1,6 @@
 // Teste do SQL do formulário KNOW (supabase/sql/pedidos_know.sql) num Postgres de verdade (PGlite), com DADOS FICTÍCIOS.
 // Prova: a tabela nasce fechada, a função das lojas passa a aceitá-la sem perder nada, o gatilho REFAZ preço/nome/quantidade/total (o valor do navegador é ignorado),
-// recusa item desconhecido, repetido, quantidade inválida, o PLAYBACK (esgotado) e pedido depois do prazo; e o catálogo do servidor é igual ao da tela.
+// recusa item desconhecido, repetido, quantidade inválida, item sem preço ou marcado esgotado e pedido depois do prazo; e o catálogo do servidor é igual ao da tela.
 // Uso: node tests/sql/know.mjs   (precisa de @electric-sql/pglite instalado)
 import { PGlite } from "@electric-sql/pglite";
 import { readFileSync } from "node:fs";
@@ -78,27 +78,21 @@ ok(!/"preco":null/.test(SQL_PRECOS) && /"know-set": \{[^}]*"preco":120/.test(SQL
   ok(await erroDe(() => como(db, "anon", {}, `insert into public.${T} (nome, email) values ('x','y@z')`)) !== null, "visitante não grava na tabela");
   ok(await erroDe(() => como(db, "authenticated", ana, `insert into public.${T} (nome, email, itens) values ('Ana','ana@exemplo.com','[{"id":"know-set","qtd":1}]')`)) !== null, "conta comum não grava direto (só pela função)");
 
-  const catalogo = Object.fromEntries(KNOW_PRODUTOS.flatMap(p => p.opcoes.map(o => [o.id, { produto: p.nome, opcao: o.label, preco: TESTE[o.id], esgotado: p.esgotado }])));
-  const aVenda = Object.keys(catalogo).filter(id => !catalogo[id].esgotado);
-  ok(aVenda.length === 4 && catalogo["know-playback"].esgotado, "a tela tem 4 álbuns à venda e o PLAYBACK esgotado");
+  const catalogo = Object.fromEntries(KNOW_PRODUTOS.flatMap(p => p.opcoes.map(o => [o.id, { produto: p.nome, opcao: o.label, preco: TESTE[o.id] }])));
+  const aVenda = Object.keys(catalogo);
+  ok(aVenda.length === 5, "a tela tem 5 álbuns à venda (nenhum esgotado)");
   const todos = await pedir(db, aVenda.map(id => ({ id, qtd: 1 })));
-  ok(todos.r.ok && todos.linha.itens.length === 4 && todos.linha.itens.every(i => i.preco === catalogo[i.id].preco && i.produto === catalogo[i.id].produto && i.opcao === catalogo[i.id].opcao),
-    "os 4 álbuns à venda: preço, nome e opção do servidor iguais aos da tela");
-  ok(Number(todos.linha.valor_total) === aVenda.reduce((a, id) => a + catalogo[id].preco, 0) && todos.linha.qtd_total === 4, `total recalculado (R$ ${todos.linha.valor_total}, 4 un)`);
+  ok(todos.r.ok && todos.linha.itens.length === 5 && todos.linha.itens.every(i => i.preco === catalogo[i.id].preco && i.produto === catalogo[i.id].produto && i.opcao === catalogo[i.id].opcao),
+    "os 5 álbuns: preço, nome e opção do servidor iguais aos da tela");
+  ok(Number(todos.linha.valor_total) === aVenda.reduce((a, id) => a + catalogo[id].preco, 0) && todos.linha.qtd_total === 5, `total recalculado (R$ ${todos.linha.valor_total}, 5 un)`);
 
   const preco = catalogo["know-set"].preco;
   const fraude = await pedir(db, [{ id: "know-set", qtd: 2, preco: 1, produto: "Barato", opcao: "x" }]);
   ok(fraude.r.ok && Number(fraude.linha.valor_total) === 2 * preco && fraude.linha.qtd_total === 2 && fraude.linha.itens[0].preco === preco && fraude.linha.itens[0].produto === catalogo["know-set"].produto && fraude.linha.itens[0].opcao === catalogo["know-set"].opcao,
     `preço/total/nome inventados pelo navegador são ignorados (2 SETs = R$ ${2 * preco})`);
 
-  // o PLAYBACK está esgotado: nem pela função, nem com preço certo, nem com mais itens junto
-  const pb = await pedir(db, [{ id: "know-playback", qtd: 1 }]);
-  ok(pb.r.ok === false, "PLAYBACK esgotado: o servidor recusa o pedido mesmo por requisição direta");
-  ok((await pedir(db, [{ id: "know-lofi", qtd: 1 }, { id: "know-playback", qtd: 1 }])).r.ok === false, "PLAYBACK escondido no meio de um pedido válido também é recusado (nada é gravado)");
-  // direto no banco, como administradora (a regra de linha deixaria): o gatilho recusa pelo motivo certo, e um álbum à venda passa
-  const direto = await erroDe(() => como(db, "authenticated", adm, `insert into public.${T} (nome, email, itens) values ('Adm','adm@exemplo.com','[{"id":"know-playback","qtd":1}]')`));
-  ok(/item_esgotado/.test(direto || ""), "o gatilho recusa o PLAYBACK pelo motivo certo (item_esgotado), até para a administradora");
-  ok(!(await erroDe(() => como(db, "authenticated", adm, `insert into public.${T} (nome, email, itens) values ('Adm','adm@exemplo.com','[{"id":"know-lofi","qtd":1}]')`))), "o mesmo caminho direto aceita um álbum à venda (o teste não recusa tudo)");
+  // o PLAYBACK é um álbum como os outros: pedido direto (administradora) passa
+  ok(!(await erroDe(() => como(db, "authenticated", adm, `insert into public.${T} (nome, email, itens) values ('Adm','adm@exemplo.com','[{"id":"know-playback","qtd":1}]')`))), "PLAYBACK aceita pedido como os outros álbuns");
   await como(db, "authenticated", adm, `delete from public.${T} where nome = 'Adm'`);
 
   for (const [rotulo, itens] of [["item que não existe", [{ id: "know-xyz", qtd: 1 }]], ["o mesmo item duas vezes", [{ id: "know-lofi", qtd: 1 }, { id: "know-lofi", qtd: 1 }]],
@@ -112,6 +106,18 @@ ok(!/"preco":null/.test(SQL_PRECOS) && /"know-set": \{[^}]*"preco":120/.test(SQL
   const dois = await erroDe(() => db.exec(SQL_PRECOS));
   await db.exec("rollback");
   ok(/já existe/.test(dois || ""), "rodar de novo é recusado");
+}
+
+// ── 1b) o mecanismo de esgotado continua valendo: nenhum álbum está esgotado hoje, mas se o catálogo marcar um, o servidor recusa ──
+{
+  const db = new PGlite();
+  await db.exec(PREPARO);
+  await db.exec(SQL_PRECOS.replace('"opcao":"Unidade","preco":140}', '"opcao":"Unidade","preco":140,"esgotado":true}'));
+  ok((await pedir(db, [{ id: "know-playback", qtd: 1 }])).r.ok === false, "item marcado esgotado: o servidor recusa o pedido");
+  ok((await pedir(db, [{ id: "know-lofi", qtd: 1 }, { id: "know-playback", qtd: 1 }])).r.ok === false, "esgotado escondido no meio de um pedido válido também é recusado (nada é gravado)");
+  const direto = await erroDe(() => como(db, "authenticated", adm, `insert into public.${T} (nome, email, itens) values ('Adm','adm@exemplo.com','[{"id":"know-playback","qtd":1}]')`));
+  ok(/item_esgotado/.test(direto || ""), "o gatilho recusa pelo motivo certo (item_esgotado), até para a administradora");
+  ok((await pedir(db, [{ id: "know-lofi", qtd: 1 }])).r.ok === true, "e um álbum não esgotado continua passando");
 }
 
 // ── 2) depois do prazo ──

@@ -8,7 +8,7 @@
 -- O que este script faz:
 --   1) cria a tabela pedidos_know JÁ FECHADA, como as demais lojas: visitante sem acesso; só a administradora (tudo) e a própria pessoa (ler os seus, pelo e-mail);
 --   2) cria nela um gatilho que REFAZ o pedido no servidor: preço, nome, quantidade e total saem do catálogo abaixo (o que o navegador mandar de valor é ignorado),
---      recusa item desconhecido, repetido ou ESGOTADO (PLAYBACK) e recusa pedido depois do prazo;
+--      recusa item desconhecido, repetido, sem preço (EM BREVE) ou marcado "esgotado":true no catálogo (nenhum hoje) e recusa pedido depois do prazo;
 --   3) acrescenta 'pedidos_know' à lista de lojas da função pedido_loja_criar(), reescrita A PARTIR DA DEFINIÇÃO QUE ESTÁ NO BANCO.
 -- Nenhuma linha de nenhuma outra tabela é alterada ou apagada.
 begin;
@@ -61,7 +61,7 @@ declare
       "know-you-nothing": {"produto":"KNOW · YOU VER. / NOTHING VER.","opcao":"1 versão aleatória","preco":null},
       "know-lofi": {"produto":"KNOW · LO-FI VER.","opcao":"Unidade","preco":null},
       "know-love-fight": {"produto":"KNOW · LOVE FIGHT VER.","opcao":"Unidade","preco":null},
-      "know-playback": {"produto":"KNOW · PLAYBACK VER. (Limited Edition)","opcao":"Unidade","preco":null,"esgotado":true}
+      "know-playback": {"produto":"KNOW · PLAYBACK VER. (Limited Edition)","opcao":"Unidade","preco":null}
   }$cat$;
   i jsonb; p jsonb; v_id text; v_q integer; v_vistos text[] := '{}'; v_itens jsonb := '[]'::jsonb; v_total numeric := 0; v_qtd integer := 0;
 begin

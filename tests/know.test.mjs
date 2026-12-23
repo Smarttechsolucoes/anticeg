@@ -17,7 +17,7 @@ test("5 produtos na ordem da loja, ids únicos (o id vai gravado no pedido), cad
   for (const p of P) {
     assert.equal(p.opcoes.length, 1, p.id);
     const o = opcao(p);
-    if (o.preco == null) { if (!p.esgotado) { assert.equal(o.trava, "EM BREVE", p.id); assert.equal(o.emBreve, true, p.id); } }
+    if (o.preco == null) { assert.equal(o.trava, "EM BREVE", p.id); assert.equal(o.emBreve, true, p.id); }
     else assert.ok(Number.isInteger(o.preco) && o.preco > 0, `${p.id} sem preço inteiro em R$`);
   }
 });
@@ -26,20 +26,18 @@ test("EM BREVE: a página só informa (pedido bloqueado, sem prazo nem pagamento
   if (!EM_BREVE) return;
   assert.equal(CFG.bloqueado, true);
   assert.equal(CFG.pedidosAte, undefined);
-  assert.ok(P.filter(p => !p.esgotado).every(p => opcao(p).trava === "EM BREVE" && opcao(p).preco == null));
+  assert.ok(P.every(p => opcao(p).trava === "EM BREVE" && opcao(p).preco == null));
   const t = CFG.avisos.join(" ");
   assert.match(t, /preços e a abertura dos pedidos.*saem \*\*em breve/);
   assert.doesNotMatch(t, /11 de janeiro|12 de janeiro|23h59|PIX|cobrados depois/);
 });
 
-test("só o PLAYBACK está esgotado: trava, carimbo e etiqueta; os outros 4 só estão travados se faltar preço", () => {
+test("nenhum álbum está esgotado (PLAYBACK é um álbum normal): só fica travado se faltar preço", () => {
   for (const p of P) {
-    const esgotado = p.id === "know-playback";
-    assert.equal(p.esgotado, esgotado, p.id);
-    assert.equal(!!p.selo, esgotado, p.id);
-    if (!esgotado) assert.equal(!!opcao(p).trava, opcao(p).preco == null, p.id);
+    assert.equal(!!opcao(p).trava, opcao(p).preco == null, p.id);
+    assert.ok(!p.selo && !p.esgotado && !/esgotad/i.test(JSON.stringify(p)), p.id);
   }
-  assert.equal(opcao(P[4]).trava, "ESGOTADO");
+  assert.doesNotMatch(JSON.stringify(CFG), /esgotad/i);
 });
 
 test("fotos no projeto (nenhum link da loja), leves; cada álbum tem ficha, e o YOU/NOTHING tem as duas", () => {
@@ -66,7 +64,6 @@ test("cada card tem itens inclusos, medidas e brinde de pré-venda (do pedido da
 test("avisos obrigatórios por produto estão no card, antes de pedir", () => {
   assert.match(P[1].alertas.join(" "), /aleatória.*não dá para escolher.*repetidas.*SET/);
   assert.match(P[3].alertas.join(" "), /NÃO vem CD.*app FANS.*QR code.*não pode ser transferido/);
-  assert.match(P[4].alertas.join(" "), /Esgotado na loja em 23\/12\/2026/);
   assert.match(P[0].avisos.join(" "), /2 versões/);
 });
 
@@ -94,7 +91,8 @@ test("o arquivo que vai para o navegador não tem valor de origem, conta de pre�
 test("formulário: tabela, fechamento no clique, aceite obrigatório, resumo, pagar agora ou depois", () => {
   assert.equal(CFG.tabela, "pedidos_know"); assert.equal(CFG.pasta, "know"); assert.equal(KNOW_CAMINHO, "/know");
   assert.equal(CFG.fechaNoClique, true); assert.equal(CFG.pagamentoAgora, true); assert.equal(CFG.cartaoComprovante, true);
-  assert.match(CFG.confirmacao, /aleatória.*LOVE FIGHT não vem CD.*PLAYBACK está esgotado/);
+  assert.match(CFG.confirmacao, /aleatória.*LOVE FIGHT não vem CD/);
+  assert.equal(CFG.colunas, 2, "os álbuns ficam lado a lado, em 2 colunas");
   assert.ok(CFG.deadline instanceof Date && !Number.isNaN(CFG.deadline.getTime()));
 });
 

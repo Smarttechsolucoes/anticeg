@@ -29,15 +29,16 @@ function Qty({ valor, onMenos, onMais, maisDesligado = false, compacto = false }
 // topo do card do produto: miniatura ao lado do nome ou, com fotoGrande, a foto inteira em largura total
 function CabProduto({ p, fotoDe, grande, onZoom, compacto = false, quadrada = false, precoTopo = null }) {
   const img = { cursor: "zoom-in", background: "var(--sm-f06, rgba(245,240,232,.06))" };
+  const m = compacto && precoTopo ? 8 : 14;   // card em grade com preço no topo (cfg.precoDestaque): tudo alinhado na margem de 8
   // regras específicas do produto (opcional): p.avisos = ["texto", ...]
   const notas = p.avisos?.length ? (
-    <div style={{ margin: "0 14px 10px", padding: "8px 10px", borderRadius: 8, background: "rgba(255,92,26,.07)", border: "1px solid rgba(255,92,26,.2)", fontFamily: mono, fontSize: 10, lineHeight: 1.7, color: "var(--sm-t70, rgba(245,240,232,.7))" }}>
+    <div style={{ margin: `0 ${m}px 10px`, padding: "8px 10px", borderRadius: 8, background: "rgba(255,92,26,.07)", border: "1px solid rgba(255,92,26,.2)", fontFamily: mono, fontSize: 10, lineHeight: 1.7, color: "var(--sm-t70, rgba(245,240,232,.7))" }}>
       {p.avisos.map((a, i) => <div key={i}>☆ {a}</div>)}
     </div>
   ) : null;
   // alertas do produto (opcional): p.alertas = ["texto com **negrito**", ...] — caixa em destaque, para o que a pessoa precisa ler antes de pedir
   const alertas = p.alertas?.length ? (
-    <div role="note" style={{ margin: "0 14px 10px", padding: "10px 12px", borderRadius: 8, background: "rgba(229,36,43,.13)", border: "1px solid rgba(229,36,43,.55)", fontSize: 12, lineHeight: 1.6, color: "var(--offwhite)" }}>
+    <div role="note" style={{ margin: `0 ${m}px 10px`, padding: compacto ? "7px 8px" : "10px 12px", borderRadius: 8, background: "rgba(229,36,43,.13)", border: "1px solid rgba(229,36,43,.55)", fontSize: compacto ? 10 : 12, lineHeight: 1.55, color: "var(--offwhite)" }}>
       {p.alertas.map((a, i) => <div key={i}>⚠ {avisoComLinks(a)}</div>)}
     </div>
   ) : null;
@@ -48,24 +49,17 @@ function CabProduto({ p, fotoDe, grande, onZoom, compacto = false, quadrada = fa
   );
   if (grande) return (
     <div style={compacto ? { display: "flex", flexDirection: "column", flex: 1 } : undefined}>
-      {p.selo ? (
-        <div style={{ position: "relative" }}>
-          {imgGrande}
-          {/* p.selo (opcional): um carimbo grande por cima da foto (ex.: ESGOTADO); não pega o clique, a foto continua abrindo */}
-          <div data-testid="selo-produto" aria-hidden="true" style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,.5)", display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none" }}>
-            <div style={{ transform: "rotate(-8deg)", border: "3px solid #e5242b", borderRadius: 8, padding: "4px 14px", color: "#ff5a60", background: "rgba(0,0,0,.5)", fontSize: "clamp(26px, 8vw, 46px)", fontWeight: 900, letterSpacing: "3px", lineHeight: 1.2 }}>{p.selo}</div>
-          </div>
-        </div>
-      ) : imgGrande}
+      {imgGrande}
       {(p.etiqueta || compacto) && <div style={{ padding: compacto ? "8px 8px 0" : "8px 14px 0", minHeight: compacto ? 25 : undefined }}>{p.etiqueta && <span style={{ display: "inline-block", padding: "1px 6px", borderRadius: 4, background: p.etiquetaVermelha ? "#b3261e" : "rgba(255,92,26,.15)", color: p.etiquetaVermelha ? "#fff" : "var(--laranja)", fontFamily: mono, fontSize: compacto ? 9 : 10, fontWeight: p.etiquetaVermelha ? 700 : undefined, letterSpacing: "1px", lineHeight: 1.5 }}>{p.etiqueta}</span>}</div>}
-      <div style={{ fontWeight: 700, fontSize: compacto ? 12 : 14, lineHeight: 1.3, padding: compacto ? "6px 8px 6px" : "10px 14px 8px", ...(compacto ? { flex: 1, minHeight: "calc(2.6em + 12px)" } : {}) }}>
+      <div style={{ fontWeight: 700, fontSize: compacto ? 12 : 14, lineHeight: 1.3, padding: compacto ? "6px 8px 6px" : "10px 14px 8px", ...(compacto ? { flex: precoTopo ? "none" : 1, minHeight: "calc(2.6em + 12px)" } : {}) }}>
         {p.aba === "update" && <span style={{ display: "inline-block", marginRight: 8, padding: "1px 6px", borderRadius: 4, background: "rgba(255,92,26,.15)", color: "var(--laranja)", fontFamily: mono, fontSize: 9, letterSpacing: "1px", verticalAlign: "middle" }}>UPDATE</span>}
         {p.nome}
       </div>
-      {precoTopo && <div data-testid="preco-topo" style={{ padding: "0 14px 6px", fontFamily: mono, fontSize: 20, fontWeight: 800, color: "var(--verde)", letterSpacing: ".5px", ...(precoTopo.riscado ? { textDecoration: "line-through", opacity: .55 } : null) }}>{precoTopo.texto}</div>}
-      {p.medidas && <div style={{ padding: "0 14px 8px", fontFamily: mono, fontSize: 10, lineHeight: 1.6, color: "var(--sm-t50, rgba(245,240,232,.5))" }}>{p.medidas}</div>}
+      {precoTopo && <div data-testid="preco-topo" style={{ padding: `0 ${m}px 6px`, fontFamily: mono, fontSize: compacto ? 16 : 20, fontWeight: 800, color: "var(--verde)", letterSpacing: ".5px", ...(precoTopo.riscado ? { textDecoration: "line-through", opacity: .55 } : null) }}>{precoTopo.texto}</div>}
+      {p.medidas && <div style={{ padding: `0 ${m}px 8px`, fontFamily: mono, fontSize: 10, lineHeight: 1.6, color: "var(--sm-t50, rgba(245,240,232,.5))" }}>{p.medidas}</div>}
       {notas}
       {alertas}
+      {compacto && precoTopo && <div style={{ flex: 1 }} />}   {/* com preço no topo o espaço que sobra fica aqui, e os preços da mesma linha ficam alinhados */}
     </div>
   );
   return (
@@ -85,29 +79,16 @@ function CabProduto({ p, fotoDe, grande, onZoom, compacto = false, quadrada = fa
 }
 
 // Detalhes do produto (opcionais, só aparecem em quem os tem): p.inclusos = ["item", ...], p.brinde = "texto", p.fichas = [{ rotulo, foto }]
+// No card fica só o botão; itens inclusos, brinde e ficha grande abrem numa janela (DetalhesModal)
 const miniRotulo = { fontFamily: mono, fontSize: 9, letterSpacing: "2px", color: "var(--sm-t40, rgba(245,240,232,.4))", marginBottom: 4 };
-function DetalhesProduto({ p, onFicha }) {
+function DetalhesProduto({ p, onDetalhes, compacto = false }) {
   if (!p.inclusos?.length && !p.brinde && !p.fichas?.length) return null;
   return (
-    <div style={{ margin: "0 14px 12px", display: "flex", flexDirection: "column", gap: 10 }}>
-      {p.inclusos?.length > 0 && (
-        <div data-testid="inclusos">
-          <div style={miniRotulo}>ITENS INCLUSOS</div>
-          {p.inclusos.map((t, i) => <div key={i} style={{ fontFamily: mono, fontSize: 11, lineHeight: 1.7, color: "var(--sm-t75, rgba(245,240,232,.75))" }}>☆ {t}</div>)}
-        </div>
-      )}
-      {p.brinde && (
-        <div data-testid="brinde" style={{ padding: "8px 10px", borderRadius: 8, border: "1px dashed var(--sm-t30, rgba(245,240,232,.3))", background: "var(--sm-f04, rgba(245,240,232,.04))" }}>
-          <div style={miniRotulo}>BRINDE DE PRÉ-VENDA</div>
-          <div style={{ fontFamily: mono, fontSize: 11, lineHeight: 1.6, color: "var(--offwhite)" }}>{p.brinde}</div>
-        </div>
-      )}
-      {p.fichas?.length > 0 && (
-        <button type="button" onClick={() => onFicha({ p, idx: 0 })}
-          style={{ width: "100%", padding: "10px 0", borderRadius: 8, border: "1px solid var(--sm-t30, rgba(245,240,232,.3))", background: "transparent", color: "var(--offwhite)", fontFamily: mono, fontSize: 11, fontWeight: 700, letterSpacing: "1px", cursor: "pointer" }}>
-          {p.fichas.length > 1 ? "VER AS FICHAS COMPLETAS →" : "VER FICHA COMPLETA →"}
-        </button>
-      )}
+    <div style={{ margin: compacto ? "0 8px 10px" : "0 14px 12px" }}>
+      <button type="button" data-testid="botao-detalhes" onClick={() => onDetalhes({ p, idx: 0 })}
+        style={{ width: "100%", padding: compacto ? "9px 4px" : "10px 0", borderRadius: 8, border: "1px solid var(--sm-t30, rgba(245,240,232,.3))", background: "transparent", color: "var(--offwhite)", fontFamily: mono, fontSize: compacto ? 10 : 11, fontWeight: 700, letterSpacing: ".5px", lineHeight: 1.3, cursor: "pointer" }}>
+        VER ITENS E FICHA →
+      </button>
     </div>
   );
 }
@@ -133,21 +114,42 @@ function Janela({ rotulo, onFechar, largura = 760, children }) {
   );
 }
 
-// ficha do álbum em tamanho grande: a imagem é muito comprida, então a janela rola; com 2 fichas há abas para trocar
-function FichaGrande({ ficha, fotoDe, onTroca, onFechar }) {
-  const { p, idx } = ficha, f = p.fichas[idx];
+// janela de detalhes do álbum: medidas, avisos, itens inclusos, brinde de pré-venda e a ficha em tamanho grande (comprida, então a janela rola); com 2 fichas há abas para trocar
+function DetalhesModal({ det, fotoDe, onTroca, onFechar }) {
+  const { p, idx } = det, f = p.fichas?.[idx];
   return (
     <Janela rotulo={p.nome.toUpperCase()} onFechar={onFechar}>
-      {p.fichas.length > 1 && (
-        <div style={{ display: "flex", gap: 6, padding: "8px 14px", borderBottom: "1px solid var(--sm-t10, rgba(245,240,232,.1))", flexShrink: 0 }}>
-          {p.fichas.map((x, i) => (
-            <button key={x.foto} type="button" aria-pressed={i === idx} onClick={() => onTroca(i)}
-              style={{ flex: 1, padding: "8px 4px", borderRadius: 6, border: `1px solid ${i === idx ? "var(--offwhite)" : "var(--sm-t20, rgba(245,240,232,.2))"}`, background: i === idx ? "var(--sm-t15, rgba(245,240,232,.15))" : "transparent", color: "var(--offwhite)", fontFamily: mono, fontSize: 10, fontWeight: i === idx ? 700 : 400, letterSpacing: ".5px", cursor: "pointer" }}>{x.rotulo}</button>
-          ))}
+      <div data-testid="detalhes-rolagem" style={{ overflowY: "auto", flex: 1 }}>
+        <div style={{ padding: "12px 14px", display: "flex", flexDirection: "column", gap: 10 }}>
+          {p.medidas && <div style={{ fontFamily: mono, fontSize: 11, color: "var(--sm-t60, rgba(245,240,232,.6))" }}>{p.medidas}</div>}
+          {p.alertas?.length > 0 && (
+            <div role="note" style={{ padding: "10px 12px", borderRadius: 8, background: "rgba(229,36,43,.13)", border: "1px solid rgba(229,36,43,.55)", fontSize: 12, lineHeight: 1.6 }}>
+              {p.alertas.map((a, i) => <div key={i}>⚠ {avisoComLinks(a)}</div>)}
+            </div>
+          )}
+          {p.inclusos?.length > 0 && (
+            <div data-testid="inclusos">
+              <div style={miniRotulo}>ITENS INCLUSOS</div>
+              {p.inclusos.map((t, i) => <div key={i} style={{ fontFamily: mono, fontSize: 11, lineHeight: 1.7, color: "var(--sm-t75, rgba(245,240,232,.75))" }}>☆ {t}</div>)}
+            </div>
+          )}
+          {p.brinde && (
+            <div data-testid="brinde" style={{ padding: "8px 10px", borderRadius: 8, border: "1px dashed var(--sm-t30, rgba(245,240,232,.3))", background: "var(--sm-f04, rgba(245,240,232,.04))" }}>
+              <div style={miniRotulo}>BRINDE DE PRÉ-VENDA</div>
+              <div style={{ fontFamily: mono, fontSize: 11, lineHeight: 1.6, color: "var(--offwhite)" }}>{p.brinde}</div>
+            </div>
+          )}
+          {p.fichas?.length > 0 && <div style={miniRotulo}>FICHA DO ÁLBUM</div>}
+          {p.fichas?.length > 1 && (
+            <div style={{ display: "flex", gap: 6 }}>
+              {p.fichas.map((x, i) => (
+                <button key={x.foto} type="button" aria-pressed={i === idx} onClick={() => onTroca(i)}
+                  style={{ flex: 1, padding: "8px 4px", borderRadius: 6, border: `1px solid ${i === idx ? "var(--offwhite)" : "var(--sm-t20, rgba(245,240,232,.2))"}`, background: i === idx ? "var(--sm-t15, rgba(245,240,232,.15))" : "transparent", color: "var(--offwhite)", fontFamily: mono, fontSize: 10, fontWeight: i === idx ? 700 : 400, letterSpacing: ".5px", cursor: "pointer" }}>{x.rotulo}</button>
+              ))}
+            </div>
+          )}
         </div>
-      )}
-      <div data-testid="ficha-rolagem" style={{ overflowY: "auto", flex: 1, background: "#000" }}>
-        <img src={fotoDe(f.foto)} alt={`${p.nome} · ${f.rotulo}`} style={{ display: "block", width: "100%", height: "auto" }} />
+        {f && <img src={fotoDe(f.foto)} alt={`${p.nome} · ${f.rotulo}`} style={{ display: "block", width: "100%", height: "auto", background: "#000" }} />}
       </div>
     </Janela>
   );
@@ -166,7 +168,7 @@ function ComparaVersoes({ cfg, produtos, onFechar }) {
           <thead>
             <tr>
               <th style={{ ...cel, ...fixa, position: "sticky", top: 0, left: 0, zIndex: 3 }} />
-              {c.colunas.map((k, i) => <th key={k.id} style={{ ...cel, position: "sticky", top: 0, zIndex: 2, background: "#17171b", textAlign: "left", fontWeight: 800, letterSpacing: "1px", color: col[i]?.opcoes.every(travada) ? "#ff5a60" : "var(--offwhite)" }}>{k.rotulo}</th>)}
+              {c.colunas.map((k, i) => <th key={k.id} style={{ ...cel, position: "sticky", top: 0, zIndex: 2, background: "#17171b", textAlign: "left", fontWeight: 800, letterSpacing: "1px", color: col[i]?.opcoes.every(o => travada(o) && !o.emBreve) ? "#ff5a60" : "var(--offwhite)" }}>{k.rotulo}</th>)}
             </tr>
           </thead>
           <tbody>
@@ -368,7 +370,7 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
   const [pedidoId,    setPedidoId]    = useState(null);
   const [lightbox,    setLightbox]    = useState(null);
   const [avisoAberto, setAvisoAberto] = useState(null);   // aviso expansível (objeto { texto, detalhe }) aberto
-  const [ficha,        setFicha]       = useState(null);   // ficha grande aberta: { p, idx } (só com p.fichas)
+  const [ficha,        setFicha]       = useState(null);   // janela de detalhes aberta: { p, idx } (só com p.inclusos/brinde/fichas)
   const [comparando,   setComparando]  = useState(false);  // janela "comparar versões" aberta (só com cfg.comparar)
   const [seletor,     setSeletor]     = useState(null);   // produto com várias opções aberto na janela "ESCOLHER ..." (só no modo em colunas)
   const [aba,         setAba]         = useState("pedido"); // pedido | aovivo | historico (só com cfg.aoVivo)
@@ -579,7 +581,7 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
           <img src={lightbox} alt="produto" style={{ maxWidth: "92vw", maxHeight: "90vh", borderRadius: 8, objectFit: "contain" }} />
         </div>
       )}
-      {ficha && <FichaGrande ficha={ficha} fotoDe={fotoDe} onTroca={idx => setFicha(f => ({ ...f, idx }))} onFechar={() => setFicha(null)} />}
+      {ficha && <DetalhesModal det={ficha} fotoDe={fotoDe} onTroca={idx => setFicha(f => ({ ...f, idx }))} onFechar={() => setFicha(null)} />}
       {comparando && cfg.comparar && <ComparaVersoes cfg={cfg} produtos={produtos} onFechar={() => setComparando(false)} />}
       {seletor && (() => {
         const ps = seletor;
@@ -701,7 +703,7 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
                 {tituloDaSecao(i)}
                 <div style={{ background: "var(--sm-f03, rgba(245,240,232,.03))", border: "1px solid var(--sm-t08, rgba(245,240,232,.08))", borderRadius: 12, overflow: "hidden" }}>
                   <CabProduto p={p} fotoDe={fotoDe} grande={!!cfg.fotoGrande} onZoom={setLightbox} compacto={(cfg.colunas || 1) > 1} quadrada={cfg.fotoQuadrada || false} precoTopo={precoTopoDe(p)} />
-                  <DetalhesProduto p={p} onFicha={setFicha} />
+                  <DetalhesProduto p={p} onDetalhes={setFicha} compacto={(cfg.colunas || 1) > 1} />
                   <div style={{ display: "flex", flexDirection: "column" }}>
                     {p.opcoes.map(o => (
                       <div key={o.id} style={(cfg.colunas || 1) > 1 ? { display: "flex", flexDirection: "column", gap: 4, padding: "8px 8px", borderTop: "1px solid var(--sm-t06, rgba(245,240,232,.06))" } : { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "10px 14px", borderTop: "1px solid var(--sm-t06, rgba(245,240,232,.06))" }}>
@@ -803,7 +805,7 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
                   {tituloDaSecao(i)}
                   <div style={{ background: "var(--sm-f03, rgba(245,240,232,.03))", border: "1px solid var(--sm-t08, rgba(245,240,232,.08))", borderRadius: 12, overflow: "hidden", ...((cfg.colunas || 1) > 1 ? { display: "flex", flexDirection: "column" } : {}) }}>
                     <CabProduto p={p} fotoDe={fotoDe} grande={!!cfg.fotoGrande} onZoom={setLightbox} compacto={(cfg.colunas || 1) > 1} quadrada={cfg.fotoQuadrada || false} precoTopo={precoTopoDe(p)} />
-                    <DetalhesProduto p={p} onFicha={setFicha} />
+                    <DetalhesProduto p={p} onDetalhes={setFicha} compacto={(cfg.colunas || 1) > 1} />
                     {(cfg.colunas || 1) > 1 && p.opcoes.length > 1 ? (() => {
                       const n = p.opcoes.reduce((t, o) => t + (qtds[o.id] || 0), 0);
                       const precos = p.opcoes.map(o => o.preco).filter(v => typeof v === "number");   // preço indefinido (null) não entra: sem nenhum, aparece "preço em breve" e não R$0,00
@@ -827,7 +829,7 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
                               {!((cfg.colunas || 1) > 1 && p.opcoes.length === 1 && o.label === p.nome) && <div style={{ fontSize: (cfg.colunas || 1) > 1 ? 11 : 13, fontWeight: 600, lineHeight: (cfg.colunas || 1) > 1 ? 1.3 : undefined }}>{o.label}</div>}
                               {!(cfg.precoDestaque && p.opcoes.length === 1) && <div style={(cfg.colunas || 1) > 1 && p.opcoes.length === 1 ? { fontFamily: mono, fontSize: 13, fontWeight: 700, color: "var(--verde)", letterSpacing: "0.5px" } : { fontFamily: mono, fontSize: 11, color: "var(--sm-t45, rgba(245,240,232,.45))", marginTop: 2 }}>{fmtReais(o.preco)}</div>}
                               {o.maxTotal != null && <div style={{ fontFamily: mono, fontSize: 10, marginTop: 3, color: resta === 0 ? (o.prereserva ? "#FF9F40" : "#ff6b6b") : "var(--sm-t45, rgba(245,240,232,.45))" }}>{resta === 0 ? (o.prereserva ? "ESTOQUE ESGOTADO · PRÉ-RESERVA" : "ESGOTADO") : `restam ${resta} de ${o.maxTotal}`}</div>}
-                              {travada(o) && <div><span style={estiloTrava}>{o.trava}</span></div>}
+                              {travada(o) && !(o.emBreve && cfg.precoDestaque) && <div><span style={estiloTrava}>{o.trava}</span></div>}
                               {preDe(o, q) > 0 && <div style={{ fontFamily: mono, fontSize: 10, marginTop: 3, color: "#FF9F40" }}>{preDe(o, q)} un em pré-reserva: só vale se sobrar estoque, não é cobrada agora</div>}
                               {o.exigeTodos && <div style={{ fontFamily: mono, fontSize: 10, color: "var(--laranja)", marginTop: 3 }}>{o.exigeTodosTexto || "só sai fechando o set completo"}</div>}
                             </div>
