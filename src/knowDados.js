@@ -142,7 +142,7 @@ const PADRAO = encodeURIComponent(
 
 export const KNOW_CFG = {
   tabela: "pedidos_know", pasta: "know", produto: "KNOW · LEE KNOW SPECIAL SOLO ALBUM",
-  grupoWhatsapp: "https://chat.whatsapp.com/FqcEhq1039j3ZH0YntnCHD",   // grupo geral da CEG (a dona disse que a data de envio sai "dentro do grupo da CEG")
+  grupoWhatsapp: "https://chat.whatsapp.com/CEsNhWOb8AEDVzfOoOHOnI",   // grupo da CEG do KNOW (link da dona, 23/12): a data de envio sai "dentro do grupo da CEG"
   capa: "know-logo.jpg", capaMistura: true,
   titulo: "KNOW", selo: "ANTI CEGS × PRÉ-VENDA",
   sub: "LEE KNOW SPECIAL SOLO ALBUM · Stray Kids · lançamento 19/01/2027",
