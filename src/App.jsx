@@ -28423,7 +28423,7 @@ function PrevendaTab({ user }) {
       url: KNOW_CAMINHO,
       img: fotoKnow("you-nothing.jpg"),
       tags: KNOW_EM_BREVE ? ["Preços em breve", "Loja envia após 19/01"] : [`Pedidos até ${KNOW_CFG.pedidosAte}`, "Pagar agora ou depois", "Loja envia após 19/01"],
-      info: KNOW_EM_BREVE ? `${KNOW_PRODUTOS.length} versões · veja os itens e compare os álbuns` : `${KNOW_PRODUTOS.filter(p => !p.esgotado).length} versões à venda · compare os álbuns na página`,
+      info: KNOW_EM_BREVE ? `${KNOW_PRODUTOS.length} versões · veja os itens e compare os álbuns` : `${KNOW_PRODUTOS.length} versões à venda · compare os álbuns na página`,
     },
     {
       key: "skzoo-bubble",

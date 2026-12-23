@@ -75,7 +75,14 @@ const PROIBIDO = /US\$|USD|dólar|cotação|margem|app\.fans|\bDAS\b/i;
   ok(await page.locator("img[alt='KNOW']").isVisible() && /PEDIDOS ATÉ 11\/01 às 23h59/i.test(t) && /LEE KNOW SPECIAL SOLO ALBUM/.test(t), "topo: logo KNOW, nome do álbum e prazo");
   for (const [re, nome] of [[/23\/12\/2026 a 18\/01\/2027/, "pré-venda da loja"], [/após 19\/01\/2027/, "envio da loja"], [/15 dias úteis ou mais/, "15 dias úteis"], [/provisórias/, "artes provisórias"],
     [/tracklist/i, "tracklist"], [/reprint/, "reprint"], [/mesma probabilidade/, "itens aleatórios"], [/composição pode mudar/, "composição"], [/serão cobrados depois/, "fretes"]]) ok(re.test(t), `informação geral: ${nome}`);
-  ok(await page.getByTestId("preco-topo").count() === 5 && await page.getByTestId("inclusos").count() === 5 && await page.getByTestId("brinde").count() === 5, "5 cards, cada um com preço, itens inclusos e brinde de pré-venda");
+  ok(await page.getByTestId("preco-topo").count() === 5 && await page.getByTestId("botao-detalhes").count() === 5, "5 cards, cada um com preço e o botão de itens e ficha");
+  // os álbuns ficam lado a lado (2 por linha), não em lista
+  const caixa = async id => cardDe(page, id).boundingBox();
+  const [bSet, bYn, bLofi, bLove, bPb] = [await caixa("know-set"), await caixa("know-you-nothing"), await caixa("know-lofi"), await caixa("know-love-fight"), await caixa("know-playback")];
+  ok(Math.abs(bSet.y - bYn.y) < 2 && bYn.x > bSet.x + bSet.width * 0.9 && bSet.width < 390 * 0.6, `SET e YOU/NOTHING lado a lado (${Math.round(bSet.width)}px cada)`);
+  ok(Math.abs(bLofi.y - bLove.y) < 2 && bLove.x > bLofi.x, "LO-FI e LOVE FIGHT lado a lado");
+  ok(bPb.y > bLofi.y + 100 && Math.abs(bPb.x - bSet.x) < 2, "PLAYBACK começa a linha seguinte");
+  ok(Math.abs(bSet.height - bYn.height) < 2 && Math.abs(bLofi.height - bLove.height) < 2, "cards da mesma linha com a mesma altura");
   for (const p of P) ok((await cardDe(page, p.id).getByTestId("preco-topo").innerText()).includes(reais(TESTE[p.id])), `${p.id}: preço ${reais(TESTE[p.id])} no card`);
   ok(await fotos(page) === 6, `logo + 5 capas (${await fotos(page)} fotos do site)`);
   const quebradas = await page.evaluate(async () => { const ruins = []; for (const i of document.querySelectorAll("img[src^='/know/']")) { i.scrollIntoView({ block: "center" });
@@ -88,19 +95,16 @@ const PROIBIDO = /US\$|USD|dólar|cotação|margem|app\.fans|\bDAS\b/i;
   // avisos obrigatórios visíveis ANTES de pôr no carrinho
   ok(/aleatória: não dá para escolher entre YOU e NOTHING/i.test(t) && /Para garantir as duas, escolha o SET/.test(t), "aviso do avulso YOU/NOTHING visível antes de pedir");
   ok(/NÃO vem CD\. É um álbum digital, ouvido no app FANS pelo QR code/.test(t) && /não pode ser transferido/.test(t), "aviso do LOVE FIGHT (sem CD) visível antes de pedir");
-  ok(/Esgotado na loja em 23\/12\/2026/.test(t), "aviso do PLAYBACK esgotado visível");
+  ok(!/ESGOTADO|esgotado/.test(t), "nenhum álbum aparece como esgotado");
   const larg = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
   ok(larg[0] <= larg[1], `sem rolagem lateral no celular (${larg[0]} em ${larg[1]})`);
   await page.evaluate(() => { document.body.style.scrollBehavior = "auto"; document.documentElement.style.scrollBehavior = "auto"; window.scrollTo(0, 0); document.body.scrollTop = 0; document.documentElement.scrollTop = 0; }); await page.waitForTimeout(400);
   if (TELAS) { await page.screenshot({ path: `${TELAS}/know-celular-topo.png` }); await cardDe(page, "know-set").scrollIntoViewIfNeeded(); await page.evaluate(() => { document.body.scrollTop += 0; }); await page.waitForTimeout(300); await page.screenshot({ path: `${TELAS}/know-celular-card.png` }); }
 
-  // PLAYBACK: aparece, com preço e carimbo, mas não dá para pedir
+  // PLAYBACK é um álbum como os outros: aceita quantidade
   const pb = cardDe(page, "know-playback");
-  ok(await pb.getByTestId("selo-produto").isVisible() && /ESGOTADO/.test(await pb.innerText()), "PLAYBACK: carimbo ESGOTADO sobre a foto");
-  ok(await pb.getByLabel("aumentar").isDisabled(), "PLAYBACK: o botão + está desligado");
-  await pb.getByLabel("aumentar").click({ force: true, timeout: 2000 }).catch(() => {}); await page.waitForTimeout(200);
-  ok(!/Total/.test(await corpo(page)) && await botao(page).isDisabled(), "PLAYBACK: clicar não coloca nada no carrinho e o envio continua desligado");
-  await pb.scrollIntoViewElementIfNeeded?.().catch(() => {}); await pb.scrollIntoViewIfNeeded();
+  ok(!(await pb.getByLabel("aumentar").isDisabled()) && await pb.getByTestId("preco-topo").isVisible() && !/ESGOTADO/i.test(await pb.innerText()), "PLAYBACK: sem selo de esgotado e com o + ligado");
+  await pb.scrollIntoViewIfNeeded(); await page.waitForTimeout(300);
   if (TELAS) await page.screenshot({ path: `${TELAS}/know-celular-playback.png` });
 
   // comparativo
@@ -110,7 +114,7 @@ const PROIBIDO = /US\$|USD|dólar|cotação|margem|app\.fans|\bDAS\b/i;
   const cab = (await dlg.locator("thead th").allInnerTexts()).map(x => x.trim()).filter(Boolean);
   ok(JSON.stringify(cab) === JSON.stringify(["SET", "YOU / NOTHING", "LO-FI", "LOVE FIGHT", "PLAYBACK"]), `comparativo: 5 colunas (${cab.join(" | ")})`);
   const tc = (await dlg.innerText()).replace(/\s+/g, " ");
-  ok(tc.includes(reais(preco("know-set"))) && tc.includes(reais(preco("know-lofi"))) && /ESGOTADO/.test(tc), "comparativo: linha Valor com os preços e o PLAYBACK esgotado");
+  ok(tc.includes(reais(preco("know-set"))) && tc.includes(reais(preco("know-lofi"))) && tc.includes(reais(preco("know-playback"))) && !/ESGOTADO/.test(tc), "comparativo: linha Valor com os 5 preços, nenhum esgotado");
   ok(/NÃO vem CD · álbum digital/.test(tc) && /1 versão aleatória|1 aleatória \(YOU ou NOTHING\)/.test(tc) && /2 mini pôsteres/.test(tc), "comparativo: sem CD no LOVE FIGHT, versão aleatória, brindes");
   const rol = await dlg.getByTestId("comparativo").evaluate(e => ({ sw: e.scrollWidth, cw: e.clientWidth, sh: e.scrollHeight, ch: e.clientHeight }));
   ok(rol.sw > rol.cw, `comparativo rola para o lado no celular (${rol.sw} > ${rol.cw})`);
@@ -120,25 +124,36 @@ const PROIBIDO = /US\$|USD|dólar|cotação|margem|app\.fans|\bDAS\b/i;
   await page.keyboard.press("Escape"); await page.waitForTimeout(200);
   ok(await page.getByRole("dialog").count() === 0, "Esc fecha o comparativo");
 
-  // fichas: o SET e o YOU/NOTHING têm duas
-  await cardDe(page, "know-set").getByRole("button", { name: /VER AS FICHAS COMPLETAS/ }).click();
+  // detalhes: itens inclusos, brinde e ficha grande; o SET e o YOU/NOTHING têm duas fichas
+  await cardDe(page, "know-set").getByTestId("botao-detalhes").click();
   const fd = page.getByRole("dialog"); await fd.waitFor({ timeout: 5000 });
+  ok(await fd.getByTestId("inclusos").locator("div", { hasText: "☆" }).count() === 8 && /2 sets de fotos impressas/.test(await fd.getByTestId("brinde").innerText()), "SET: 8 itens inclusos e o brinde de pré-venda na janela");
   const img = fd.locator("img");
   await img.evaluate(i => i.complete && i.naturalWidth ? 1 : new Promise(r => { i.onload = i.onerror = r; }));
   ok((await img.getAttribute("src")) === "/know/ficha-you.jpg" && await img.evaluate(i => i.naturalWidth > 0), "SET: abre a ficha do YOU");
-  const r1 = await fd.getByTestId("ficha-rolagem").evaluate(e => ({ sh: e.scrollHeight, ch: e.clientHeight }));
-  ok(r1.sh > r1.ch * 1.2, `a ficha é comprida e rola dentro da janela (${r1.sh} em ${r1.ch})`);
-  if (TELAS) await page.screenshot({ path: `${TELAS}/know-celular-ficha.png` });
+  const r1 = await fd.getByTestId("detalhes-rolagem").evaluate(e => ({ sh: e.scrollHeight, ch: e.clientHeight }));
+  ok(r1.sh > r1.ch * 1.5, `a janela é comprida e rola (${r1.sh} em ${r1.ch})`);
+  const dentro1 = await fd.evaluate(e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth && r.bottom <= window.innerHeight; });
+  ok(dentro1, "a janela de detalhes cabe na tela");
+  if (TELAS) await page.screenshot({ path: `${TELAS}/know-celular-detalhes.png` });
   await fd.getByRole("button", { name: "FICHA · NOTHING VER." }).click(); await page.waitForTimeout(300);
   ok((await img.getAttribute("src")) === "/know/ficha-nothing.jpg", "SET: a segunda aba troca para a ficha do NOTHING");
   await fd.getByRole("button", { name: /fechar/i }).click();
-  ok(await page.getByRole("dialog").count() === 0, "fechar a ficha");
-  await cardDe(page, "know-lofi").getByRole("button", { name: /VER FICHA COMPLETA/ }).click();
+  ok(await page.getByRole("dialog").count() === 0, "fechar a janela");
+  await cardDe(page, "know-lofi").getByTestId("botao-detalhes").click();
   const fl = page.getByRole("dialog"); await fl.waitFor({ timeout: 5000 });
   ok((await fl.locator("img").getAttribute("src")) === "/know/ficha-lo-fi.jpg" && await fl.getByRole("button", { name: /FICHA ·/ }).count() === 0, "LO-FI: uma ficha só, sem abas");
   await page.keyboard.press("Escape");
-  await cardDe(page, "know-you-nothing").getByRole("button", { name: /VER AS FICHAS COMPLETAS/ }).click();
-  ok(await page.getByRole("dialog").getByRole("button", { name: /FICHA ·/ }).count() === 2, "YOU/NOTHING avulso também tem as duas fichas");
+  await cardDe(page, "know-you-nothing").getByTestId("botao-detalhes").click();
+  const fy = page.getByRole("dialog");
+  ok(await fy.getByRole("button", { name: /FICHA ·/ }).count() === 2 && /aleatória.*não dá para escolher/i.test(await fy.innerText()), "YOU/NOTHING avulso: duas fichas e o aviso da versão aleatória na janela");
+  await page.keyboard.press("Escape");
+  await cardDe(page, "know-love-fight").getByTestId("botao-detalhes").click();
+  const fp = page.getByRole("dialog");
+  ok(await fp.getByTestId("inclusos").locator("div", { hasText: "☆" }).count() === 7 && /NÃO vem CD/.test(await fp.innerText()), "LOVE FIGHT: 7 itens inclusos e o aviso de que não vem CD");
+  await page.keyboard.press("Escape");
+  await cardDe(page, "know-playback").getByTestId("botao-detalhes").click();
+  ok(await page.getByRole("dialog").getByTestId("inclusos").locator("div", { hasText: "☆" }).count() === 6 && /holográfico/.test(await page.getByRole("dialog").getByTestId("brinde").innerText()), "PLAYBACK: 6 itens inclusos e o brinde holográfico");
   await page.keyboard.press("Escape");
 
   // carrinho: 1 SET + 2 LO-FI
@@ -211,17 +226,15 @@ const PROIBIDO = /US\$|USD|dólar|cotação|margem|app\.fans|\bDAS\b/i;
   ok(/preços e a abertura dos pedidos aqui no site saem em breve/.test(t), "aviso: preços e abertura dos pedidos saem em breve");
   ok(!/PEDIDOS ATÉ|11 de janeiro|12 de janeiro|23h59|serão cobrados depois|R\$\s?\d/.test(t), "sem prazo, pagamento, frete nem valor em reais na tela");
   const topo = await page.getByTestId("preco-topo").allInnerTexts();
-  ok(topo.length === 4 && topo.every(x => x.trim() === "EM BREVE"), `os 4 álbuns à venda mostram EM BREVE no lugar do preço (${topo.join(" | ")})`);
-  const pb = cardDe(page, "know-playback");
-  ok(await pb.getByTestId("preco-topo").count() === 0 && await pb.getByTestId("selo-produto").isVisible(), "PLAYBACK: continua ESGOTADO, sem linha de preço");
-  ok(await page.getByTestId("inclusos").count() === 5 && await page.getByTestId("brinde").count() === 5, "itens inclusos e brinde de pré-venda continuam à mostra");
+  ok(topo.length === 5 && topo.every(x => x.trim() === "EM BREVE"), `os 5 álbuns mostram EM BREVE no lugar do preço (${topo.join(" | ")})`);
+  ok(await page.getByTestId("botao-detalhes").count() === 5 && !/ESGOTADO|esgotado/.test(t), "o botão de itens e ficha continua nos 5 cards e nada aparece como esgotado");
   let desligados = 0; for (const p of P) if (await cardDe(page, p.id).getByLabel("aumentar").isDisabled()) desligados++;
   ok(desligados === 5, "nenhum álbum aceita quantidade (os 5 botões + desligados)");
   const bt = page.getByRole("button", { name: /PEDIDOS ABREM EM BREVE/ });
   ok(await bt.isVisible() && await bt.isDisabled(), "o botão de envio diz PEDIDOS ABREM EM BREVE e está desligado");
   await page.getByTestId("botao-comparar").click();
   const tc = (await page.getByRole("dialog").innerText()).replace(/\s+/g, " ");
-  ok(/Valor EM BREVE EM BREVE EM BREVE EM BREVE ESGOTADO/.test(tc), "comparativo: linha Valor com EM BREVE nos 4 e ESGOTADO no PLAYBACK");
+  ok(/Valor EM BREVE EM BREVE EM BREVE EM BREVE EM BREVE/.test(tc), "comparativo: linha Valor com EM BREVE nos 5");
   await page.keyboard.press("Escape");
   await cardDe(page, "know-lofi").getByLabel("aumentar").click({ force: true, timeout: 2000 }).catch(() => {});
   await page.getByRole("checkbox").check({ force: true, timeout: 2000 }).catch(() => {});
@@ -245,7 +258,7 @@ const PROIBIDO = /US\$|USD|dólar|cotação|margem|app\.fans|\bDAS\b/i;
   const c = await nova({ url: "/prevenda" });
   await c.page.getByText("KNOW · LEE KNOW SPECIAL SOLO ALBUM").first().waitFor({ timeout: 15000 }).catch(() => {});
   const t = await corpo(c.page);
-  ok(/KNOW · LEE KNOW SPECIAL SOLO ALBUM/.test(t) && /4 versões à venda/.test(t) && /Pedidos até 11\/01 às 23h59/.test(t), "o card aparece em Pré-vendas (com preços)");
+  ok(/KNOW · LEE KNOW SPECIAL SOLO ALBUM/.test(t) && /5 versões à venda/.test(t) && /Pedidos até 11\/01 às 23h59/.test(t), "o card aparece em Pré-vendas (com preços)");
   await c.ctx.close();
   const d = await nova({ url: "/prevenda", precos: false });
   await d.page.getByText("KNOW · LEE KNOW SPECIAL SOLO ALBUM").first().waitFor({ timeout: 15000 }).catch(() => {});

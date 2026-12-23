@@ -13,7 +13,7 @@ export const KNOW_PENDENCIAS = [
   "frete internacional e taxas: incluso ou cobrado depois (provisório: cobrado depois)",
   "limite por joiner (hoje só vale o padrão de 1 a 20 por item)",
   "destino do photocard inédito da FANS shop (o texto sobre esse brinde ainda não está na página)",
-  "PLAYBACK: só esgotado ou lista de espera (hoje só aparece esgotado)",
+  "PLAYBACK: confirmar que a loja voltou a vender (a página o trata como álbum normal; o briefing de 23/12 dizia esgotado)",
 ];
 
 // ── produtos ─────────────────────────────────────────────────────────────────
@@ -96,10 +96,9 @@ export const LISTA = [
     fichas: [{ rotulo: "FICHA", foto: "ficha-love-fight.jpg" }],
   },
   {
-    id: "know-playback", nome: "KNOW · PLAYBACK VER. (Limited Edition)", rotulo: "PLAYBACK", opcao: "Unidade", esgotado: true,
-    foto: "playback.jpg", etiqueta: "ESGOTADO", selo: "ESGOTADO",
+    id: "know-playback", nome: "KNOW · PLAYBACK VER. (Limited Edition)", rotulo: "PLAYBACK", opcao: "Unidade", etiqueta: "LIMITED EDITION",
+    foto: "playback.jpg",
     medidas: "Medidas: 130×170 mm",
-    alertas: ["Esgotado na loja em 23/12/2026."],
     inclusos: [
       "Caixa (130×170 mm)",
       "Fone de ouvido com fio, USB-C, controle de 3 botões, 32 ohms (60×50 mm)",
@@ -114,13 +113,12 @@ export const LISTA = [
 ];
 
 // EM_BREVE: ainda falta o preço de algum álbum à venda; a página só informa e o pedido não abre
-export const EM_BREVE = LISTA.some(i => !i.esgotado && PRECO[i.id] == null);
+export const EM_BREVE = LISTA.some(i => PRECO[i.id] == null);
 
 export const KNOW_PRODUTOS = LISTA.map(i => ({
-  id: i.id, nome: i.nome, foto: i.foto, medidas: i.medidas, etiqueta: i.etiqueta, etiquetaVermelha: !!i.esgotado, selo: i.selo,
+  id: i.id, nome: i.nome, foto: i.foto, medidas: i.medidas, etiqueta: i.etiqueta,
   avisos: i.avisos, alertas: i.alertas, inclusos: i.inclusos, brinde: i.brinde, fichas: i.fichas,
-  esgotado: !!i.esgotado,
-  opcoes: [{ id: i.id, label: i.opcao, preco: PRECO[i.id], ...(i.esgotado ? { trava: "ESGOTADO" } : PRECO[i.id] == null ? { trava: "EM BREVE", emBreve: true } : {}) }],
+  opcoes: [{ id: i.id, label: i.opcao, preco: PRECO[i.id], ...(PRECO[i.id] == null ? { trava: "EM BREVE", emBreve: true } : {}) }],
 }));
 
 // ── comparativo entre as versões (mesma ideia do "Comparar versões" do Suiatsu) ───
@@ -161,6 +159,7 @@ export const KNOW_CFG = {
   fechaNoClique: true,
   cabecalho: true,
   dadosTravados: true,
+  colunas: 2,                      // os álbuns lado a lado
   fotoGrande: true, fotoQuadrada: "#0b0b0d",
   precoDestaque: true,
   comparar: KNOW_COMPARAR,
@@ -170,7 +169,7 @@ export const KNOW_CFG = {
   cartaoComprovante: true,
   textoDepois: "Seu pedido será registrado sem pagamento agora. O prazo de pagamento é até **12 de janeiro**.",
   sucessoDepois: "Avisaremos como pagar. O pagamento precisa ser feito até 12 de janeiro.",
-  confirmacao: "Estou ciente: o YOU/NOTHING avulso é uma versão aleatória, o LOVE FIGHT não vem CD, o PLAYBACK está esgotado e a composição pode mudar conforme a produção.",
+  confirmacao: "Estou ciente: o YOU/NOTHING avulso é uma versão aleatória, o LOVE FIGHT não vem CD e a composição pode mudar conforme a produção.",
   avisos: [
     ...(EM_BREVE
       ? ["Os **preços e a abertura dos pedidos** aqui no site saem **em breve**. Avisamos nos grupos quando abrir.", "Pré-venda na loja de **23/12/2026 a 18/01/2027**."]
