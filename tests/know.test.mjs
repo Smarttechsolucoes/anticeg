@@ -1,6 +1,6 @@
 // Catálogo e configuração do formulário KNOW (src/knowDados.js). Uso: node --test tests/know.test.mjs
 // Preços finais da dona (23/12): a página abre pedidos de 23/12 a 17/01. Se algum preço voltar a null, a página volta ao EM BREVE (só informa, nenhum pedido abre).
-// O último teste ("pronto para abrir pedidos") FALHA DE PROPÓSITO se ainda houver decisão pendente da dona em KNOW_PENDENCIAS (hoje: o preço do SET).
+// O último teste ("pronto para abrir pedidos") FALHA DE PROPÓSITO se ainda houver decisão pendente da dona em KNOW_PENDENCIAS (hoje nenhuma).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -32,7 +32,7 @@ test("YOU/NOTHING: a pessoa escolhe a versão (nada de versão aleatória no car
 
 test("preços finais em R$ (os da dona em 23/12) e pedidos abertos de 23/12 a 17/01", () => {
   const preco = Object.fromEntries(P.flatMap(p => p.opcoes.map(o => [o.id, o.preco])));
-  assert.deepEqual(preco, { "know-set": 110, "know-you": 55, "know-nothing": 55, "know-lofi": 25, "know-love-fight": 110, "know-playback": 165 });   // o SET (110) é PROVISÓRIO: ver KNOW_PENDENCIAS
+  assert.deepEqual(preco, { "know-set": 110, "know-you": 55, "know-nothing": 55, "know-lofi": 25, "know-love-fight": 110, "know-playback": 165 });
   assert.equal(EM_BREVE, false); assert.equal(CFG.bloqueado, false);
   assert.equal(CFG.deadline.getTime(), Date.parse("2027-01-18T00:00:00-03:00"), "fecha às 00h de 18/01 = depois de 17/01 às 23h59");
   assert.equal(CFG.pedidosAte, "17/01 às 23h59"); assert.equal(CFG.pagarAte, "17 de janeiro");

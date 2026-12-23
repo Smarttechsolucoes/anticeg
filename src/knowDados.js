@@ -5,9 +5,7 @@
 export const KNOW_CAMINHO = "/know";
 export const fotoKnow = arq => `/know/${encodeURIComponent(arq)}`;
 
-export const KNOW_PENDENCIAS = [
-  "preço do SET: a dona NÃO passou o valor; R$ 110 é provisório (YOU + NOTHING somados)",
-];
+export const KNOW_PENDENCIAS = [];   // nenhuma: preços (SET R$ 110 confirmado pela dona em 23/12), prazos e avisos definidos
 
 // ── produtos ─────────────────────────────────────────────────────────────────
 // ORDEM PARA ABRIR OS PEDIDOS: 1) a dona roda supabase/sql/pedidos_know.sql (com os mesmos preços) no Supabase; 2) só então publicar com os preços preenchidos aqui

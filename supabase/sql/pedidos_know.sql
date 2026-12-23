@@ -1,6 +1,6 @@
 -- Pedidos do formulário KNOW · LEE KNOW SPECIAL SOLO ALBUM (/know) — pré-venda da FANS shop (Stray Kids).
 -- Pagamento: pagar agora (PIX ou cartão, com comprovante) ou pagar depois. Pedidos de 23/12/2026 a 17/01/2027 às 23h59 (Brasília), pagamento até 17/01/2027.
--- Preços finais em reais (os da dona, 23/12), os mesmos da tela. ATENÇÃO: o preço do SET (R$ 110) é PROVISÓRIO até a dona confirmar. Preço null = EM BREVE: o servidor RECUSA o item (item_sem_preco).
+-- Preços finais em reais (os da dona, 23/12), os mesmos da tela: SET 110, YOU 55, NOTHING 55, LO-FI 25, LOVE FIGHT 110, PLAYBACK 165. Preço null = EM BREVE: o servidor RECUSA o item (item_sem_preco).
 -- Rode UMA vez no SQL Editor do Supabase ANTES de o formulário ser publicado.
 -- Tudo em uma transação: se qualquer conferência falhar, aparece "Nada foi alterado." e nada muda.
 --
