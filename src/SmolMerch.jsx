@@ -552,7 +552,13 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
   // preço grande logo abaixo do nome (cfg.precoDestaque); produto 100% travado (ex.: esgotado) mostra o preço riscado
   // sem preço (o.emBreve) aparece "EM BREVE"; sem preço e sem emBreve (ex.: esgotado) a linha do preço some
   const precoTopoDe = p => {
-    if (!cfg.precoDestaque || p.opcoes.length !== 1) return null;
+    if (!cfg.precoDestaque) return null;
+    if (p.opcoes.length > 1) {   // várias opções: EM BREVE se nenhuma tem preço; o preço se todas custam igual; senão "a partir de"
+      const precos = p.opcoes.map(o => o.preco).filter(v => typeof v === "number");
+      if (!precos.length) return p.opcoes.every(o => o.emBreve) ? { texto: "EM BREVE", riscado: false } : null;
+      const min = Math.min(...precos), max = Math.max(...precos);
+      return { texto: min === max ? fmtReais(min) : `a partir de ${fmtReais(min)}`, riscado: p.opcoes.every(travada) };
+    }
     const o = p.opcoes[0];
     if (o.preco == null) return o.emBreve ? { texto: "EM BREVE", riscado: false } : null;
     return { texto: fmtReais(o.preco), riscado: travada(o) };
@@ -592,7 +598,7 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
             <div onClick={e => e.stopPropagation()} style={{ maxWidth: 440, width: "100%", maxHeight: "92vh", overflowY: "auto", background: "var(--sm-modal, #111)", border: "1px solid var(--sm-t10, rgba(245,240,232,.1))", borderRadius: 14, padding: 16 }}>
               <img src={fotoDe(ps.foto)} alt={ps.nome} onError={e => { e.target.style.display = "none"; }} style={{ width: "100%", maxHeight: "28vh", objectFit: "contain", borderRadius: 10, display: "block", marginBottom: 12, background: "var(--sm-f04, rgba(245,240,232,.04))" }} />
               <div style={{ fontFamily: mono, fontSize: 12, color: "var(--offwhite)", lineHeight: 1.3 }}>{ps.nome}</div>
-              <div style={{ fontFamily: mono, fontSize: 15, fontWeight: 700, color: "var(--verde)", margin: "6px 0 12px" }}>{min === max ? fmtReais(min) : `a partir de ${fmtReais(min)}`}</div>
+              <div style={{ fontFamily: mono, fontSize: 15, fontWeight: 700, color: "var(--verde)", margin: "6px 0 12px" }}>{min == null && ps.opcoes.every(o => o.emBreve) ? "EM BREVE" : min === max ? fmtReais(min) : `a partir de ${fmtReais(min)}`}</div>
               <div style={{ fontFamily: mono, fontSize: 9, letterSpacing: "1.5px", color: "var(--sm-t35, rgba(245,240,232,.35))", marginBottom: 8 }}>{(ps.botao || "ESCOLHER OPÇÃO").replace(/ →$/, "").toUpperCase()} (pode marcar mais de um)</div>
               <div style={{ display: "flex", flexDirection: "column", marginBottom: 14, border: "1px solid var(--sm-t08, rgba(245,240,232,.08))", borderRadius: 10, overflow: "hidden" }}>
                 {ps.opcoes.map((o, i) => {
@@ -812,7 +818,7 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
                       const min = precos.length ? Math.min(...precos) : null, max = precos.length ? Math.max(...precos) : null;
                       return (
                         <div style={{ padding: "2px 8px 10px", display: "flex", flexDirection: "column", gap: 8 }}>
-                          <div style={{ fontFamily: mono, fontSize: 13, fontWeight: 700, color: "var(--verde)", letterSpacing: "0.5px" }}>{min === max ? fmtReais(min) : `a partir de ${fmtReais(min)}`}</div>
+                          {!precoTopoDe(p) && <div style={{ fontFamily: mono, fontSize: 13, fontWeight: 700, color: "var(--verde)", letterSpacing: "0.5px" }}>{min === max ? fmtReais(min) : `a partir de ${fmtReais(min)}`}</div>}
                           <button type="button" onClick={() => setSeletor(p)} style={{ width: "100%", minHeight: 34, padding: "4px 0", background: n > 0 ? "rgba(255,92,26,.15)" : "var(--sm-t05, rgba(245,240,232,.05))", border: `1px solid ${n > 0 ? "rgba(255,92,26,.4)" : "var(--sm-t12, rgba(245,240,232,.12))"}`, borderRadius: 6, fontFamily: mono, fontSize: 10, color: n > 0 ? "var(--laranja)" : "var(--sm-t60, rgba(245,240,232,.6))", letterSpacing: "1px", cursor: "pointer" }}>
                             {n > 0 ? `${n} no carrinho ✓` : (p.botao || "ESCOLHER OPÇÃO →")}
                           </button>

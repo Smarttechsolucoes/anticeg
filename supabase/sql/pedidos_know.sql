@@ -58,7 +58,8 @@ create function public.pedidos_know_confere() returns trigger language plpgsql s
 declare
   c_catalogo constant jsonb := $cat${
       "know-set": {"produto":"[SET] KNOW · YOU VER. + NOTHING VER.","opcao":"SET com as 2 versões","preco":null},
-      "know-you-nothing": {"produto":"KNOW · YOU VER. / NOTHING VER.","opcao":"1 versão aleatória","preco":null},
+      "know-you": {"produto":"KNOW · YOU VER. / NOTHING VER.","opcao":"YOU VER.","preco":null},
+      "know-nothing": {"produto":"KNOW · YOU VER. / NOTHING VER.","opcao":"NOTHING VER.","preco":null},
       "know-lofi": {"produto":"KNOW · LO-FI VER.","opcao":"Unidade","preco":null},
       "know-love-fight": {"produto":"KNOW · LOVE FIGHT VER.","opcao":"Unidade","preco":null},
       "know-playback": {"produto":"KNOW · PLAYBACK VER. (Limited Edition)","opcao":"Unidade","preco":null}
@@ -66,7 +67,7 @@ declare
   i jsonb; p jsonb; v_id text; v_q integer; v_vistos text[] := '{}'; v_itens jsonb := '[]'::jsonb; v_total numeric := 0; v_qtd integer := 0;
 begin
   if not coalesce(public.is_admin(), false) and now() >= timestamptz '2027-01-12 00:00:00-03' then raise exception 'pedidos_encerrados'; end if;
-  if new.itens is null or jsonb_typeof(new.itens) <> 'array' or jsonb_array_length(new.itens) not between 1 and 5 then raise exception 'itens_invalidos'; end if;
+  if new.itens is null or jsonb_typeof(new.itens) <> 'array' or jsonb_array_length(new.itens) not between 1 and 6 then raise exception 'itens_invalidos'; end if;
   for i in select value from jsonb_array_elements(new.itens) loop
     v_id := i ->> 'id'; p := c_catalogo -> v_id;
     if p is null or v_id = any (v_vistos) then raise exception 'item_invalido'; end if;

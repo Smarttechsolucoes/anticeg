@@ -9,7 +9,7 @@ import { KNOW_PRODUTOS, KNOW_CFG } from "../../src/knowDados.js";
 const SQL = readFileSync(new URL("../../supabase/sql/pedidos_know.sql", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const T = "pedidos_know";
 // o catálogo do SQL está com os preços EM BREVE (null): para exercitar o caminho normal os testes põem preços FICTÍCIOS nele e na "tela"
-const TESTE = { "know-set": 120, "know-you-nothing": 65, "know-lofi": 45, "know-love-fight": 95, "know-playback": 140 };
+const TESTE = { "know-set": 120, "know-you": 65, "know-nothing": 65, "know-lofi": 45, "know-love-fight": 95, "know-playback": 140 };
 const SQL_PRECOS = Object.entries(TESTE).reduce((t, [id, v]) => t.replace(new RegExp(`("${id}": \\{[^}]*"preco":)null`), `$1${v}`), SQL);
 let falhas = 0;
 const ok = (c, m) => { console.log((c ? "OK    " : "FALHOU ") + m); if (!c) falhas++; };
@@ -53,8 +53,8 @@ const PRAZO = "2027-01-12 00:00:00-03";
 ok(SQL.includes(`timestamptz '${PRAZO}'`), "o SQL fecha em 12/01/2027 00:00 (depois de 11/01 às 23h59)");
 ok(KNOW_CFG.deadline.getTime() === Date.parse("2027-01-12T00:00:00-03:00"), "e a tela fecha no mesmo instante");
 
-ok(SQL.includes('"preco":null') && !/"preco":\d/.test(SQL), "o SQL de verdade está com os 5 preços EM BREVE (null), sem número nenhum");
-ok(!/"preco":null/.test(SQL_PRECOS) && /"know-set": \{[^}]*"preco":120/.test(SQL_PRECOS), "e a cópia de teste recebeu preços fictícios nos 5 itens");
+ok(SQL.includes('"preco":null') && !/"preco":\d/.test(SQL), "o SQL de verdade está com os 6 preços EM BREVE (null), sem número nenhum");
+ok(!/"preco":null/.test(SQL_PRECOS) && /"know-set": \{[^}]*"preco":120/.test(SQL_PRECOS), "e a cópia de teste recebeu preços fictícios nos 6 itens");
 
 // ── 0) preço EM BREVE: o servidor recusa qualquer pedido ──
 {
@@ -80,11 +80,13 @@ ok(!/"preco":null/.test(SQL_PRECOS) && /"know-set": \{[^}]*"preco":120/.test(SQL
 
   const catalogo = Object.fromEntries(KNOW_PRODUTOS.flatMap(p => p.opcoes.map(o => [o.id, { produto: p.nome, opcao: o.label, preco: TESTE[o.id] }])));
   const aVenda = Object.keys(catalogo);
-  ok(aVenda.length === 5, "a tela tem 5 álbuns à venda (nenhum esgotado)");
+  ok(aVenda.length === 6, "a tela tem 6 opções à venda (SET, YOU, NOTHING, LO-FI, LOVE FIGHT, PLAYBACK)");
   const todos = await pedir(db, aVenda.map(id => ({ id, qtd: 1 })));
-  ok(todos.r.ok && todos.linha.itens.length === 5 && todos.linha.itens.every(i => i.preco === catalogo[i.id].preco && i.produto === catalogo[i.id].produto && i.opcao === catalogo[i.id].opcao),
-    "os 5 álbuns: preço, nome e opção do servidor iguais aos da tela");
-  ok(Number(todos.linha.valor_total) === aVenda.reduce((a, id) => a + catalogo[id].preco, 0) && todos.linha.qtd_total === 5, `total recalculado (R$ ${todos.linha.valor_total}, 5 un)`);
+  ok(todos.r.ok && todos.linha.itens.length === 6 && todos.linha.itens.every(i => i.preco === catalogo[i.id].preco && i.produto === catalogo[i.id].produto && i.opcao === catalogo[i.id].opcao),
+    "as 6 opções: preço, nome e opção do servidor iguais aos da tela");
+  ok(Number(todos.linha.valor_total) === aVenda.reduce((a, id) => a + catalogo[id].preco, 0) && todos.linha.qtd_total === 6, `total recalculado (R$ ${todos.linha.valor_total}, 6 un)`);
+  const yn = await pedir(db, [{ id: "know-you", qtd: 1 }, { id: "know-nothing", qtd: 2 }]);
+  ok(yn.r.ok && yn.linha.itens.map(i => i.opcao).join("|") === "YOU VER.|NOTHING VER." && yn.linha.itens.every(i => i.produto === "KNOW · YOU VER. / NOTHING VER.") && Number(yn.linha.valor_total) === 3 * TESTE["know-you"], "YOU e NOTHING pedidos juntos: duas linhas, nome da versão certo, total de 3 álbuns");
 
   const preco = catalogo["know-set"].preco;
   const fraude = await pedir(db, [{ id: "know-set", qtd: 2, preco: 1, produto: "Barato", opcao: "x" }]);
@@ -100,8 +102,8 @@ ok(!/"preco":null/.test(SQL_PRECOS) && /"know-set": \{[^}]*"preco":120/.test(SQL
     ["quantidade acima de 20", [{ id: "know-lofi", qtd: 21 }]], ["pedido vazio", []], ["itens que não são lista", { id: "know-lofi" }]]) {
     ok((await pedir(db, itens)).r.ok === false, `recusa ${rotulo}`);
   }
-  ok((await como(db, "authenticated", adm, `select count(*)::int n from public.${T}`)).rows[0].n === 2, "nenhuma das recusas gravou pedido");
-  ok((await como(db, "authenticated", ana, `select count(*)::int n from public.${T}`)).rows[0].n === 2 && (await como(db, "authenticated", bia, `select count(*)::int n from public.${T}`)).rows[0].n === 0, "cada pessoa lê só os próprios pedidos");
+  ok((await como(db, "authenticated", adm, `select count(*)::int n from public.${T}`)).rows[0].n === 3, "nenhuma das recusas gravou pedido");
+  ok((await como(db, "authenticated", ana, `select count(*)::int n from public.${T}`)).rows[0].n === 3 && (await como(db, "authenticated", bia, `select count(*)::int n from public.${T}`)).rows[0].n === 0, "cada pessoa lê só os próprios pedidos");
   ok(!(await erroDe(() => como(db, "authenticated", adm, `update public.${T} set status = 'confirmado'`))), "a administradora confirma o pedido (o gatilho só age ao criar)");
   const dois = await erroDe(() => db.exec(SQL_PRECOS));
   await db.exec("rollback");
