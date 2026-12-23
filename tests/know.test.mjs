@@ -11,22 +11,30 @@ const ids = ["know-set", "know-you-nothing", "know-lofi", "know-love-fight", "kn
 const opcao = p => p.opcoes[0];
 const arq = nome => new URL(`../public/know/${nome}`, import.meta.url);
 
-test("5 produtos na ordem da loja, ids únicos (o id vai gravado no pedido), cada um com uma opção; preço inteiro em R$ ou EM BREVE (null, travado)", () => {
+test("5 álbuns na ordem da loja, ids de opção únicos (o id vai gravado no pedido); o YOU/NOTHING tem 2 opções e as outras 1; preço inteiro em R$ ou EM BREVE (null, travado)", () => {
   assert.deepEqual(P.map(p => p.id), ids);
-  assert.equal(new Set(P.flatMap(p => p.opcoes.map(o => o.id))).size, 5);
-  for (const p of P) {
-    assert.equal(p.opcoes.length, 1, p.id);
-    const o = opcao(p);
-    if (o.preco == null) { assert.equal(o.trava, "EM BREVE", p.id); assert.equal(o.emBreve, true, p.id); }
-    else assert.ok(Number.isInteger(o.preco) && o.preco > 0, `${p.id} sem preço inteiro em R$`);
+  assert.deepEqual(P.flatMap(p => p.opcoes.map(o => o.id)), ["know-set", "know-you", "know-nothing", "know-lofi", "know-love-fight", "know-playback"]);
+  assert.deepEqual(P.map(p => p.opcoes.length), [1, 2, 1, 1, 1]);
+  assert.deepEqual(P[1].opcoes.map(o => o.label), ["YOU VER.", "NOTHING VER."]);
+  for (const p of P) for (const o of p.opcoes) {
+    if (o.preco == null) { assert.equal(o.trava, "EM BREVE", o.id); assert.equal(o.emBreve, true, o.id); }
+    else assert.ok(Number.isInteger(o.preco) && o.preco > 0, `${o.id} sem preço inteiro em R$`);
   }
+  assert.equal(P[1].opcoes[0].preco, P[1].opcoes[1].preco, "YOU e NOTHING custam o mesmo");
+});
+
+test("YOU/NOTHING: a pessoa escolhe a versão (nada de versão aleatória no card, na confirmação nem no comparativo)", () => {
+  assert.match(P[1].avisos.join(" "), /escolhe a versão: YOU, NOTHING ou 1 de cada/);
+  assert.equal(P[1].botao, "ESCOLHER A VERSÃO →");
+  assert.doesNotMatch(JSON.stringify([P[1].etiqueta, P[1].alertas, P[1].avisos, CFG.confirmacao, COMP.linhas.find(l => l.rotulo === "Versão")]), /versão aleatória|aleatória \(YOU/i);
+  assert.match(COMP.linhas.find(l => l.rotulo === "Versão").valores[1], /escolhe/i);
 });
 
 test("EM BREVE: a página só informa (pedido bloqueado, sem prazo nem pagamento na tela e sem dado inventado)", () => {
   if (!EM_BREVE) return;
   assert.equal(CFG.bloqueado, true);
   assert.equal(CFG.pedidosAte, undefined);
-  assert.ok(P.every(p => opcao(p).trava === "EM BREVE" && opcao(p).preco == null));
+  assert.ok(P.every(p => p.opcoes.every(o => o.trava === "EM BREVE" && o.preco == null)));
   const t = CFG.avisos.join(" ");
   assert.match(t, /preços e a abertura dos pedidos.*saem \*\*em breve/);
   assert.doesNotMatch(t, /11 de janeiro|12 de janeiro|23h59|PIX|cobrados depois/);
@@ -34,7 +42,7 @@ test("EM BREVE: a página só informa (pedido bloqueado, sem prazo nem pagamento
 
 test("nenhum álbum está esgotado (PLAYBACK é um álbum normal): só fica travado se faltar preço", () => {
   for (const p of P) {
-    assert.equal(!!opcao(p).trava, opcao(p).preco == null, p.id);
+    for (const o of p.opcoes) assert.equal(!!o.trava, o.preco == null, o.id);
     assert.ok(!p.selo && !p.esgotado && !/esgotad/i.test(JSON.stringify(p)), p.id);
   }
   assert.doesNotMatch(JSON.stringify(CFG), /esgotad/i);
@@ -62,7 +70,6 @@ test("cada card tem itens inclusos, medidas e brinde de pré-venda (do pedido da
 });
 
 test("avisos obrigatórios por produto estão no card, antes de pedir", () => {
-  assert.match(P[1].alertas.join(" "), /aleatória.*não dá para escolher.*repetidas.*SET/);
   assert.match(P[3].alertas.join(" "), /NÃO vem CD.*app FANS.*QR code.*não pode ser transferido/);
   assert.match(P[0].avisos.join(" "), /2 versões/);
 });
@@ -91,7 +98,7 @@ test("o arquivo que vai para o navegador não tem valor de origem, conta de pre�
 test("formulário: tabela, fechamento no clique, aceite obrigatório, resumo, pagar agora ou depois", () => {
   assert.equal(CFG.tabela, "pedidos_know"); assert.equal(CFG.pasta, "know"); assert.equal(KNOW_CAMINHO, "/know");
   assert.equal(CFG.fechaNoClique, true); assert.equal(CFG.pagamentoAgora, true); assert.equal(CFG.cartaoComprovante, true);
-  assert.match(CFG.confirmacao, /aleatória.*LOVE FIGHT não vem CD/);
+  assert.match(CFG.confirmacao, /LOVE FIGHT não vem CD.*aleatórios/);
   assert.equal(CFG.colunas, 2, "os álbuns ficam lado a lado, em 2 colunas");
   assert.ok(CFG.deadline instanceof Date && !Number.isNaN(CFG.deadline.getTime()));
 });
@@ -105,7 +112,7 @@ test("entra em 'Meus forms' só quando a tabela existe (sem EM BREVE) e o SQL te
 });
 
 test("pronto para abrir pedidos: com algum preço definido, nenhuma decisão pendente da dona (FALHA DE PROPÓSITO se houver)", () => {
-  const algumPreco = P.some(p => opcao(p).preco != null);
+  const algumPreco = P.some(p => p.opcoes.some(o => o.preco != null));
   if (algumPreco) assert.deepEqual(KNOW_PENDENCIAS, [], "ainda pendente: " + KNOW_PENDENCIAS.join(" | "));
   else assert.ok(KNOW_PENDENCIAS.length > 0, "sem preço definido as pendências devem continuar listadas");
 });

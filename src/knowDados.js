@@ -19,9 +19,10 @@ export const KNOW_PENDENCIAS = [
 // ── produtos ─────────────────────────────────────────────────────────────────
 // ORDEM PARA ABRIR OS PEDIDOS: 1) a dona roda supabase/sql/pedidos_know.sql (com os mesmos preços) no Supabase; 2) só então publicar com os preços preenchidos aqui
 // (sem a tabela, o histórico "Meus forms" e o painel admin não funcionam; por isso eles só aparecem sem o EM BREVE).
+// o preço é por OPÇÃO (id da opção); o YOU/NOTHING tem 2 opções (YOU VER. e NOTHING VER.), com o mesmo preço
 // preço final em reais; null = "EM BREVE" (a página só informa, o botão de pedido fica desligado e o servidor recusa pedidos)
 // ATENÇÃO: esta linha precisa ficar numa linha só, sem chaves dentro (o teste de navegador troca os valores para exercitar o carrinho)
-const PRECO = { "know-set": null, "know-you-nothing": null, "know-lofi": null, "know-love-fight": null, "know-playback": null };
+const PRECO = { "know-set": null, "know-you": null, "know-nothing": null, "know-lofi": null, "know-love-fight": null, "know-playback": null };
 
 const FICHA_YOU = { rotulo: "FICHA · YOU VER.", foto: "ficha-you.jpg" };
 const FICHA_NOTHING = { rotulo: "FICHA · NOTHING VER.", foto: "ficha-nothing.jpg" };
@@ -46,10 +47,11 @@ export const LISTA = [
     fichas: [FICHA_YOU, FICHA_NOTHING],
   },
   {
-    id: "know-you-nothing", nome: "KNOW · YOU VER. / NOTHING VER.", rotulo: "YOU / NOTHING", opcao: "1 versão aleatória",
-    foto: "you-nothing.jpg", etiqueta: "VERSÃO ALEATÓRIA",
+    id: "know-you-nothing", nome: "KNOW · YOU VER. / NOTHING VER.", rotulo: "YOU / NOTHING",
+    opcoes: [{ id: "know-you", label: "YOU VER." }, { id: "know-nothing", label: "NOTHING VER." }], botao: "ESCOLHER A VERSÃO →",
+    foto: "you-nothing.jpg", etiqueta: "ESCOLHA YOU OU NOTHING",
     medidas: "Medidas: 150×212×15 mm",
-    alertas: ["Versão **aleatória**: não dá para escolher entre YOU e NOTHING. Quem compra mais de um pode receber repetidas. Para garantir as duas, escolha o SET."],
+    avisos: ["Você escolhe a versão: YOU, NOTHING ou 1 de cada."],
     inclusos: [
       "Capa do photobook (150×212×15 mm)",
       "Photobook de 128 páginas (148×210 mm)",
@@ -113,12 +115,13 @@ export const LISTA = [
 ];
 
 // EM_BREVE: ainda falta o preço de algum álbum à venda; a página só informa e o pedido não abre
-export const EM_BREVE = LISTA.some(i => PRECO[i.id] == null);
+const opcoesDe = i => i.opcoes || [{ id: i.id, label: i.opcao }];
+export const EM_BREVE = LISTA.some(i => opcoesDe(i).some(o => PRECO[o.id] == null));
 
 export const KNOW_PRODUTOS = LISTA.map(i => ({
-  id: i.id, nome: i.nome, foto: i.foto, medidas: i.medidas, etiqueta: i.etiqueta,
+  id: i.id, nome: i.nome, foto: i.foto, medidas: i.medidas, etiqueta: i.etiqueta, botao: i.botao,
   avisos: i.avisos, alertas: i.alertas, inclusos: i.inclusos, brinde: i.brinde, fichas: i.fichas,
-  opcoes: [{ id: i.id, label: i.opcao, preco: PRECO[i.id], ...(PRECO[i.id] == null ? { trava: "EM BREVE", emBreve: true } : {}) }],
+  opcoes: opcoesDe(i).map(o => ({ id: o.id, label: o.label, preco: PRECO[o.id], ...(PRECO[o.id] == null ? { trava: "EM BREVE", emBreve: true } : {}) })),
 }));
 
 // ── comparativo entre as versões (mesma ideia do "Comparar versões" do Suiatsu) ───
@@ -128,7 +131,7 @@ export const KNOW_COMPARAR = {
   titulo: "Comparar versões do KNOW",
   colunas: LISTA.map(i => ({ id: i.id, rotulo: i.rotulo })),
   linhas: [
-    { rotulo: "Versão", valores: ["As 2: YOU + NOTHING", "1 aleatória (YOU ou NOTHING)", "Única", "Única", "Única"] },
+    { rotulo: "Versão", valores: ["As 2: YOU + NOTHING", "Você escolhe: YOU, NOTHING ou 1 de cada", "Única", "Única", "Única"] },
     { rotulo: "Formato", valores: ["2 photobooks (150×212×15 mm cada)", "Photobook (150×212×15 mm)", "Jewel case (145×125 mm)", "Caixa (65×95×12 mm)", "Caixa (130×170 mm)"] },
     { rotulo: "CD", valores: ["2 CD-R", "1 CD-R", "1 CD-R", "NÃO vem CD · álbum digital (QR code no app FANS)", "1 CD-R"], alerta: [3] },
     { rotulo: "Livro / booklet", valores: ["2 photobooks de 128 p.", "1 photobook de 128 p.", "Booklet de 16 p. (120×120 mm)", "—", "Booklet de 16 p. (125×165 mm)"] },
@@ -169,7 +172,7 @@ export const KNOW_CFG = {
   cartaoComprovante: true,
   textoDepois: "Seu pedido será registrado sem pagamento agora. O prazo de pagamento é até **12 de janeiro**.",
   sucessoDepois: "Avisaremos como pagar. O pagamento precisa ser feito até 12 de janeiro.",
-  confirmacao: "Estou ciente: o YOU/NOTHING avulso é uma versão aleatória, o LOVE FIGHT não vem CD e a composição pode mudar conforme a produção.",
+  confirmacao: "Estou ciente: o LOVE FIGHT não vem CD, os itens aleatórios (como os photocards) não têm escolha e a composição pode mudar conforme a produção.",
   avisos: [
     ...(EM_BREVE
       ? ["Os **preços e a abertura dos pedidos** aqui no site saem **em breve**. Avisamos nos grupos quando abrir.", "Pré-venda na loja de **23/12/2026 a 18/01/2027**."]

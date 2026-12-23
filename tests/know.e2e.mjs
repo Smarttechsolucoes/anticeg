@@ -15,7 +15,7 @@ const b64 = o => Buffer.from(JSON.stringify(o)).toString("base64url");
 const jwt = t => `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: UID, email: ANA.email, role: "authenticated", aal: "aal1", session_id: "s1", exp: Math.floor(t / 1000) + 3600 })}.assinatura`;
 const sessao = (t = Date.now()) => ({ access_token: jwt(t), token_type: "bearer", expires_in: 3600, expires_at: Math.floor(t / 1000) + 3600, refresh_token: "r",
   user: { id: UID, aud: "authenticated", role: "authenticated", email: ANA.email, app_metadata: {}, user_metadata: {}, created_at: "2026-01-01T00:00:00Z" } });
-const TESTE = { "know-set": 120, "know-you-nothing": 65, "know-lofi": 45, "know-love-fight": 95, "know-playback": 140 };
+const TESTE = { "know-set": 120, "know-you": 65, "know-nothing": 65, "know-lofi": 45, "know-love-fight": 95, "know-playback": 140 };
 const ABERTO = new Date("2026-12-22T12:00:00-03:00"), ENCERRADO = new Date("2027-01-12T00:05:00-03:00");
 
 const servidor = await createServer({ server: { port: PORTA, strictPort: true }, logLevel: "error" });
@@ -59,9 +59,11 @@ async function nova({ tela = { width: 390, height: 844 }, url = "/know", agora =
 }
 const corpo = async page => (await page.locator("body").innerText()).replace(/\s+/g, " ");
 const reais = n => "R$" + Number(n).toFixed(2).replace(".", ",");
-const preco = id => TESTE[id];
+const preco = id => TESTE[id];   // id da OPÇÃO
 const nomeDe = id => P.find(p => p.id === id).nome;
-const cardDe = (page, id) => page.getByText(nomeDe(id), { exact: true }).first().locator("xpath=ancestor::div[.//button[@aria-label='aumentar']][1]");
+const cardDe = (page, id) => page.getByText(nomeDe(id), { exact: true }).first().locator("xpath=ancestor::div[.//button[@data-testid='botao-detalhes']][1]");
+// janela "ESCOLHER A VERSÃO": a linha de uma versão (YOU VER. / NOTHING VER.) com o + dela
+const linhaVersao = (page, nome) => page.getByText(nome, { exact: true }).first().locator("xpath=ancestor::div[.//button[@aria-label='aumentar']][1]");
 const fotos = page => page.locator("img[src^='/know/']").count();
 const botao = page => page.getByRole("button", { name: /CONFIRMAR PEDIDO/ });
 const PROIBIDO = /US\$|USD|dólar|cotação|margem|app\.fans|\bDAS\b/i;
@@ -83,7 +85,7 @@ const PROIBIDO = /US\$|USD|dólar|cotação|margem|app\.fans|\bDAS\b/i;
   ok(Math.abs(bLofi.y - bLove.y) < 2 && bLove.x > bLofi.x, "LO-FI e LOVE FIGHT lado a lado");
   ok(bPb.y > bLofi.y + 100 && Math.abs(bPb.x - bSet.x) < 2, "PLAYBACK começa a linha seguinte");
   ok(Math.abs(bSet.height - bYn.height) < 2 && Math.abs(bLofi.height - bLove.height) < 2, "cards da mesma linha com a mesma altura");
-  for (const p of P) ok((await cardDe(page, p.id).getByTestId("preco-topo").innerText()).includes(reais(TESTE[p.id])), `${p.id}: preço ${reais(TESTE[p.id])} no card`);
+  for (const p of P) ok((await cardDe(page, p.id).getByTestId("preco-topo").innerText()).includes(reais(TESTE[p.opcoes[0].id])), `${p.id}: preço ${reais(TESTE[p.opcoes[0].id])} no card`);
   ok(await fotos(page) === 6, `logo + 5 capas (${await fotos(page)} fotos do site)`);
   const quebradas = await page.evaluate(async () => { const ruins = []; for (const i of document.querySelectorAll("img[src^='/know/']")) { i.scrollIntoView({ block: "center" });
     if (!i.complete) await new Promise(r => { i.onload = i.onerror = r; setTimeout(r, 4000); }); if (!(i.complete && i.naturalWidth > 0)) ruins.push(i.getAttribute("src")); } window.scrollTo(0, 0); return ruins; });
@@ -93,7 +95,8 @@ const PROIBIDO = /US\$|USD|dólar|cotação|margem|app\.fans|\bDAS\b/i;
   const fonte = await (await page.request.get(`http://localhost:${PORTA}/src/knowDados.js`)).text();
   ok(!/\busd\b|d[óo]lar|cota[çc][ãa]o|margem|app\.fans/i.test(fonte), "nem no código da página que o navegador recebe");
   // avisos obrigatórios visíveis ANTES de pôr no carrinho
-  ok(/aleatória: não dá para escolher entre YOU e NOTHING/i.test(t) && /Para garantir as duas, escolha o SET/.test(t), "aviso do avulso YOU/NOTHING visível antes de pedir");
+  const yn = cardDe(page, "know-you-nothing");
+  ok(/Você escolhe a versão: YOU, NOTHING ou 1 de cada/.test(await yn.innerText()) && await yn.getByRole("button", { name: /ESCOLHER A VERSÃO/ }).isVisible() && !/versão aleatória/i.test(t), "YOU/NOTHING: a pessoa escolhe a versão (botão e aviso no card, nada de versão aleatória)");
   ok(/NÃO vem CD\. É um álbum digital, ouvido no app FANS pelo QR code/.test(t) && /não pode ser transferido/.test(t), "aviso do LOVE FIGHT (sem CD) visível antes de pedir");
   ok(!/ESGOTADO|esgotado/.test(t), "nenhum álbum aparece como esgotado");
   const larg = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
@@ -115,7 +118,7 @@ const PROIBIDO = /US\$|USD|dólar|cotação|margem|app\.fans|\bDAS\b/i;
   ok(JSON.stringify(cab) === JSON.stringify(["SET", "YOU / NOTHING", "LO-FI", "LOVE FIGHT", "PLAYBACK"]), `comparativo: 5 colunas (${cab.join(" | ")})`);
   const tc = (await dlg.innerText()).replace(/\s+/g, " ");
   ok(tc.includes(reais(preco("know-set"))) && tc.includes(reais(preco("know-lofi"))) && tc.includes(reais(preco("know-playback"))) && !/ESGOTADO/.test(tc), "comparativo: linha Valor com os 5 preços, nenhum esgotado");
-  ok(/NÃO vem CD · álbum digital/.test(tc) && /1 versão aleatória|1 aleatória \(YOU ou NOTHING\)/.test(tc) && /2 mini pôsteres/.test(tc), "comparativo: sem CD no LOVE FIGHT, versão aleatória, brindes");
+  ok(/NÃO vem CD · álbum digital/.test(tc) && /Você escolhe: YOU, NOTHING ou 1 de cada/.test(tc) && /2 mini pôsteres/.test(tc), "comparativo: sem CD no LOVE FIGHT, YOU/NOTHING a escolher, brindes");
   const rol = await dlg.getByTestId("comparativo").evaluate(e => ({ sw: e.scrollWidth, cw: e.clientWidth, sh: e.scrollHeight, ch: e.clientHeight }));
   ok(rol.sw > rol.cw, `comparativo rola para o lado no celular (${rol.sw} > ${rol.cw})`);
   const dentro = await dlg.evaluate(e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth && r.bottom <= window.innerHeight; });
@@ -146,7 +149,7 @@ const PROIBIDO = /US\$|USD|dólar|cotação|margem|app\.fans|\bDAS\b/i;
   await page.keyboard.press("Escape");
   await cardDe(page, "know-you-nothing").getByTestId("botao-detalhes").click();
   const fy = page.getByRole("dialog");
-  ok(await fy.getByRole("button", { name: /FICHA ·/ }).count() === 2 && /aleatória.*não dá para escolher/i.test(await fy.innerText()), "YOU/NOTHING avulso: duas fichas e o aviso da versão aleatória na janela");
+  ok(await fy.getByRole("button", { name: /FICHA ·/ }).count() === 2 && !/versão aleatória/i.test(await fy.innerText()), "YOU/NOTHING avulso: duas fichas e nenhum aviso de versão aleatória na janela");
   await page.keyboard.press("Escape");
   await cardDe(page, "know-love-fight").getByTestId("botao-detalhes").click();
   const fp = page.getByRole("dialog");
@@ -156,14 +159,21 @@ const PROIBIDO = /US\$|USD|dólar|cotação|margem|app\.fans|\bDAS\b/i;
   ok(await page.getByRole("dialog").getByTestId("inclusos").locator("div", { hasText: "☆" }).count() === 6 && /holográfico/.test(await page.getByRole("dialog").getByTestId("brinde").innerText()), "PLAYBACK: 6 itens inclusos e o brinde holográfico");
   await page.keyboard.press("Escape");
 
-  // carrinho: 1 SET + 2 LO-FI
+  // carrinho: 1 SET + 1 YOU + 1 NOTHING + 2 LO-FI
   await cardDe(page, "know-set").getByLabel("aumentar").click();
+  await cardDe(page, "know-you-nothing").getByRole("button", { name: /ESCOLHER A VERSÃO/ }).click();
+  await linhaVersao(page, "YOU VER.").getByLabel("aumentar").click();
+  await linhaVersao(page, "NOTHING VER.").getByLabel("aumentar").click();
+  if (TELAS) await page.screenshot({ path: `${TELAS}/know-celular-escolher-versao.png` });
+  await page.getByRole("button", { name: /CONCLUÍDO/ }).click();
+  ok(/2 no carrinho ✓/.test(await cardDe(page, "know-you-nothing").innerText()), "YOU/NOTHING: o botão do card mostra 2 no carrinho");
   await cardDe(page, "know-lofi").getByLabel("aumentar").click();
   await cardDe(page, "know-lofi").getByLabel("aumentar").click();
   await page.waitForTimeout(300);
-  const esperado = preco("know-set") + 2 * preco("know-lofi");
+  const esperado = preco("know-set") + preco("know-you") + preco("know-nothing") + 2 * preco("know-lofi");
   t = await corpo(page);
-  ok(t.includes(`Total a pagar · 3 unidades ${reais(esperado)}`), `total ao vivo: SET + 2 LO-FI = ${reais(esperado)}`);
+  ok(t.includes(`Total a pagar · 5 unidades ${reais(esperado)}`), `total ao vivo: SET + YOU + NOTHING + 2 LO-FI = ${reais(esperado)}`);
+  ok(/YOU VER\./.test(t) && /NOTHING VER\./.test(t), "resumo lista YOU VER. e NOTHING VER. separados");
   ok(/2× ?KNOW · LO-FI VER\.|LO-FI VER\. ☆ Unidade × 2/.test(t) || /Unidade × 2/.test(t), "resumo mostra a quantidade");
 
   await page.getByRole("button", { name: "Pagar depois" }).click(); await page.waitForTimeout(200);
@@ -175,11 +185,11 @@ const PROIBIDO = /US\$|USD|dólar|cotação|margem|app\.fans|\bDAS\b/i;
   await botao(page).click(); await page.getByText("Pedido registrado!").waitFor({ timeout: 8000 }).catch(() => {});
   const env = reg.pedidos[0];
   ok(reg.pedidos.length === 1 && env.p_tabela === "pedidos_know", "pedido enviado uma vez, para a tabela do KNOW");
-  ok(env?.p_dados.valor_total === esperado && env.p_dados.qtd_total === 3 && env.p_dados.forma_pagamento === "depois" && env.p_dados.status === "pendente" && env.p_dados.email === ANA.email,
-    `pedido: 3 unidades, ${reais(esperado)}, pagar depois, com os dados do cadastro`);
-  ok(JSON.stringify(env.p_dados.itens.map(i => [i.id, i.qtd])) === JSON.stringify([["know-set", 1], ["know-lofi", 2]]) && !env.p_dados.itens.some(i => i.id === "know-playback"), "itens enviados: só o que foi escolhido, nunca o PLAYBACK");
+  ok(env?.p_dados.valor_total === esperado && env.p_dados.qtd_total === 5 && env.p_dados.forma_pagamento === "depois" && env.p_dados.status === "pendente" && env.p_dados.email === ANA.email,
+    `pedido: 5 unidades, ${reais(esperado)}, pagar depois, com os dados do cadastro`);
+  ok(JSON.stringify(env.p_dados.itens.map(i => [i.id, i.qtd])) === JSON.stringify([["know-set", 1], ["know-you", 1], ["know-nothing", 1], ["know-lofi", 2]]) && !env.p_dados.itens.some(i => i.id === "know-playback"), "itens enviados: só o que foi escolhido, nunca o PLAYBACK");
   const resumo = (await page.getByTestId("resumo-sucesso").innerText().catch(() => "")).replace(/\s+/g, " ");
-  ok(resumo.includes("Total · 3 un") && resumo.includes(reais(esperado)), "a confirmação mostra o resumo do pedido");
+  ok(resumo.includes("Total · 5 un") && resumo.includes(reais(esperado)), "a confirmação mostra o resumo do pedido");
   ok(await page.getByRole("link", { name: /Entrar no grupo/ }).getAttribute("href") === CFG.grupoWhatsapp, "o botão leva ao grupo de atualizações");
   if (TELAS) await page.screenshot({ path: `${TELAS}/know-celular-sucesso.png` });
   ok(reg.escritas.filter(e => !/^PATCH joiners$/.test(e)).length === 0, "nenhuma outra escrita no banco");
@@ -228,8 +238,12 @@ const PROIBIDO = /US\$|USD|dólar|cotação|margem|app\.fans|\bDAS\b/i;
   const topo = await page.getByTestId("preco-topo").allInnerTexts();
   ok(topo.length === 5 && topo.every(x => x.trim() === "EM BREVE"), `os 5 álbuns mostram EM BREVE no lugar do preço (${topo.join(" | ")})`);
   ok(await page.getByTestId("botao-detalhes").count() === 5 && !/ESGOTADO|esgotado/.test(t), "o botão de itens e ficha continua nos 5 cards e nada aparece como esgotado");
-  let desligados = 0; for (const p of P) if (await cardDe(page, p.id).getByLabel("aumentar").isDisabled()) desligados++;
-  ok(desligados === 5, "nenhum álbum aceita quantidade (os 5 botões + desligados)");
+  const mais = page.getByLabel("aumentar"); let desligados = 0; const total = await mais.count();
+  for (let i = 0; i < total; i++) if (await mais.nth(i).isDisabled()) desligados++;
+  ok(total === 4 && desligados === 4, `os 4 álbuns de opção única não aceitam quantidade (${desligados} de ${total} botões + desligados)`);
+  await cardDe(page, "know-you-nothing").getByRole("button", { name: /ESCOLHER A VERSÃO/ }).click();
+  ok(await linhaVersao(page, "YOU VER.").getByLabel("aumentar").isDisabled() && await linhaVersao(page, "NOTHING VER.").getByLabel("aumentar").isDisabled() && /EM BREVE/.test(await corpo(page)), "YOU e NOTHING: a janela de escolha abre, mas os dois + estão desligados");
+  await page.getByRole("button", { name: /CONCLUÍDO/ }).click();
   const bt = page.getByRole("button", { name: /PEDIDOS ABREM EM BREVE/ });
   ok(await bt.isVisible() && await bt.isDisabled(), "o botão de envio diz PEDIDOS ABREM EM BREVE e está desligado");
   await page.getByTestId("botao-comparar").click();
