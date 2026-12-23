@@ -24964,6 +24964,16 @@ function AdminClaimEventos() {
     fetchTudo();
   }
 
+  // Set CONFIRMADO volta a poder ser mexido: cheio => "fechado" (dá para cancelar um claim ou confirmar de novo); com vaga => "aberto"
+  async function reabrirSet(s, ev) {
+    const res = reservas[s.id] || [];
+    const cheio = (ev.membros||SK8).every(m => res.some(r => r.membro === m));
+    if (!window.confirm(`Reabrir o SET ${s.numero}?\n\nEle deixa de ficar confirmado e volta para "${cheio ? "fechado" : "aberto"}"${cheio ? " (cheio): daí você pode cancelar um claim ou confirmar de novo." : " (tem vaga livre)."}`)) return;
+    const { error } = await supabase.from("claim_sets").update(cheio ? { status:"fechado" } : { status:"aberto", closed_at: null }).eq("id", s.id).eq("status","confirmado");
+    if (error) { alert("Não consegui reabrir o set: " + error.message); return; }
+    fetchTudo();
+  }
+
   async function alternarSemNovosSets(ev) {
     const parar = !ev.sem_novos_sets;
     const msg = parar
@@ -24994,21 +25004,27 @@ function AdminClaimEventos() {
 
 
   async function cancelarMembroDoSet(setId, joinerCog, membro, joinerNome) {
+    const setAtual = Object.values(sets).flat().find(s => s.id === setId);
+    const statusAntes = setAtual?.status;
+    // set CONFIRMADO: cancelar um claim reabre o set (a vaga fica livre); por isso pergunta antes
+    if (statusAntes === "confirmado" && !window.confirm(`O SET ${setAtual.numero} está CONFIRMADO.\n\nCancelar o claim de ${joinerNome || joinerCog} (${membro}) e reabrir o set? Ele deixa de ficar confirmado e a vaga fica livre para outra pessoa.\n\nPara desfazer, use o botão "desfazer" que aparece em seguida.`)) return;
     const { data: rows } = await supabase.from("claim_reservas").select("id").eq("set_id", setId).eq("joiner_cog", joinerCog).eq("membro", membro).neq("is_admin", true).neq("status","cancelado").limit(1);
     if (!rows?.length) return;
     const reservaId = rows[0].id;
-    await supabase.from("claim_reservas").update({ status:"cancelado" }).eq("id", reservaId);
-    // Se o set estava fechado, reabre para que o standby possa ser promovido
-    await supabase.from("claim_sets").update({ status:"aberto", closed_at: null }).eq("id", setId).eq("status","fechado");
+    const { error: erroCancel } = await supabase.from("claim_reservas").update({ status:"cancelado" }).eq("id", reservaId);
+    if (erroCancel) { alert("Não consegui cancelar o claim: " + erroCancel.message); return; }
+    // Se o set estava fechado ou confirmado, reabre para que a vaga volte e o standby possa ser promovido
+    const { error: erroReabrir } = await supabase.from("claim_sets").update({ status:"aberto", closed_at: null }).eq("id", setId).in("status", ["fechado","confirmado"]);
+    if (erroReabrir) alert("O claim foi cancelado, mas não consegui reabrir o set: " + erroReabrir.message + "\n\nUse o botão \"reabrir\" do set.");
     fetchTudo();
     if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
-    setUndoClaim({ reservaId, membro, joinerNome, setId });
+    setUndoClaim({ reservaId, membro, joinerNome, setId, statusAntes });
     undoTimerRef.current = setTimeout(() => setUndoClaim(null), 8000);
   }
 
   async function desfazerCancelamento() {
     if (!undoClaim) return;
-    const { setId, membro, reservaId } = undoClaim;
+    const { setId, membro, reservaId, statusAntes } = undoClaim;
     // Verifica se a vaga já foi preenchida por outra pessoa no intervalo
     const { data: ocupante } = await supabase.from("claim_reservas")
       .select("id").eq("set_id", setId).eq("membro", membro).neq("status","cancelado").neq("id", reservaId).limit(1);
@@ -25026,7 +25042,7 @@ function AdminClaimEventos() {
         .select("membro").eq("set_id", setId).neq("status","cancelado");
       const claimados = new Set((resDoSet||[]).map(r => r.membro));
       if ((ev.membros||SK8).every(m => claimados.has(m))) {
-        await supabase.from("claim_sets").update({ status:"fechado", closed_at: new Date().toISOString() }).eq("id", setId).eq("status","aberto");
+        await supabase.from("claim_sets").update({ status: statusAntes === "confirmado" ? "confirmado" : "fechado", closed_at: new Date().toISOString() }).eq("id", setId).eq("status","aberto");
       }
     }
     setUndoClaim(null);
@@ -25390,7 +25406,7 @@ function AdminClaimEventos() {
                               {s.status==="aberto" && <button onClick={() => marcarAConfirmar(s.id)} style={{ fontFamily:mono, fontSize:8, padding:"2px 8px", background:"rgba(255,180,0,.08)", border:"1px solid rgba(255,180,0,.2)", borderRadius:4, color:"#ffb400", cursor:"pointer" }}>a confirmar</button>}
                               {s.status==="a_confirmar" && <button onClick={() => confirmarSet(s.id)} style={{ fontFamily:mono, fontSize:8, padding:"2px 8px", background:"rgba(245,240,232,.04)", border:"1px solid rgba(245,240,232,.12)", borderRadius:4, color:"rgba(245,240,232,.4)", cursor:"pointer" }}>reabrir</button>}
                               {(s.status==="fechado" || s.status==="a_confirmar") && <button onClick={() => confirmarSetFinal(s.id)} style={{ fontFamily:mono, fontSize:8, padding:"2px 8px", background:"rgba(201,168,240,.12)", border:"1px solid rgba(201,168,240,.35)", borderRadius:4, color:"var(--lilas)", cursor:"pointer", fontWeight:700 }}>✓ CONFIRMAR SET</button>}
-                              {s.status==="confirmado" && <span style={{ fontFamily:mono, fontSize:8, color:"rgba(201,168,240,.5)", padding:"2px 8px" }}>✓ confirmado</span>}
+                              {s.status==="confirmado" && <><span style={{ fontFamily:mono, fontSize:8, color:"rgba(201,168,240,.5)", padding:"2px 8px" }}>✓ confirmado</span><button data-testid="reabrir-set" onClick={() => reabrirSet(s, ev)} title="Tirar o set de confirmado: volta para fechado/aberto e dá para cancelar claims" style={{ fontFamily:mono, fontSize:8, padding:"2px 8px", background:"rgba(255,180,0,.08)", border:"1px solid rgba(255,180,0,.25)", borderRadius:4, color:"#ffb400", cursor:"pointer" }}>reabrir</button></>}
                               {s.status!=="cancelado" && s.status!=="fechado" && s.status!=="confirmado" && <button onClick={() => cancelarSet(s.id, ev.id)} style={{ fontFamily:mono, fontSize:8, padding:"2px 8px", background:"rgba(255,107,107,.06)", border:"1px solid rgba(255,107,107,.15)", borderRadius:4, color:"rgba(255,107,107,.7)", cursor:"pointer" }}>cancelar set</button>}
                             </div>
                           </div>
@@ -25408,8 +25424,8 @@ function AdminClaimEventos() {
                                       <>
                                         <span style={{ fontFamily:mono, fontSize:9, color:"rgba(245,240,232,.35)" }}>{joinerR.joiner_nome}</span>
                                         <span style={{ fontFamily:mono, fontSize:9, color:"rgba(245,240,232,.5)" }}>@{joinerR.joiner_cog}</span>
-                                        {s.status !== "confirmado" && s.status !== "cancelado" && (
-                                          <button onClick={() => cancelarMembroDoSet(s.id, joinerR.joiner_cog, m, joinerR.joiner_nome)}
+                                        {s.status !== "cancelado" && (
+                                          <button data-testid="cancelar-claim" title={s.status === "confirmado" ? "Cancelar este claim (reabre o set confirmado)" : "Cancelar este claim"} onClick={() => cancelarMembroDoSet(s.id, joinerR.joiner_cog, m, joinerR.joiner_nome)}
                                             style={{ background:"none", border:"none", color:"rgba(255,107,107,.4)", fontFamily:mono, fontSize:13, cursor:"pointer", padding:"0 2px", lineHeight:1, flexShrink:0 }}>×</button>
                                         )}
                                       </>
