@@ -27080,7 +27080,7 @@ function AdminTodosDrops({ onNav, revistaCount, wmagCount, wmagLkCount, wmagDzCo
     { id:"esquire-han", label:"Esquire Han", icon:"◈", count:esqHanCount, tipo:"externo",  cor:"rgba(245,240,232,.7)", aberto:agora <= ESQUIRE_HAN_CFG.deadline },
     { id:"smolmerch",        label:"Smol Merch",          icon:"◈", count:smolmerchCount,   tipo:"externo",  cor:"rgba(245,240,232,.7)" , aberto:agora <= SMOLMERCH_CFG.deadline },
     { id:"dicon-origin",     label:"DICON x D'FESTA THE ORIGIN", icon:"◈", count:diconCount, tipo:"externo",  cor:"rgba(245,240,232,.7)", aberto:!DICON_CFG.bloqueado && agora <= DICON_CFG.deadline },
-    { id:"promo-murce-50",  label:"PROMO-MURCE-50", icon:"◈", count:promoMurceCount, tipo:"externo",  cor:"rgba(245,240,232,.7)", aberto:!PROMO_MURCE_50_CFG.bloqueado },
+    { id:"promo-murce-50",  label:"PROMO-MURCE-50", icon:"◈", count:promoMurceCount, tipo:"externo",  cor:"rgba(245,240,232,.7)", aberto:!PROMO_MURCE_50_CFG.bloqueado && (!PROMO_MURCE_50_CFG.deadline || agora <= PROMO_MURCE_50_CFG.deadline) },
     { id:"promo-makestar",  label:"PROMO MAKESTAR", icon:"◈", count:makestarCount,   tipo:"externo",  cor:"rgba(245,240,232,.7)", aberto:!MAKESTAR_CFG.bloqueado && (!MAKESTAR_CFG.deadline || agora <= MAKESTAR_CFG.deadline) },
     { id:"promo-50-murcekaly", label:"PROMO 50 MURCEKALY", icon:"◈", count:promo50Count, tipo:"externo", cor:"rgba(245,240,232,.7)", aberto:!PROMO_50_MURCEKALY_CFG.bloqueado && (!PROMO_50_MURCEKALY_CFG.deadline || agora <= PROMO_50_MURCEKALY_CFG.deadline) },
     { id:"weverse-black-friday", label:"WEVERSE BLACK FRIDAY", icon:"◈", count:wbfCount, tipo:"externo", cor:"rgba(245,240,232,.7)", aberto:!WBF_CFG.bloqueado && (!WBF_CFG.deadline || agora <= WBF_CFG.deadline) },
