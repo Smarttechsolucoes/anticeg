@@ -2,6 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { FORMS_PREVENDA, identidade, filtroDoDono, normalizarPedido, statusInfo, totaisDoPedido, pagamentoDoPedido, explicacaoDoPedido } from "../src/historicoPreVenda.js";
+import { EM_BREVE as KNOW_EM_BREVE } from "../src/knowDados.js";
 const F = c => FORMS_PREVENDA.find(f => f.chave === c);
 
 test("identidade: visitante e sem dados não têm histórico; @ vem do twitter ou do cog, sem @ e em minúsculas", () => {
@@ -24,9 +25,9 @@ test("filtro: cada tabela só usa as colunas de dono que ela tem; curingas do il
 test("nenhuma tabela é consultada por uma coluna que ela não tem (colunas de dono conferidas contra o esquema real de 17/10 + MURCE-ITENS)", () => {
   const colunas = { pedidos_smolmerch: ["email", "social"], pedidos_murce_itens: ["email", "social"], pedidos_wmag: ["email", "social"], pedidos_wmag_leeknow: ["email", "social"], pedidos_dazed_seungmin: ["email", "social"], pedidos_dazed_han: ["email", "social"], pedidos_esquire_hyunjin: ["email", "social"], pedidos_bazaar_in: ["email", "social"],
     pedidos_revista: ["email", "social", "joiner_cog"], pedidos_singba: ["joiner_cog"], pedidos_popcorn_sleeve: ["joiner_cog"], pedidos_lightstick: ["joiner_cog"], pedidos_skzoo_rio: ["cog"], pedidos_popup: ["email", "social", "claim"], mercari_pedidos: ["joiner_cog"], formulario_pedidos: ["joiner_cog"],
-    pedidos_dicon_origin: ["email", "social"], pedidos_promo_murce_50: ["email", "social"], pedidos_promo_makestar: ["email", "social"], pedidos_promo_50_murcekaly: ["email", "social"], pedidos_weverse_black_friday: ["email", "social"], pedidos_fans_promo: ["email", "social"], pedidos_skzoo_bubble: ["email", "social"], pedidos_winter_village: ["email", "social"], pedidos_winter_village_claim: ["email", "social"], pedidos_winter_village_online: ["email", "social"], pedidos_bazaar_v: ["email", "social"], pedidos_personal_shop: ["email", "social"], pedidos_pocamarket: ["email", "social"], pedidos_pop_up_wave_maker: ["email", "social"] };
+    pedidos_dicon_origin: ["email", "social"], pedidos_promo_murce_50: ["email", "social"], pedidos_promo_makestar: ["email", "social"], pedidos_promo_50_murcekaly: ["email", "social"], pedidos_weverse_black_friday: ["email", "social"], pedidos_fans_promo: ["email", "social"], pedidos_skzoo_bubble: ["email", "social"], pedidos_winter_village: ["email", "social"], pedidos_winter_village_claim: ["email", "social"], pedidos_winter_village_online: ["email", "social"], pedidos_bazaar_v: ["email", "social"], pedidos_personal_shop: ["email", "social"], pedidos_pocamarket: ["email", "social"], pedidos_pop_up_wave_maker: ["email", "social"], pedidos_know: ["email", "social"] };
   for (const f of FORMS_PREVENDA) { assert.ok(colunas[f.tabela], f.tabela); assert.deepEqual([...f.dono].sort(), [...colunas[f.tabela]].sort(), f.tabela); }
-  assert.equal(FORMS_PREVENDA.length, 30);
+  assert.equal(FORMS_PREVENDA.length, 30 + (KNOW_EM_BREVE ? 0 : 1));   // o KNOW só entra no histórico depois que a tabela existe (preços definidos)
 });
 test("resumo: SMOL MERCH lista item e quantidade; capas só as pedidas; valor e pagamento", () => {
   const s = normalizarPedido(F("smolmerch"), { id: 7, created_at: "2026-10-17T12:00:00Z", status: "pendente", valor_total: 62, qtd_total: 2, forma_pagamento: "depois", itens: [{ produto: "Miso PVC Candy Pouch", opcao: "Candy Pouch", qtd: 2, preco: 32 }, { produto: "Han BDAY", opcao: "Adesivo", qtd: 1 }] });

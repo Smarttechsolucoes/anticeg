@@ -5,6 +5,7 @@
 // No lançamento (J4c-3) o banco só devolve à joiner os pedidos dela (pelo e-mail verificado da conta ou pelo COG da conta): a consulta é a mesma, o banco é que filtra.
 
 import { nomeDoPhotocard } from "./pocamarketDados.js";
+import { EM_BREVE as KNOW_EM_BREVE } from "./knowDados.js";
 
 const num = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 const cap = (rotulo, v) => (num(v) > 0 ? `${rotulo} ×${num(v)}` : null);
@@ -64,6 +65,9 @@ export const FORMS_PREVENDA = [
     linhas: p => lista(p.itens).map(i => itemQtd(i.produto, i.qtd, i.opcao)) },
   { chave: "pop-up-wave-maker", rotulo: "WAVE MAKER · COLEÇÃO OFICIAL", tabela: "pedidos_pop_up_wave_maker", dono: ["email", "social"],
     linhas: p => lista(p.itens).map(i => itemQtd(i.produto, i.qtd, i.opcao)) },
+  // KNOW só entra no histórico quando os pedidos abrem (a tabela pedidos_know nasce com o SQL, que roda ANTES de tirar o EM BREVE): sem tabela, a tela do histórico mostraria "não foi possível carregar"
+  ...(KNOW_EM_BREVE ? [] : [{ chave: "know", rotulo: "KNOW · LEE KNOW", tabela: "pedidos_know", dono: ["email", "social"],
+    linhas: p => lista(p.itens).map(i => itemQtd(i.produto, i.qtd, i.opcao)) }]),
   { chave: "bazaar-v", rotulo: "BAZAAR · V", tabela: "pedidos_bazaar_v", dono: ["email", "social"],
     linhas: p => [cap("Versão A", p.capa_a), cap("Versão B", p.capa_b), cap("Versão C", p.capa_c), cap("Versão D", p.capa_d), cap("Versão E", p.capa_e), cap("Versão F", p.capa_f)].filter(Boolean) },
   { chave: "personal-shop", rotulo: "PERSONAL SHOPPER · COREIA", tabela: "pedidos_personal_shop", dono: ["email", "social"],

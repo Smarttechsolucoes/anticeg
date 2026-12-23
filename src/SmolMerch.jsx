@@ -27,7 +27,7 @@ function Qty({ valor, onMenos, onMais, maisDesligado = false, compacto = false }
 }
 
 // topo do card do produto: miniatura ao lado do nome ou, com fotoGrande, a foto inteira em largura total
-function CabProduto({ p, fotoDe, grande, onZoom, compacto = false, quadrada = false }) {
+function CabProduto({ p, fotoDe, grande, onZoom, compacto = false, quadrada = false, precoTopo = null }) {
   const img = { cursor: "zoom-in", background: "var(--sm-f06, rgba(245,240,232,.06))" };
   // regras específicas do produto (opcional): p.avisos = ["texto", ...]
   const notas = p.avisos?.length ? (
@@ -35,18 +35,37 @@ function CabProduto({ p, fotoDe, grande, onZoom, compacto = false, quadrada = fa
       {p.avisos.map((a, i) => <div key={i}>☆ {a}</div>)}
     </div>
   ) : null;
+  // alertas do produto (opcional): p.alertas = ["texto com **negrito**", ...] — caixa em destaque, para o que a pessoa precisa ler antes de pedir
+  const alertas = p.alertas?.length ? (
+    <div role="note" style={{ margin: "0 14px 10px", padding: "10px 12px", borderRadius: 8, background: "rgba(229,36,43,.13)", border: "1px solid rgba(229,36,43,.55)", fontSize: 12, lineHeight: 1.6, color: "var(--offwhite)" }}>
+      {p.alertas.map((a, i) => <div key={i}>⚠ {avisoComLinks(a)}</div>)}
+    </div>
+  ) : null;
+  const imgGrande = (
+    <img src={fotoDe(p.foto)} alt={p.nome} loading="lazy" onClick={() => onZoom(fotoDe(p.foto, 2000))}
+      style={{ ...img, display: "block", width: "100%", height: "auto", ...(quadrada ? { aspectRatio: "1 / 1", ...(typeof quadrada === "string" ? { background: quadrada } : {}) } : { maxHeight: 420 }), objectFit: "contain" }}
+      onError={e => { e.target.style.visibility = "hidden"; }} />
+  );
   if (grande) return (
     <div style={compacto ? { display: "flex", flexDirection: "column", flex: 1 } : undefined}>
-      <img src={fotoDe(p.foto)} alt={p.nome} loading="lazy" onClick={() => onZoom(fotoDe(p.foto, 2000))}
-        style={{ ...img, display: "block", width: "100%", height: "auto", ...(quadrada ? { aspectRatio: "1 / 1", ...(typeof quadrada === "string" ? { background: quadrada } : {}) } : { maxHeight: 420 }), objectFit: "contain" }}
-        onError={e => { e.target.style.visibility = "hidden"; }} />
+      {p.selo ? (
+        <div style={{ position: "relative" }}>
+          {imgGrande}
+          {/* p.selo (opcional): um carimbo grande por cima da foto (ex.: ESGOTADO); não pega o clique, a foto continua abrindo */}
+          <div data-testid="selo-produto" aria-hidden="true" style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,.5)", display: "flex", alignItems: "center", justifyContent: "center", pointerEvents: "none" }}>
+            <div style={{ transform: "rotate(-8deg)", border: "3px solid #e5242b", borderRadius: 8, padding: "4px 14px", color: "#ff5a60", background: "rgba(0,0,0,.5)", fontSize: "clamp(26px, 8vw, 46px)", fontWeight: 900, letterSpacing: "3px", lineHeight: 1.2 }}>{p.selo}</div>
+          </div>
+        </div>
+      ) : imgGrande}
       {(p.etiqueta || compacto) && <div style={{ padding: compacto ? "8px 8px 0" : "8px 14px 0", minHeight: compacto ? 25 : undefined }}>{p.etiqueta && <span style={{ display: "inline-block", padding: "1px 6px", borderRadius: 4, background: p.etiquetaVermelha ? "#b3261e" : "rgba(255,92,26,.15)", color: p.etiquetaVermelha ? "#fff" : "var(--laranja)", fontFamily: mono, fontSize: compacto ? 9 : 10, fontWeight: p.etiquetaVermelha ? 700 : undefined, letterSpacing: "1px", lineHeight: 1.5 }}>{p.etiqueta}</span>}</div>}
       <div style={{ fontWeight: 700, fontSize: compacto ? 12 : 14, lineHeight: 1.3, padding: compacto ? "6px 8px 6px" : "10px 14px 8px", ...(compacto ? { flex: 1, minHeight: "calc(2.6em + 12px)" } : {}) }}>
         {p.aba === "update" && <span style={{ display: "inline-block", marginRight: 8, padding: "1px 6px", borderRadius: 4, background: "rgba(255,92,26,.15)", color: "var(--laranja)", fontFamily: mono, fontSize: 9, letterSpacing: "1px", verticalAlign: "middle" }}>UPDATE</span>}
         {p.nome}
       </div>
+      {precoTopo && <div data-testid="preco-topo" style={{ padding: "0 14px 6px", fontFamily: mono, fontSize: 20, fontWeight: 800, color: "var(--verde)", letterSpacing: ".5px", ...(precoTopo.riscado ? { textDecoration: "line-through", opacity: .55 } : null) }}>{precoTopo.texto}</div>}
       {p.medidas && <div style={{ padding: "0 14px 8px", fontFamily: mono, fontSize: 10, lineHeight: 1.6, color: "var(--sm-t50, rgba(245,240,232,.5))" }}>{p.medidas}</div>}
       {notas}
+      {alertas}
     </div>
   );
   return (
@@ -62,6 +81,120 @@ function CabProduto({ p, fotoDe, grande, onZoom, compacto = false, quadrada = fa
     </div>
     {notas && <div style={{ paddingTop: 2 }}>{notas}</div>}
     </>
+  );
+}
+
+// Detalhes do produto (opcionais, só aparecem em quem os tem): p.inclusos = ["item", ...], p.brinde = "texto", p.fichas = [{ rotulo, foto }]
+const miniRotulo = { fontFamily: mono, fontSize: 9, letterSpacing: "2px", color: "var(--sm-t40, rgba(245,240,232,.4))", marginBottom: 4 };
+function DetalhesProduto({ p, onFicha }) {
+  if (!p.inclusos?.length && !p.brinde && !p.fichas?.length) return null;
+  return (
+    <div style={{ margin: "0 14px 12px", display: "flex", flexDirection: "column", gap: 10 }}>
+      {p.inclusos?.length > 0 && (
+        <div data-testid="inclusos">
+          <div style={miniRotulo}>ITENS INCLUSOS</div>
+          {p.inclusos.map((t, i) => <div key={i} style={{ fontFamily: mono, fontSize: 11, lineHeight: 1.7, color: "var(--sm-t75, rgba(245,240,232,.75))" }}>☆ {t}</div>)}
+        </div>
+      )}
+      {p.brinde && (
+        <div data-testid="brinde" style={{ padding: "8px 10px", borderRadius: 8, border: "1px dashed var(--sm-t30, rgba(245,240,232,.3))", background: "var(--sm-f04, rgba(245,240,232,.04))" }}>
+          <div style={miniRotulo}>BRINDE DE PRÉ-VENDA</div>
+          <div style={{ fontFamily: mono, fontSize: 11, lineHeight: 1.6, color: "var(--offwhite)" }}>{p.brinde}</div>
+        </div>
+      )}
+      {p.fichas?.length > 0 && (
+        <button type="button" onClick={() => onFicha({ p, idx: 0 })}
+          style={{ width: "100%", padding: "10px 0", borderRadius: 8, border: "1px solid var(--sm-t30, rgba(245,240,232,.3))", background: "transparent", color: "var(--offwhite)", fontFamily: mono, fontSize: 11, fontWeight: 700, letterSpacing: "1px", cursor: "pointer" }}>
+          {p.fichas.length > 1 ? "VER AS FICHAS COMPLETAS →" : "VER FICHA COMPLETA →"}
+        </button>
+      )}
+    </div>
+  );
+}
+
+// janela que abre com Esc ou clicando fora; usada pela ficha e pelo comparativo
+function Janela({ rotulo, onFechar, largura = 760, children }) {
+  useEffect(() => {
+    const tecla = e => { if (e.key === "Escape") onFechar(); };
+    document.addEventListener("keydown", tecla);
+    return () => document.removeEventListener("keydown", tecla);
+  }, [onFechar]);
+  return (
+    <div onClick={onFechar} style={{ position: "fixed", inset: 0, zIndex: 9999, background: "var(--sm-veu, rgba(0,0,0,.88))", display: "flex", alignItems: "center", justifyContent: "center", padding: 10 }}>
+      <div role="dialog" aria-modal="true" aria-label={rotulo} onClick={e => e.stopPropagation()}
+        style={{ position: "relative", width: "100%", maxWidth: largura, maxHeight: "94vh", display: "flex", flexDirection: "column", background: "var(--sm-modal, #111)", border: "1px solid var(--sm-t15, rgba(245,240,232,.15))", borderRadius: 12, overflow: "hidden", color: "var(--offwhite)" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "10px 14px", borderBottom: "1px solid var(--sm-t10, rgba(245,240,232,.1))", flexShrink: 0 }}>
+          <div style={{ fontFamily: mono, fontSize: 11, fontWeight: 700, letterSpacing: "1.5px" }}>{rotulo}</div>
+          <button type="button" onClick={onFechar} aria-label="Fechar" style={{ flexShrink: 0, padding: "6px 12px", borderRadius: 6, border: "1px solid var(--sm-t20, rgba(245,240,232,.2))", background: "transparent", color: "var(--offwhite)", fontFamily: mono, fontSize: 11, cursor: "pointer" }}>FECHAR ✕</button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+// ficha do álbum em tamanho grande: a imagem é muito comprida, então a janela rola; com 2 fichas há abas para trocar
+function FichaGrande({ ficha, fotoDe, onTroca, onFechar }) {
+  const { p, idx } = ficha, f = p.fichas[idx];
+  return (
+    <Janela rotulo={p.nome.toUpperCase()} onFechar={onFechar}>
+      {p.fichas.length > 1 && (
+        <div style={{ display: "flex", gap: 6, padding: "8px 14px", borderBottom: "1px solid var(--sm-t10, rgba(245,240,232,.1))", flexShrink: 0 }}>
+          {p.fichas.map((x, i) => (
+            <button key={x.foto} type="button" aria-pressed={i === idx} onClick={() => onTroca(i)}
+              style={{ flex: 1, padding: "8px 4px", borderRadius: 6, border: `1px solid ${i === idx ? "var(--offwhite)" : "var(--sm-t20, rgba(245,240,232,.2))"}`, background: i === idx ? "var(--sm-t15, rgba(245,240,232,.15))" : "transparent", color: "var(--offwhite)", fontFamily: mono, fontSize: 10, fontWeight: i === idx ? 700 : 400, letterSpacing: ".5px", cursor: "pointer" }}>{x.rotulo}</button>
+          ))}
+        </div>
+      )}
+      <div data-testid="ficha-rolagem" style={{ overflowY: "auto", flex: 1, background: "#000" }}>
+        <img src={fotoDe(f.foto)} alt={`${p.nome} · ${f.rotulo}`} style={{ display: "block", width: "100%", height: "auto" }} />
+      </div>
+    </Janela>
+  );
+}
+
+// comparativo entre as versões: tabela que rola, com a coluna das linhas e o cabeçalho fixos
+function ComparaVersoes({ cfg, produtos, onFechar }) {
+  const c = cfg.comparar;
+  const col = c.colunas.map(k => produtos.find(p => p.id === k.id));
+  const cel = { padding: "8px 10px", borderBottom: "1px solid var(--sm-t10, rgba(245,240,232,.1))", fontFamily: mono, fontSize: 11, lineHeight: 1.5, verticalAlign: "top", minWidth: 128 };
+  const fixa = { position: "sticky", left: 0, zIndex: 1, background: "#17171b", minWidth: 92, maxWidth: 92, fontWeight: 700, color: "var(--sm-t60, rgba(245,240,232,.6))" };
+  return (
+    <Janela rotulo={c.titulo.toUpperCase()} onFechar={onFechar} largura={900}>
+      <div data-testid="comparativo" style={{ overflow: "auto", flex: 1 }}>
+        <table style={{ borderCollapse: "separate", borderSpacing: 0, width: "100%" }}>
+          <thead>
+            <tr>
+              <th style={{ ...cel, ...fixa, position: "sticky", top: 0, left: 0, zIndex: 3 }} />
+              {c.colunas.map((k, i) => <th key={k.id} style={{ ...cel, position: "sticky", top: 0, zIndex: 2, background: "#17171b", textAlign: "left", fontWeight: 800, letterSpacing: "1px", color: col[i]?.opcoes.every(travada) ? "#ff5a60" : "var(--offwhite)" }}>{k.rotulo}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {c.valor !== false && (
+              <tr>
+                <td style={{ ...cel, ...fixa }}>Valor</td>
+                {col.map((p, i) => {
+                  const o = p?.opcoes[0], semPreco = o?.preco == null, esg = !o || travada(o);
+                  // sem preço: mostra o aviso da opção (EM BREVE, ESGOTADO); com preço travado: preço riscado e o aviso embaixo
+                  return <td key={c.colunas[i].id} style={{ ...cel, fontSize: 13, fontWeight: 800, color: esg ? "var(--sm-t50, rgba(245,240,232,.5))" : "var(--verde)" }}>
+                    {semPreco ? <span style={{ color: o?.emBreve ? "var(--verde)" : "#ff5a60" }}>{o?.trava || "EM BREVE"}</span> : <>
+                      <span style={esg ? { textDecoration: "line-through" } : undefined}>{fmtReais(o.preco)}</span>
+                      {esg && <div style={{ fontSize: 10, color: "#ff5a60", textDecoration: "none" }}>{o.trava || "INDISPONÍVEL"}</div>}
+                    </>}
+                  </td>;
+                })}
+              </tr>
+            )}
+            {c.linhas.map(l => (
+              <tr key={l.rotulo}>
+                <td style={{ ...cel, ...fixa }}>{l.rotulo}</td>
+                {l.valores.map((v, i) => <td key={i} style={{ ...cel, color: l.alerta?.includes(i) ? "#ff7a7f" : v === "—" ? "var(--sm-t35, rgba(245,240,232,.35))" : "var(--sm-t85, rgba(245,240,232,.9))", fontWeight: l.alerta?.includes(i) ? 700 : 400 }}>{v}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Janela>
   );
 }
 
@@ -235,6 +368,8 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
   const [pedidoId,    setPedidoId]    = useState(null);
   const [lightbox,    setLightbox]    = useState(null);
   const [avisoAberto, setAvisoAberto] = useState(null);   // aviso expansível (objeto { texto, detalhe }) aberto
+  const [ficha,        setFicha]       = useState(null);   // ficha grande aberta: { p, idx } (só com p.fichas)
+  const [comparando,   setComparando]  = useState(false);  // janela "comparar versões" aberta (só com cfg.comparar)
   const [seletor,     setSeletor]     = useState(null);   // produto com várias opções aberto na janela "ESCOLHER ..." (só no modo em colunas)
   const [aba,         setAba]         = useState("pedido"); // pedido | aovivo | historico (só com cfg.aoVivo)
   // cfg.secoes (opcional): ["ATEEZ", ...] separa os produtos em abas; cada produto traz p.secao
@@ -405,6 +540,21 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
       })}
     </div>
   );
+  // cfg.comparar (opcional): botão que abre o comparativo das versões
+  const botaoComparar = !cfg.comparar ? null : (
+    <button type="button" data-testid="botao-comparar" onClick={() => setComparando(true)}
+      style={{ width: "100%", marginBottom: 14, padding: "12px 0", borderRadius: 8, border: "1px solid var(--verde, var(--laranja))", background: "var(--sm-f04, rgba(245,240,232,.04))", color: "var(--verde, var(--laranja))", fontFamily: mono, fontSize: 12, fontWeight: 700, letterSpacing: "1.5px", cursor: "pointer" }}>
+      {cfg.comparar.botao || "⇄ COMPARAR VERSÕES"}
+    </button>
+  );
+  // preço grande logo abaixo do nome (cfg.precoDestaque); produto 100% travado (ex.: esgotado) mostra o preço riscado
+  // sem preço (o.emBreve) aparece "EM BREVE"; sem preço e sem emBreve (ex.: esgotado) a linha do preço some
+  const precoTopoDe = p => {
+    if (!cfg.precoDestaque || p.opcoes.length !== 1) return null;
+    const o = p.opcoes[0];
+    if (o.preco == null) return o.emBreve ? { texto: "EM BREVE", riscado: false } : null;
+    return { texto: fmtReais(o.preco), riscado: travada(o) };
+  };
   const contSecao = nome => produtos.filter(p => p.secao === nome).reduce((t, p) => t + p.opcoes.reduce((a, o) => a + (qtds[o.id] || 0), 0), 0);
   const abasSecoes = !cfg.secoes ? null : (
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
@@ -429,6 +579,8 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
           <img src={lightbox} alt="produto" style={{ maxWidth: "92vw", maxHeight: "90vh", borderRadius: 8, objectFit: "contain" }} />
         </div>
       )}
+      {ficha && <FichaGrande ficha={ficha} fotoDe={fotoDe} onTroca={idx => setFicha(f => ({ ...f, idx }))} onFechar={() => setFicha(null)} />}
+      {comparando && cfg.comparar && <ComparaVersoes cfg={cfg} produtos={produtos} onFechar={() => setComparando(false)} />}
       {seletor && (() => {
         const ps = seletor;
         const precos = ps.opcoes.map(o => o.preco).filter(v => typeof v === "number");   // preço indefinido (null) não entra: sem nenhum, aparece "preço em breve" e não R$0,00
@@ -475,7 +627,7 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
           {cfg.selo !== "" && <div style={{ fontFamily: mono, fontSize: 9, letterSpacing: "4px", color: "var(--sm-t30, rgba(245,240,232,.3))", marginBottom: 8 }}>{cfg.selo ?? "ANTI CEGS × PRÉ-VENDA"}</div>}
           {cfg.capa
             ? <div style={{ position: "relative", margin: "0 auto 4px" }}>
-                <img src={fotoDe(cfg.capa)} alt={cfg.titulo} style={{ display: "block", width: "100%", height: "auto", borderRadius: 12 }} />
+                <img src={fotoDe(cfg.capa)} alt={cfg.titulo} style={{ display: "block", width: "100%", height: "auto", ...(cfg.capaMistura ? { mixBlendMode: "screen" } : { borderRadius: 12 }) }} />
                 {/* cfg.seloEncerrado: depois do prazo, um "ENCERRADO" grande por cima da capa */}
                 {encerrado && cfg.seloEncerrado && (
                   <div data-testid="selo-encerrado" style={{ position: "absolute", inset: 0, borderRadius: 12, background: "rgba(0,0,0,.55)", display: "flex", alignItems: "center", justifyContent: "center" }}>
@@ -540,6 +692,7 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
               <div style={{ fontFamily: mono, fontSize: 13, color: "var(--sm-t50, rgba(245,240,232,.5))" }}>Pedidos encerrados em {cfg.pedidosAte}.</div>
             </div>
             <div style={labelStyle}>Itens da pré-venda</div>
+            {botaoComparar}
             {abasSecoes}
             {filtros}
             <div style={(cfg.colunas || 1) > 1 ? { display: "grid", gridTemplateColumns: `repeat(${cfg.colunas}, minmax(0, 1fr))`, gap: 10, alignItems: "stretch" } : { display: "flex", flexDirection: "column", gap: 14 }}>
@@ -547,7 +700,8 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
                 <Fragment key={p.id}>
                 {tituloDaSecao(i)}
                 <div style={{ background: "var(--sm-f03, rgba(245,240,232,.03))", border: "1px solid var(--sm-t08, rgba(245,240,232,.08))", borderRadius: 12, overflow: "hidden" }}>
-                  <CabProduto p={p} fotoDe={fotoDe} grande={!!cfg.fotoGrande} onZoom={setLightbox} compacto={(cfg.colunas || 1) > 1} quadrada={cfg.fotoQuadrada || false} />
+                  <CabProduto p={p} fotoDe={fotoDe} grande={!!cfg.fotoGrande} onZoom={setLightbox} compacto={(cfg.colunas || 1) > 1} quadrada={cfg.fotoQuadrada || false} precoTopo={precoTopoDe(p)} />
+                  <DetalhesProduto p={p} onFicha={setFicha} />
                   <div style={{ display: "flex", flexDirection: "column" }}>
                     {p.opcoes.map(o => (
                       <div key={o.id} style={(cfg.colunas || 1) > 1 ? { display: "flex", flexDirection: "column", gap: 4, padding: "8px 8px", borderTop: "1px solid var(--sm-t06, rgba(245,240,232,.06))" } : { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "10px 14px", borderTop: "1px solid var(--sm-t06, rgba(245,240,232,.06))" }}>
@@ -640,6 +794,7 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
             <div style={{ marginBottom: 28 }}>
               <div style={labelStyle}>Escolha os itens</div>
               {cfg.legendaItens && <div style={{ fontFamily: mono, fontSize: 10, lineHeight: 1.7, color: "var(--sm-t50, rgba(245,240,232,.5))", margin: "-4px 0 12px" }}>{avisoComLinks(cfg.legendaItens)}</div>}
+              {botaoComparar}
               {abasSecoes}
               {filtros}
               <div style={(cfg.colunas || 1) > 1 ? { display: "grid", gridTemplateColumns: `repeat(${cfg.colunas}, minmax(0, 1fr))`, gap: 10, alignItems: "stretch" } : { display: "flex", flexDirection: "column", gap: 14 }}>
@@ -647,7 +802,8 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
                   <Fragment key={p.id}>
                   {tituloDaSecao(i)}
                   <div style={{ background: "var(--sm-f03, rgba(245,240,232,.03))", border: "1px solid var(--sm-t08, rgba(245,240,232,.08))", borderRadius: 12, overflow: "hidden", ...((cfg.colunas || 1) > 1 ? { display: "flex", flexDirection: "column" } : {}) }}>
-                    <CabProduto p={p} fotoDe={fotoDe} grande={!!cfg.fotoGrande} onZoom={setLightbox} compacto={(cfg.colunas || 1) > 1} quadrada={cfg.fotoQuadrada || false} />
+                    <CabProduto p={p} fotoDe={fotoDe} grande={!!cfg.fotoGrande} onZoom={setLightbox} compacto={(cfg.colunas || 1) > 1} quadrada={cfg.fotoQuadrada || false} precoTopo={precoTopoDe(p)} />
+                    <DetalhesProduto p={p} onFicha={setFicha} />
                     {(cfg.colunas || 1) > 1 && p.opcoes.length > 1 ? (() => {
                       const n = p.opcoes.reduce((t, o) => t + (qtds[o.id] || 0), 0);
                       const precos = p.opcoes.map(o => o.preco).filter(v => typeof v === "number");   // preço indefinido (null) não entra: sem nenhum, aparece "preço em breve" e não R$0,00
@@ -669,7 +825,7 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
                           <div key={o.id} style={{ display: "flex", ...((cfg.colunas || 1) > 1 ? (p.opcoes.length === 1 ? { flexDirection: "column", alignItems: "stretch", gap: 8, padding: "2px 8px 10px" } : { flexWrap: "wrap", alignItems: "center", gap: 6, padding: "8px 8px" }) : { alignItems: "center", gap: 12, padding: "10px 14px" }), borderTop: (cfg.colunas || 1) > 1 && p.opcoes.length === 1 ? "none" : "1px solid var(--sm-t06, rgba(245,240,232,.06))", background: q > 0 ? "rgba(255,92,26,.06)" : "transparent", transition: "background .15s" }}>
                             <div style={{ flex: (cfg.colunas || 1) > 1 ? (p.opcoes.length === 1 ? "none" : "1 1 78px") : 1, minWidth: 0 }}>
                               {!((cfg.colunas || 1) > 1 && p.opcoes.length === 1 && o.label === p.nome) && <div style={{ fontSize: (cfg.colunas || 1) > 1 ? 11 : 13, fontWeight: 600, lineHeight: (cfg.colunas || 1) > 1 ? 1.3 : undefined }}>{o.label}</div>}
-                              <div style={(cfg.colunas || 1) > 1 && p.opcoes.length === 1 ? { fontFamily: mono, fontSize: 13, fontWeight: 700, color: "var(--verde)", letterSpacing: "0.5px" } : { fontFamily: mono, fontSize: 11, color: "var(--sm-t45, rgba(245,240,232,.45))", marginTop: 2 }}>{fmtReais(o.preco)}</div>
+                              {!(cfg.precoDestaque && p.opcoes.length === 1) && <div style={(cfg.colunas || 1) > 1 && p.opcoes.length === 1 ? { fontFamily: mono, fontSize: 13, fontWeight: 700, color: "var(--verde)", letterSpacing: "0.5px" } : { fontFamily: mono, fontSize: 11, color: "var(--sm-t45, rgba(245,240,232,.45))", marginTop: 2 }}>{fmtReais(o.preco)}</div>}
                               {o.maxTotal != null && <div style={{ fontFamily: mono, fontSize: 10, marginTop: 3, color: resta === 0 ? (o.prereserva ? "#FF9F40" : "#ff6b6b") : "var(--sm-t45, rgba(245,240,232,.45))" }}>{resta === 0 ? (o.prereserva ? "ESTOQUE ESGOTADO · PRÉ-RESERVA" : "ESGOTADO") : `restam ${resta} de ${o.maxTotal}`}</div>}
                               {travada(o) && <div><span style={estiloTrava}>{o.trava}</span></div>}
                               {preDe(o, q) > 0 && <div style={{ fontFamily: mono, fontSize: 10, marginTop: 3, color: "#FF9F40" }}>{preDe(o, q)} un em pré-reserva: só vale se sobrar estoque, não é cobrada agora</div>}
@@ -818,7 +974,7 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
             {erro && <div style={{ color: "var(--sm-erro, #ff6b6b)", fontFamily: mono, fontSize: 11, marginBottom: 16 }}>{erro}{pagamento === "cartao" && cfg.cartaoComprovante && <div style={{ marginTop: 10 }}>{botaoLinkErro}</div>}</div>}
             <button type="submit" disabled={status === "enviando" || !qtdTotal || cfg.bloqueado || aindaNaoAbriu}
               style={{ width: "100%", padding: "14px 0", borderRadius: 10, background: qtdTotal && !cfg.bloqueado && !aindaNaoAbriu ? "var(--laranja)" : "var(--sm-t10, rgba(245,240,232,.1))", color: qtdTotal && !cfg.bloqueado && !aindaNaoAbriu ? "#fff" : "var(--sm-t30, rgba(245,240,232,.3))", fontFamily: mono, fontSize: 13, fontWeight: 700, border: "none", cursor: qtdTotal && !cfg.bloqueado && !aindaNaoAbriu ? "pointer" : "not-allowed", letterSpacing: "1px" }}>
-              {cfg.bloqueado ? "AINDA NÃO DISPONÍVEL" : aindaNaoAbriu ? `ABRE ÀS ${cfg.abreEmRotulo || "—"} · ${contagem}` : status === "enviando" ? "ENVIANDO..." : "CONFIRMAR PEDIDO →"}
+              {cfg.bloqueado ? (cfg.rotuloBloqueado || "AINDA NÃO DISPONÍVEL") : aindaNaoAbriu ? `ABRE ÀS ${cfg.abreEmRotulo || "—"} · ${contagem}` : status === "enviando" ? "ENVIANDO..." : "CONFIRMAR PEDIDO →"}
             </button>
           </form>
         )}
