@@ -1,7 +1,6 @@
 -- Pedidos do formulário KNOW · LEE KNOW SPECIAL SOLO ALBUM (/know) — pré-venda da FANS shop (Stray Kids).
--- Pagamento: pagar agora (PIX ou cartão, com comprovante) ou pagar depois. PROVISÓRIO: pedidos até 11/01/2027 23h59 (Brasília), pagamento até 12/01/2027.
--- ATENÇÃO: os preços estão "EM BREVE" (null no catálogo): enquanto não houver preço, o servidor RECUSA qualquer pedido (item_sem_preco).
--- Quando a dona passar os valores, troque cada null pelo preço final em reais (o mesmo da tela) e confirme a data de fechamento. Não rode em produção antes disso.
+-- Pagamento: pagar agora (PIX ou cartão, com comprovante) ou pagar depois. Pedidos de 23/12/2026 a 17/01/2027 às 23h59 (Brasília), pagamento até 17/01/2027.
+-- Preços finais em reais (os da dona, 23/12), os mesmos da tela. ATENÇÃO: o preço do SET (R$ 110) é PROVISÓRIO até a dona confirmar. Preço null = EM BREVE: o servidor RECUSA o item (item_sem_preco).
 -- Rode UMA vez no SQL Editor do Supabase ANTES de o formulário ser publicado.
 -- Tudo em uma transação: se qualquer conferência falhar, aparece "Nada foi alterado." e nada muda.
 --
@@ -57,16 +56,16 @@ create policy le_proprios_por_email on public.pedidos_know for select to authent
 create function public.pedidos_know_confere() returns trigger language plpgsql set search_path = '' as $fn$
 declare
   c_catalogo constant jsonb := $cat${
-      "know-set": {"produto":"[SET] KNOW · YOU VER. + NOTHING VER.","opcao":"SET com as 2 versões","preco":null},
-      "know-you": {"produto":"KNOW · YOU VER. / NOTHING VER.","opcao":"YOU VER.","preco":null},
-      "know-nothing": {"produto":"KNOW · YOU VER. / NOTHING VER.","opcao":"NOTHING VER.","preco":null},
-      "know-lofi": {"produto":"KNOW · LO-FI VER.","opcao":"Unidade","preco":null},
-      "know-love-fight": {"produto":"KNOW · LOVE FIGHT VER.","opcao":"Unidade","preco":null},
-      "know-playback": {"produto":"KNOW · PLAYBACK VER. (Limited Edition)","opcao":"Unidade","preco":null}
+      "know-set": {"produto":"[SET] KNOW · YOU VER. + NOTHING VER.","opcao":"SET com as 2 versões","preco":110},
+      "know-you": {"produto":"KNOW · YOU VER. / NOTHING VER.","opcao":"YOU VER.","preco":55},
+      "know-nothing": {"produto":"KNOW · YOU VER. / NOTHING VER.","opcao":"NOTHING VER.","preco":55},
+      "know-lofi": {"produto":"KNOW · LO-FI VER.","opcao":"Unidade","preco":20},
+      "know-love-fight": {"produto":"KNOW · LOVE FIGHT VER.","opcao":"Unidade","preco":90},
+      "know-playback": {"produto":"KNOW · PLAYBACK VER. (Limited Edition)","opcao":"Unidade","preco":145}
   }$cat$;
   i jsonb; p jsonb; v_id text; v_q integer; v_vistos text[] := '{}'; v_itens jsonb := '[]'::jsonb; v_total numeric := 0; v_qtd integer := 0;
 begin
-  if not coalesce(public.is_admin(), false) and now() >= timestamptz '2027-01-12 00:00:00-03' then raise exception 'pedidos_encerrados'; end if;
+  if not coalesce(public.is_admin(), false) and now() >= timestamptz '2027-01-18 00:00:00-03' then raise exception 'pedidos_encerrados'; end if;
   if new.itens is null or jsonb_typeof(new.itens) <> 'array' or jsonb_array_length(new.itens) not between 1 and 6 then raise exception 'itens_invalidos'; end if;
   for i in select value from jsonb_array_elements(new.itens) loop
     v_id := i ->> 'id'; p := c_catalogo -> v_id;

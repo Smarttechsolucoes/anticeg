@@ -8,9 +8,10 @@ import { KNOW_PRODUTOS, KNOW_CFG } from "../../src/knowDados.js";
 
 const SQL = readFileSync(new URL("../../supabase/sql/pedidos_know.sql", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const T = "pedidos_know";
-// o catálogo do SQL está com os preços EM BREVE (null): para exercitar o caminho normal os testes põem preços FICTÍCIOS nele e na "tela"
-const TESTE = { "know-set": 120, "know-you": 65, "know-nothing": 65, "know-lofi": 45, "know-love-fight": 95, "know-playback": 140 };
-const SQL_PRECOS = Object.entries(TESTE).reduce((t, [id, v]) => t.replace(new RegExp(`("${id}": \\{[^}]*"preco":)null`), `$1${v}`), SQL);
+// o catálogo do SQL tem os preços finais da dona (os mesmos da tela); a cópia SQL_NULOS tem todos EM BREVE (null) só para provar que o servidor recusa
+const TESTE = Object.fromEntries(KNOW_PRODUTOS.flatMap(p => p.opcoes.map(o => [o.id, o.preco])));
+const SQL_PRECOS = SQL;
+const SQL_NULOS = SQL.replace(/("preco":)\d+/g, "$1null");
 let falhas = 0;
 const ok = (c, m) => { console.log((c ? "OK    " : "FALHOU ") + m); if (!c) falhas++; };
 const erroDe = async fn => { try { await fn(); return null; } catch (e) { return String(e.message || e); } };
@@ -49,18 +50,19 @@ const pedir = async (db, itens, extra = {}, quem = ana) => {
 };
 
 // prazo: o SQL usa a hora do banco; para testar "depois do prazo" basta um segundo banco com a data trocada para o passado
-const PRAZO = "2027-01-12 00:00:00-03";
-ok(SQL.includes(`timestamptz '${PRAZO}'`), "o SQL fecha em 12/01/2027 00:00 (depois de 11/01 às 23h59)");
-ok(KNOW_CFG.deadline.getTime() === Date.parse("2027-01-12T00:00:00-03:00"), "e a tela fecha no mesmo instante");
+const PRAZO = "2027-01-18 00:00:00-03";
+ok(SQL.includes(`timestamptz '${PRAZO}'`), "o SQL fecha em 18/01/2027 00:00 (depois de 17/01 às 23h59)");
+ok(KNOW_CFG.deadline.getTime() === Date.parse("2027-01-18T00:00:00-03:00"), "e a tela fecha no mesmo instante");
 
-ok(SQL.includes('"preco":null') && !/"preco":\d/.test(SQL), "o SQL de verdade está com os 6 preços EM BREVE (null), sem número nenhum");
-ok(!/"preco":null/.test(SQL_PRECOS) && /"know-set": \{[^}]*"preco":120/.test(SQL_PRECOS), "e a cópia de teste recebeu preços fictícios nos 6 itens");
+ok(!/"preco":null/.test(SQL) && Object.keys(TESTE).length === 6, "o SQL de verdade não tem preço null (os 6 têm valor)");
+ok(Object.entries(TESTE).every(([id, v]) => new RegExp(`"${id}": \\{[^}]*"preco":${v}\\}`).test(SQL)), "e cada preço do SQL é igual ao da tela (6 opções)");
+ok(/"preco":/.test(SQL_NULOS) && !/"preco":\d/.test(SQL_NULOS), "cópia de teste com os 6 preços EM BREVE (null)");
 
 // ── 0) preço EM BREVE: o servidor recusa qualquer pedido ──
 {
   const db = new PGlite();
   await db.exec(PREPARO);
-  await db.exec(SQL);
+  await db.exec(SQL_NULOS);
   ok((await pedir(db, [{ id: "know-lofi", qtd: 1 }])).r.ok === false, "sem preço definido: a função recusa o pedido de qualquer álbum");
   const direto = await erroDe(() => como(db, "authenticated", adm, `insert into public.${T} (nome, email, itens) values ('Adm','adm@exemplo.com','[{"id":"know-set","qtd":1}]')`));
   ok(/item_sem_preco/.test(direto || ""), "e o gatilho recusa pelo motivo certo (item_sem_preco), até para a administradora");
@@ -114,7 +116,7 @@ ok(!/"preco":null/.test(SQL_PRECOS) && /"know-set": \{[^}]*"preco":120/.test(SQL
 {
   const db = new PGlite();
   await db.exec(PREPARO);
-  await db.exec(SQL_PRECOS.replace('"opcao":"Unidade","preco":140}', '"opcao":"Unidade","preco":140,"esgotado":true}'));
+  await db.exec(SQL_PRECOS.replace(`"opcao":"Unidade","preco":${TESTE["know-playback"]}}`, `"opcao":"Unidade","preco":${TESTE["know-playback"]},"esgotado":true}`));
   ok((await pedir(db, [{ id: "know-playback", qtd: 1 }])).r.ok === false, "item marcado esgotado: o servidor recusa o pedido");
   ok((await pedir(db, [{ id: "know-lofi", qtd: 1 }, { id: "know-playback", qtd: 1 }])).r.ok === false, "esgotado escondido no meio de um pedido válido também é recusado (nada é gravado)");
   const direto = await erroDe(() => como(db, "authenticated", adm, `insert into public.${T} (nome, email, itens) values ('Adm','adm@exemplo.com','[{"id":"know-playback","qtd":1}]')`));
