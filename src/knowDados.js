@@ -13,9 +13,9 @@ export const KNOW_PENDENCIAS = [
 // ORDEM PARA ABRIR OS PEDIDOS: 1) a dona roda supabase/sql/pedidos_know.sql (com os mesmos preços) no Supabase; 2) só então publicar com os preços preenchidos aqui
 // (sem a tabela, o histórico "Meus forms" e o painel admin não funcionam; por isso eles só aparecem sem o EM BREVE).
 // o preço é por OPÇÃO (id da opção); o YOU/NOTHING tem 2 opções (YOU VER. e NOTHING VER.), com o mesmo preço
-// preço final em reais (os da dona, 23/12); null = "EM BREVE" (a página só informa, o botão de pedido fica desligado e o servidor recusa pedidos)
+// preço final em reais (os da dona, 23/12, 2ª lista); null = "EM BREVE" (a página só informa, o botão de pedido fica desligado e o servidor recusa pedidos)
 // ATENÇÃO: esta linha precisa ficar numa linha só, sem chaves dentro (o teste de navegador troca os valores para exercitar o carrinho)
-const PRECO = { "know-set": 110, "know-you": 55, "know-nothing": 55, "know-lofi": 20, "know-love-fight": 90, "know-playback": 145 };
+const PRECO = { "know-set": 110, "know-you": 55, "know-nothing": 55, "know-lofi": 25, "know-love-fight": 110, "know-playback": 165 };
 
 const FICHA_YOU = { rotulo: "FICHA · YOU VER.", foto: "ficha-you.jpg" };
 const FICHA_NOTHING = { rotulo: "FICHA · NOTHING VER.", foto: "ficha-nothing.jpg" };

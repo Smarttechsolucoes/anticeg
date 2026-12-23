@@ -32,7 +32,7 @@ test("YOU/NOTHING: a pessoa escolhe a versão (nada de versão aleatória no car
 
 test("preços finais em R$ (os da dona em 23/12) e pedidos abertos de 23/12 a 17/01", () => {
   const preco = Object.fromEntries(P.flatMap(p => p.opcoes.map(o => [o.id, o.preco])));
-  assert.deepEqual(preco, { "know-set": 110, "know-you": 55, "know-nothing": 55, "know-lofi": 20, "know-love-fight": 90, "know-playback": 145 });   // o SET (110) é PROVISÓRIO: ver KNOW_PENDENCIAS
+  assert.deepEqual(preco, { "know-set": 110, "know-you": 55, "know-nothing": 55, "know-lofi": 25, "know-love-fight": 110, "know-playback": 165 });   // o SET (110) é PROVISÓRIO: ver KNOW_PENDENCIAS
   assert.equal(EM_BREVE, false); assert.equal(CFG.bloqueado, false);
   assert.equal(CFG.deadline.getTime(), Date.parse("2027-01-18T00:00:00-03:00"), "fecha às 00h de 18/01 = depois de 17/01 às 23h59");
   assert.equal(CFG.pedidosAte, "17/01 às 23h59"); assert.equal(CFG.pagarAte, "17 de janeiro");

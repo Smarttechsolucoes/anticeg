@@ -59,9 +59,9 @@ declare
       "know-set": {"produto":"[SET] KNOW · YOU VER. + NOTHING VER.","opcao":"SET com as 2 versões","preco":110},
       "know-you": {"produto":"KNOW · YOU VER. / NOTHING VER.","opcao":"YOU VER.","preco":55},
       "know-nothing": {"produto":"KNOW · YOU VER. / NOTHING VER.","opcao":"NOTHING VER.","preco":55},
-      "know-lofi": {"produto":"KNOW · LO-FI VER.","opcao":"Unidade","preco":20},
-      "know-love-fight": {"produto":"KNOW · LOVE FIGHT VER.","opcao":"Unidade","preco":90},
-      "know-playback": {"produto":"KNOW · PLAYBACK VER. (Limited Edition)","opcao":"Unidade","preco":145}
+      "know-lofi": {"produto":"KNOW · LO-FI VER.","opcao":"Unidade","preco":25},
+      "know-love-fight": {"produto":"KNOW · LOVE FIGHT VER.","opcao":"Unidade","preco":110},
+      "know-playback": {"produto":"KNOW · PLAYBACK VER. (Limited Edition)","opcao":"Unidade","preco":165}
   }$cat$;
   i jsonb; p jsonb; v_id text; v_q integer; v_vistos text[] := '{}'; v_itens jsonb := '[]'::jsonb; v_total numeric := 0; v_qtd integer := 0;
 begin
