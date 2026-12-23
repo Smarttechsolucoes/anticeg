@@ -75,8 +75,10 @@ const PROIBIDO = /US\$|USD|dólar|cotação|margem|app\.fans|\bDAS\b/i;
   await page.getByText("AVISOS IMPORTANTES").waitFor({ timeout: 30000 }).catch(() => {});
   let t = await corpo(page);
   ok(await page.locator("img[alt='KNOW']").isVisible() && /PEDIDOS ATÉ 17\/01 às 23h59/i.test(t) && /LEE KNOW SPECIAL SOLO ALBUM/.test(t), "topo: logo KNOW, nome do álbum e prazo");
-  for (const [re, nome] of [[/de 23 de dezembro a 17 de janeiro \(até 23h59/, "pedidos de 23/12 a 17/01"], [/sem POB de loja, lacrados e completos/, "sem POB de loja, lacrados e completos"], [/após 19\/01\/2027/, "envio da loja"], [/data de envio internacional será informada dentro do grupo da CEG/, "data de envio no grupo da CEG"], [/15 dias úteis ou mais/, "15 dias úteis"], [/provisórias/, "artes provisórias"],
-    [/tracklist/i, "tracklist"], [/reprint/, "reprint"], [/mesma probabilidade/, "itens aleatórios"], [/composição pode mudar/, "composição"], [/frete \+ taxa da Receita Federal.*serão cobrados depois/, "frete + taxa da Receita Federal"]]) ok(re.test(t), `informação geral: ${nome}`);
+  for (const [re, nome] of [[/de 23 de dezembro a 17 de janeiro \(até 23h59/, "pedidos de 23/12 a 17/01"], [/Álbuns sem POB de loja\.\s*☆\s*Todos são lacrados e completos\./, "sem POB de loja e lacrados e completos (2 avisos)"],
+    [/frete \+ taxa da Receita Federal.*serão cobrados depois/, "frete + taxa da Receita Federal"]]) ok(re.test(t), `informação geral: ${nome}`);
+  const avisos = t.slice(t.indexOf("AVISOS IMPORTANTES"), t.indexOf("Dados do seu cadastro"));
+  ok(!/após 19\/01|15 dias úteis|data de envio internacional|provisórias|tracklist|Estoque limitado|reprint|mesma probabilidade|composição pode mudar/i.test(avisos), "avisos que a dona mandou tirar não aparecem mais");
   ok(await page.getByTestId("preco-topo").count() === 5 && await page.getByTestId("botao-detalhes").count() === 5, "5 cards, cada um com preço e o botão de itens e ficha");
   // os álbuns ficam lado a lado (2 por linha), não em lista
   const caixa = async id => cardDe(page, id).boundingBox();

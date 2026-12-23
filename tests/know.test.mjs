@@ -39,8 +39,9 @@ test("preços finais em R$ (os da dona em 23/12) e pedidos abertos de 23/12 a 17
   assert.match(CFG.textoDepois, /até \*\*17 de janeiro\*\*/); assert.match(CFG.sucessoDepois, /até 17 de janeiro/);
   const t = CFG.avisos.join(" ");
   assert.match(t, /23 de dezembro a 17 de janeiro/); assert.match(t, /depois\*\*, até \*\*17 de janeiro/);
-  assert.match(t, /sem POB de loja\*\*, \*\*lacrados e completos/);
-  assert.match(t, /data de envio internacional\*\* será informada \*\*dentro do grupo da CEG/);
+  assert.match(t, /Álbuns \*\*sem POB de loja\*\*\./);
+  assert.match(t, /Todos são \*\*lacrados e completos\*\*\./);
+  assert.doesNotMatch(t, /lacrados e completos\*\*\.\s*$|POB de loja\*\*, \*\*lacrados/, "sem POB e lacrados/completos são 2 avisos separados");
   assert.match(t, /frete \+ taxa da Receita Federal\*\*.*cobrados depois/);
   assert.doesNotMatch(t + CFG.textoDepois + CFG.sucessoDepois, /11 de janeiro|12 de janeiro|11\/01|12\/01/);
 });
@@ -89,9 +90,10 @@ test("avisos obrigatórios por produto estão no card, antes de pedir", () => {
   assert.match(P[0].avisos.join(" "), /2 versões/);
 });
 
-test("informações gerais da página (datas da loja, envio, artes provisórias, reprint, probabilidade, mudanças)", () => {
+test("informações gerais da página: datas, sem POB, lacrados e completos, frete + taxa; os avisos que a dona mandou tirar (23/12) não voltam", () => {
   const t = CFG.avisos.join(" ");
-  for (const re of [EM_BREVE ? /23\/12\/2026 a 18\/01\/2027/ : /23 de dezembro a 17 de janeiro/, /após 19\/01\/2027/, /15 dias úteis ou mais/, /provisórias/, /tracklist/i, /Estoque \*\*limitado/, /reprint\*\*, sem os itens iniciais/, /mesma probabilidade/, /composição pode mudar/]) assert.match(t, re);
+  for (const re of [EM_BREVE ? /23\/12\/2026 a 18\/01\/2027/ : /23 de dezembro a 17 de janeiro/, /sem POB de loja/, /lacrados e completos/]) assert.match(t, re);
+  assert.doesNotMatch(t, /após 19\/01\/2027|15 dias úteis|data de envio internacional|provisórias|tracklist|Estoque|reprint|mesma probabilidade|composição pode mudar/i);
 });
 
 test("o comparativo tem uma coluna por produto, na mesma ordem, e todas as linhas completas", () => {

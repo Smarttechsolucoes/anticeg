@@ -169,11 +169,8 @@ export const KNOW_CFG = {
       ? ["Os **preços e a abertura dos pedidos** aqui no site saem **em breve**. Avisamos nos grupos quando abrir.", "Pré-venda na loja de **23/12/2026 a 18/01/2027**."]
       : ["Pedidos abertos de **23 de dezembro a 17 de janeiro** (até **23h59**, horário de Brasília).",
          "Pagamento **agora** (PIX ou cartão, com comprovante) ou **depois**, até **17 de janeiro**."]),
-    "Álbuns **sem POB de loja**, **lacrados e completos**.",
-    "A loja começa a enviar **após 19/01/2027**. Itens de pré-venda podem levar **15 dias úteis ou mais** para sair. A **data de envio internacional** será informada **dentro do grupo da CEG**.",
-    "As artes são **provisórias**: as fotos com “?” serão reveladas depois. A tracklist ainda não foi divulgada.",
-    "Estoque **limitado**: pode esgotar antes do fim da pré-venda. Se a 1ª edição acabar, o álbum pode vir como **reprint**, sem os itens iniciais.",
-    "Itens aleatórios têm a **mesma probabilidade**. A composição pode mudar sem aviso, conforme a produção.",
+    "Álbuns **sem POB de loja**.",
+    "Todos são **lacrados e completos**.",
     ...(EM_BREVE ? [] : ["Será adicionado **frete + taxa da Receita Federal**: eles não estão incluídos no valor dos álbuns e serão cobrados depois."]),
   ],
 };
