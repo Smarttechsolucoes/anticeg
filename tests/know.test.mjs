@@ -1,6 +1,6 @@
 // Catálogo e configuração do formulário KNOW (src/knowDados.js). Uso: node --test tests/know.test.mjs
-// Enquanto os preços estiverem EM BREVE (null), a página só informa e nenhum pedido abre. Assim que algum preço for definido, o último teste
-// ("pronto para abrir pedidos") FALHA DE PROPÓSITO se ainda houver decisão pendente da dona em KNOW_PENDENCIAS.
+// Preços finais da dona (23/12): a página abre pedidos de 23/12 a 17/01. Se algum preço voltar a null, a página volta ao EM BREVE (só informa, nenhum pedido abre).
+// O último teste ("pronto para abrir pedidos") FALHA DE PROPÓSITO se ainda houver decisão pendente da dona em KNOW_PENDENCIAS (hoje nenhuma).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -28,6 +28,21 @@ test("YOU/NOTHING: a pessoa escolhe a versão (nada de versão aleatória no car
   assert.equal(P[1].botao, "ESCOLHER A VERSÃO →");
   assert.doesNotMatch(JSON.stringify([P[1].etiqueta, P[1].alertas, P[1].avisos, CFG.confirmacao, COMP.linhas.find(l => l.rotulo === "Versão")]), /versão aleatória|aleatória \(YOU/i);
   assert.match(COMP.linhas.find(l => l.rotulo === "Versão").valores[1], /escolhe/i);
+});
+
+test("preços finais em R$ (os da dona em 23/12) e pedidos abertos de 23/12 a 17/01", () => {
+  const preco = Object.fromEntries(P.flatMap(p => p.opcoes.map(o => [o.id, o.preco])));
+  assert.deepEqual(preco, { "know-set": 110, "know-you": 55, "know-nothing": 55, "know-lofi": 25, "know-love-fight": 110, "know-playback": 165 });
+  assert.equal(EM_BREVE, false); assert.equal(CFG.bloqueado, false);
+  assert.equal(CFG.deadline.getTime(), Date.parse("2027-01-18T00:00:00-03:00"), "fecha às 00h de 18/01 = depois de 17/01 às 23h59");
+  assert.equal(CFG.pedidosAte, "17/01 às 23h59"); assert.equal(CFG.pagarAte, "17 de janeiro");
+  assert.match(CFG.textoDepois, /até \*\*17 de janeiro\*\*/); assert.match(CFG.sucessoDepois, /até 17 de janeiro/);
+  const t = CFG.avisos.join(" ");
+  assert.match(t, /23 de dezembro a 17 de janeiro/); assert.match(t, /depois\*\*, até \*\*17 de janeiro/);
+  assert.match(t, /sem POB de loja\*\*, \*\*lacrados e completos/);
+  assert.match(t, /data de envio internacional\*\* será informada \*\*dentro do grupo da CEG/);
+  assert.match(t, /frete \+ taxa da Receita Federal\*\*.*cobrados depois/);
+  assert.doesNotMatch(t + CFG.textoDepois + CFG.sucessoDepois, /11 de janeiro|12 de janeiro|11\/01|12\/01/);
 });
 
 test("EM BREVE: a página só informa (pedido bloqueado, sem prazo nem pagamento na tela e sem dado inventado)", () => {
@@ -76,7 +91,7 @@ test("avisos obrigatórios por produto estão no card, antes de pedir", () => {
 
 test("informações gerais da página (datas da loja, envio, artes provisórias, reprint, probabilidade, mudanças)", () => {
   const t = CFG.avisos.join(" ");
-  for (const re of [/23\/12\/2026 a 18\/01\/2027/, /após 19\/01\/2027/, /15 dias úteis ou mais/, /provisórias/, /tracklist/i, /Estoque \*\*limitado/, /reprint\*\*, sem os itens iniciais/, /mesma probabilidade/, /composição pode mudar/]) assert.match(t, re);
+  for (const re of [EM_BREVE ? /23\/12\/2026 a 18\/01\/2027/ : /23 de dezembro a 17 de janeiro/, /após 19\/01\/2027/, /15 dias úteis ou mais/, /provisórias/, /tracklist/i, /Estoque \*\*limitado/, /reprint\*\*, sem os itens iniciais/, /mesma probabilidade/, /composição pode mudar/]) assert.match(t, re);
 });
 
 test("o comparativo tem uma coluna por produto, na mesma ordem, e todas as linhas completas", () => {

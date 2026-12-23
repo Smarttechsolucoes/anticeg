@@ -5,24 +5,15 @@
 export const KNOW_CAMINHO = "/know";
 export const fotoKnow = arq => `/know/${encodeURIComponent(arq)}`;
 
-export const KNOW_PENDENCIAS = [
-  "preços finais em R$ (hoje a página mostra EM BREVE: falta a conta final, com os parâmetros da dona)",
-  "endereço da página (provisório: /know)",
-  "data e hora de fechamento dos pedidos (provisória)",
-  "forma e prazo de pagamento (provisório: agora ou depois, como os outros forms)",
-  "frete internacional e taxas: incluso ou cobrado depois (provisório: cobrado depois)",
-  "limite por joiner (hoje só vale o padrão de 1 a 20 por item)",
-  "destino do photocard inédito da FANS shop (o texto sobre esse brinde ainda não está na página)",
-  "PLAYBACK: confirmar que a loja voltou a vender (a página o trata como álbum normal; o briefing de 23/12 dizia esgotado)",
-];
+export const KNOW_PENDENCIAS = [];   // nenhuma: preços (SET R$ 110 confirmado pela dona em 23/12), prazos e avisos definidos
 
 // ── produtos ─────────────────────────────────────────────────────────────────
 // ORDEM PARA ABRIR OS PEDIDOS: 1) a dona roda supabase/sql/pedidos_know.sql (com os mesmos preços) no Supabase; 2) só então publicar com os preços preenchidos aqui
 // (sem a tabela, o histórico "Meus forms" e o painel admin não funcionam; por isso eles só aparecem sem o EM BREVE).
 // o preço é por OPÇÃO (id da opção); o YOU/NOTHING tem 2 opções (YOU VER. e NOTHING VER.), com o mesmo preço
-// preço final em reais; null = "EM BREVE" (a página só informa, o botão de pedido fica desligado e o servidor recusa pedidos)
+// preço final em reais (os da dona, 23/12, 2ª lista); null = "EM BREVE" (a página só informa, o botão de pedido fica desligado e o servidor recusa pedidos)
 // ATENÇÃO: esta linha precisa ficar numa linha só, sem chaves dentro (o teste de navegador troca os valores para exercitar o carrinho)
-const PRECO = { "know-set": null, "know-you": null, "know-nothing": null, "know-lofi": null, "know-love-fight": null, "know-playback": null };
+const PRECO = { "know-set": 110, "know-you": 55, "know-nothing": 55, "know-lofi": 25, "know-love-fight": 110, "know-playback": 165 };
 
 const FICHA_YOU = { rotulo: "FICHA · YOU VER.", foto: "ficha-you.jpg" };
 const FICHA_NOTHING = { rotulo: "FICHA · NOTHING VER.", foto: "ficha-nothing.jpg" };
@@ -151,13 +142,13 @@ const PADRAO = encodeURIComponent(
 
 export const KNOW_CFG = {
   tabela: "pedidos_know", pasta: "know", produto: "KNOW · LEE KNOW SPECIAL SOLO ALBUM",
-  grupoWhatsapp: "https://chat.whatsapp.com/FqcEhq1039j3ZH0YntnCHD",   // PROVISÓRIO: grupo geral até a dona passar o do KNOW
+  grupoWhatsapp: "https://chat.whatsapp.com/FqcEhq1039j3ZH0YntnCHD",   // grupo geral da CEG (a dona disse que a data de envio sai "dentro do grupo da CEG")
   capa: "know-logo.jpg", capaMistura: true,
   titulo: "KNOW", selo: "ANTI CEGS × PRÉ-VENDA",
   sub: "LEE KNOW SPECIAL SOLO ALBUM · Stray Kids · lançamento 19/01/2027",
   tema: { escuro: true, preco: "#e9ecf1", aviso: "#15161a", fundo: `radial-gradient(ellipse 90% 38% at 50% 0%, rgba(196,18,28,.30), rgba(196,18,28,0) 70%), url("data:image/svg+xml,${PADRAO}"), #050506` },
-  // PROVISÓRIO: pedidos até 11/01 às 23h59 (a loja fecha em 18/01); quem escolher pagar depois tem até 12/01. Só aparecem na tela quando houver preço.
-  deadline: new Date("2027-01-12T00:00:00-03:00"), ...(EM_BREVE ? {} : { pedidosAte: "11/01 às 23h59" }), pagarAte: "12 de janeiro",
+  // pedidos abertos de 23/12 a 17/01 (até 23h59) e pagamento (agora ou depois) até 17/01, como a dona definiu em 23/12. Só aparecem na tela quando houver preço.
+  deadline: new Date("2027-01-18T00:00:00-03:00"), ...(EM_BREVE ? {} : { pedidosAte: "17/01 às 23h59" }), pagarAte: "17 de janeiro",
   bloqueado: EM_BREVE, rotuloBloqueado: "PEDIDOS ABREM EM BREVE",
   fechaNoClique: true,
   cabecalho: true,
@@ -170,18 +161,19 @@ export const KNOW_CFG = {
   resumoNoSucesso: true,
   pagamentoAgora: true,
   cartaoComprovante: true,
-  textoDepois: "Seu pedido será registrado sem pagamento agora. O prazo de pagamento é até **12 de janeiro**.",
-  sucessoDepois: "Avisaremos como pagar. O pagamento precisa ser feito até 12 de janeiro.",
+  textoDepois: "Seu pedido será registrado sem pagamento agora. O prazo de pagamento é até **17 de janeiro**.",
+  sucessoDepois: "Avisaremos como pagar. O pagamento precisa ser feito até 17 de janeiro.",
   confirmacao: "Estou ciente: o LOVE FIGHT não vem CD, os itens aleatórios (como os photocards) não têm escolha e a composição pode mudar conforme a produção.",
   avisos: [
     ...(EM_BREVE
       ? ["Os **preços e a abertura dos pedidos** aqui no site saem **em breve**. Avisamos nos grupos quando abrir.", "Pré-venda na loja de **23/12/2026 a 18/01/2027**."]
-      : ["Pré-venda na loja de **23/12/2026 a 18/01/2027**. Aqui os pedidos fecham antes: **até 11 de janeiro às 23h59** (horário de Brasília).",
-         "Pagamento **agora** (PIX ou cartão, com comprovante) ou **depois**, até **12 de janeiro**."]),
-    "A loja começa a enviar **após 19/01/2027**. Itens de pré-venda podem levar **15 dias úteis ou mais** para sair.",
+      : ["Pedidos abertos de **23 de dezembro a 17 de janeiro** (até **23h59**, horário de Brasília).",
+         "Pagamento **agora** (PIX ou cartão, com comprovante) ou **depois**, até **17 de janeiro**."]),
+    "Álbuns **sem POB de loja**, **lacrados e completos**.",
+    "A loja começa a enviar **após 19/01/2027**. Itens de pré-venda podem levar **15 dias úteis ou mais** para sair. A **data de envio internacional** será informada **dentro do grupo da CEG**.",
     "As artes são **provisórias**: as fotos com “?” serão reveladas depois. A tracklist ainda não foi divulgada.",
     "Estoque **limitado**: pode esgotar antes do fim da pré-venda. Se a 1ª edição acabar, o álbum pode vir como **reprint**, sem os itens iniciais.",
     "Itens aleatórios têm a **mesma probabilidade**. A composição pode mudar sem aviso, conforme a produção.",
-    ...(EM_BREVE ? [] : ["Frete internacional, taxa da Receita Federal e frete nacional não estão incluídos e serão cobrados depois."]),
+    ...(EM_BREVE ? [] : ["Será adicionado **frete + taxa da Receita Federal**: eles não estão incluídos no valor dos álbuns e serão cobrados depois."]),
   ],
 };
