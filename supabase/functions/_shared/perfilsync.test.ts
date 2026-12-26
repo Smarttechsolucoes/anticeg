@@ -67,11 +67,24 @@ test("tarefa de cadastro: envia o ESTADO atual com a versão da tarefa e só os 
   assert.deepEqual(m.chamadas[0], { acao: "atualizar_cadastro", token: SEGREDO, id_site: 239, twitter: "@ana", nome: "Ana Souza", email: "ana@exemplo.com", versao: 7, campos: ["nome"] });
   assert.deepEqual(m.marcas4, [[1, true, null, false]]);
 });
-test("falha DEFINITIVA da planilha (linha não encontrada/ambígua) é marcada como definitiva e NÃO conta para 'planilha fora do ar'", async () => {
-  const m = montarCadastro([1, 2, 3, 4, 5].map(i => itemTarefa(i, i)), () => ({ status: 200, json: { erro: "Linha não encontrada", definitivo: true, motivo: "linha_nao_encontrada" } }));
+test("falha DEFINITIVA da planilha (linha ambígua, ID de outro cadastro...) é marcada como definitiva e NÃO conta para 'planilha fora do ar'", async () => {
+  const m = montarCadastro([1, 2, 3, 4, 5].map(i => itemTarefa(i, i)), () => ({ status: 200, json: { erro: "Mais de uma linha com este @", definitivo: true, motivo: "linha_ambigua" } }));
   const r = await processarFila(m.deps);
   assert.equal(r.lidos, 5); assert.equal(r.falharam, 5); assert.equal(r.parou, false, "não para: o problema é de cada cadastro, não da planilha");
-  assert.ok(m.marcas4.every(x => x[1] === false && x[3] === true && String(x[2]).startsWith("linha_nao_encontrada:")));
+  assert.ok(m.marcas4.every(x => x[1] === false && x[3] === true && String(x[2]).startsWith("linha_ambigua:")));
+});
+test("'linha não encontrada' NÃO é definitiva: volta para a fila (a linha pode ser criada depois), com o motivo na mensagem, e não conta para 'planilha fora do ar'", async () => {
+  const m = montarCadastro([1, 2, 3, 4, 5].map(i => itemTarefa(i, i)), () => ({ status: 200, json: { erro: "Nenhuma linha em Dados com este @", definitivo: true, motivo: "linha_nao_encontrada" } }));
+  const r = await processarFila(m.deps);
+  assert.equal(r.lidos, 5); assert.equal(r.falharam, 5); assert.equal(r.parou, false, "o problema é de cada cadastro, não da planilha");
+  assert.ok(m.marcas4.every(x => x[1] === false && x[3] === false && String(x[2]).startsWith("linha_nao_encontrada: ")), "definitivo=false e o motivo no começo, para o banco esperar mais");
+});
+test("quando a linha passa a existir, a mesma tarefa é enviada e marcada como enviada (a linha nasce depois da tarefa)", async () => {
+  let linhaExiste = false;
+  const m = montarCadastro([itemTarefa(1, 1)], () => linhaExiste ? { status: 200, json: { ok: true } } : { status: 200, json: { erro: "Nenhuma linha em Dados com este @", definitivo: true, motivo: "linha_nao_encontrada" } });
+  await processarFila(m.deps); assert.deepEqual(m.marcas4[0].slice(0, 2), [1, false]);
+  linhaExiste = true; await processarFila(m.deps);
+  assert.deepEqual(m.marcas4[1], [1, true, null, false]);
 });
 test("falha TRANSITÓRIA (planilha ocupada, HTTP 500, resposta ilegível) NÃO é definitiva e, repetida, para o lote", async () => {
   const m = montarCadastro([1, 2, 3, 4, 5].map(i => itemTarefa(i, i)), () => ({ status: 200, json: { erro: "A planilha está ocupada", ocupado: true } }));
