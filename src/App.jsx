@@ -1,4 +1,5 @@
 ﻿import { useState, useEffect, useRef, useMemo, Fragment, lazy, Suspense } from "react";
+import AvisoFilaClaimCancelada from "./AvisoFilaClaimCancelada.jsx";
 import supabase, { SUPABASE_URL } from "./supabase.js";
 import { chamarPlanilha, mensagemPlanilha, esperadosConfirmacao } from "./planilhaApi.js";
 import HistoricoForms from "./HistoricoForms.jsx";
@@ -16846,6 +16847,7 @@ function ClaimPaginaCorpo({ user, logada }) {
           ))}
         </div>
         {claimPageTab === "claim" && <>
+          {logada && <AvisoFilaClaimCancelada />}
           <div style={{ marginBottom:28, background:"rgba(245,240,232,.03)", border:"1px solid rgba(245,240,232,.08)", borderRadius:10, padding:"14px 16px" }}>
             <div style={{ fontFamily:"'DM Mono',monospace", fontSize:9, letterSpacing:"2px", color:"rgba(245,240,232,.3)", marginBottom:10 }}>LEIA ANTES DE FAZER CLAIM</div>
             <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
