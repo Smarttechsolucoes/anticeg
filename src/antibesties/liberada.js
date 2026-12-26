@@ -2,6 +2,7 @@
 // A trava de verdade é a do banco: isto só decide se o botão é mostrado.
 import { useEffect, useState } from "react";
 import supabase from "../supabase.js";
+import { antiBestiesVisivel } from "./escondida.js";
 
 let guardado = { uid: null, resposta: null };
 
@@ -15,13 +16,13 @@ async function perguntar() {
   } catch { return false; }
 }
 
-/** `ativo` = há uma joiner logada com cadastro completo (visitante e pré-cadastro nem perguntam). */
-export function useAntiBestiesLiberada(ativo) {
+/** `ativo` = há uma joiner logada com cadastro completo (visitante e pré-cadastro nem perguntam). `ehAdmin` = a pessoa é da administração (com a área escondida, só ela vê a aba). */
+export function useAntiBestiesLiberada(ativo, ehAdmin = false) {
   const [pode, setPode] = useState(false);
   useEffect(() => {
     let vivo = true;
     if (ativo) perguntar().then(v => { if (vivo) setPode(v); });
     return () => { vivo = false; };
   }, [ativo]);
-  return !!ativo && pode;
+  return !!ativo && pode && antiBestiesVisivel(ehAdmin);
 }

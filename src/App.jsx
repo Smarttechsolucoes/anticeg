@@ -52,6 +52,8 @@ import { diasAtraso, diasCobradosMulta, multaDoItem, isentoMulta, vencimentoDaMu
 import { casadorDeDemandas, estadoDosPagamentos } from "./demandaItem.js";
 import { BottomNav, CabecalhoSite } from "./NavegacaoSite.jsx";
 import { useAntiBestiesLiberada } from "./antibesties/liberada.js";
+import { antiBestiesVisivel } from "./antibesties/escondida.js";
+import AntiBestiesOculta from "./antibesties/Oculta.jsx";
 import { JoinerAtivacaoGate, AreaProtegida, ExigeContaAtiva, RecuperacaoSenhaGate, DefinirSenhaPorCodigo, TrocarSenhaJoiner, AvisoAjudaPerfil, AtivacaoPorEmail } from "./JoinerAuth.jsx";
 import { enviarComprovante as enviarArquivoSeguro, abrirComprovante, resolverComprovantesNoHtml, useUrlComprovante } from "./comprovantes.js";
 import { JOINERS_AUTH_ATIVO, criarJoinerAuth, itensDoCeg, resumoDosCegs, vencimentosDosCegs, AREAS_PROTEGIDAS, buscarAcessoSimples, carregarDadosPrivados, listarJoinersPublicos, fotosDeJoiners, meusRecrutados as buscarMeusRecrutados, joinersOnline, gravarAssinaturaPush, consultarGrupoEnvio, quadroDeClaims, claimsVendidos, criarPedidoLoja, TABELA_FORMULARIO_PUBLICA } from "./joinerAuth.js";
@@ -29713,7 +29715,7 @@ function AppPrincipal() {
     } catch { return visitanteDeClaim(); }
   });
   const [itens, setItens] = useState([]);
-  const temAntiBesties = useAntiBestiesLiberada(!!user && !user.guest && !user.pre_cadastro);
+  const temAntiBesties = useAntiBestiesLiberada(!!user && !user.guest && !user.pre_cadastro, isAdminUser(user));
   useEffect(() => { if (PUSH_DESLIGADO) desligarPushNesteAparelho(); }, []);
   const TAB_SLUGS = ["masterlist","cegs","calendario","perfil","regras","envio","admin","mercari","disponiveis","prevenda","wave-maker","run-it-vol-2","paper-tales","odd-fresh","promo-13","odd-fresh-popup","suiatsu","suiatsu-popup"];
   const parseUrlParts = () => {
@@ -30090,7 +30092,7 @@ function AppPrincipal() {
   if (ehCaminho(window.location.pathname, "/na-coreia/pocamarket")) return <ExigeContaAtiva><PocamarketFormPage cabecalho={<CabecalhoSite usuario={user} ehAdmin={isAdminUser(user)} onlineUsers={onlineUsers} onSair={handleLogout} />} /></ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, ANTISETS_CAMINHO)) return <ExigeContaAtiva><AntiSetsPage ehAdmin={isAdminUser(user)} perfil={{ nome: user?.nome_site || String(user?.nome || "").split(" ")[0], whatsapp: user?.whatsapp || "" }} cabecalho={<CabecalhoSite usuario={user} ehAdmin={isAdminUser(user)} onlineUsers={onlineUsers} onSair={handleLogout} />} /></ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, COOLHUNTING_CFG.caminho)) return <ExigeContaAtiva><CoolhuntingPage meuCog={user?.cog} ehAdmin={isAdminUser(user)} cabecalho={<CabecalhoSite usuario={user} ehAdmin={isAdminUser(user)} onlineUsers={onlineUsers} onSair={handleLogout} />} /></ExigeContaAtiva>;
-  if (window.location.pathname.replace(/\/+$/, "").toLowerCase().split("/")[1] === "antibesties") return <ExigeContaAtiva titulo="Entre na sua conta para ver a AntiBesties" texto="A AntiBesties e os links das publicações abrem só para quem tem conta ativada na antiCEG. Entre com o seu @ e a sua senha e depois abra o link de novo; se ainda não ativou, a ativação aparece depois que você entra com o @."><Suspense fallback={null}><AntiBestiesPage cabecalho={<CabecalhoSite usuario={user} ehAdmin={isAdminUser(user)} onlineUsers={onlineUsers} onSair={handleLogout} ativa="antibesties" />} /></Suspense></ExigeContaAtiva>;
+  if (window.location.pathname.replace(/\/+$/, "").toLowerCase().split("/")[1] === "antibesties") return <ExigeContaAtiva titulo="Entre na sua conta" texto="Entre com o seu @ e a sua senha e depois abra o link de novo; se ainda não ativou, a ativação aparece depois que você entra com o @.">{antiBestiesVisivel(isAdminUser(user)) ? <Suspense fallback={null}><AntiBestiesPage cabecalho={<CabecalhoSite usuario={user} ehAdmin={isAdminUser(user)} onlineUsers={onlineUsers} onSair={handleLogout} ativa="antibesties" />} /></Suspense> : <AntiBestiesOculta />}</ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, "/wrapped")) return <ExigeContaAtiva><Suspense fallback={null}><WrappedPage carregarBadges={badgesParaWrapped} /></Suspense></ExigeContaAtiva>;
   if (ehCaminho(window.location.pathname, CAMINHO_NA_COREIA)) {
     const cabecalhoNC = <CabecalhoSite usuario={user} ehAdmin={isAdminUser(user)} onlineUsers={onlineUsers} onSair={handleLogout} />;

@@ -5,6 +5,7 @@ import { createServer } from "vite";
 import { banco, como, rpc, UID, PESSOAS, CADASTRO } from "./helpers/antibesties-banco.mjs";
 
 process.env.VITE_JOINERS_AUTH = "true";
+process.env.VITE_ANTIBESTIES_ABERTA = "true";   // a área fica escondida (só administração) sem isto; este teste olha as telas para joiners também
 const FOTOS = process.argv[2] || "";
 let falhas = 0, total = 0;
 const ok = (c, m) => { total++; console.log((c ? "OK    " : "FALHA ") + m); if (!c) falhas++; };
@@ -253,8 +254,9 @@ try {
   const vis = await visitante.newPage();
   await vis.goto(link);
   await vis.getByTestId("exige-conta").waitFor({ timeout: 8000 });
+  await vis.getByText("Entre na sua conta").waitFor({ timeout: 8000 });   // a caixa nasce com "carregando…": espera o texto de verdade
   const textoVis = await vis.locator("body").innerText();
-  ok(/Entre na sua conta para ver a AntiBesties/.test(textoVis) && !/Post para o link/.test(textoVis), "visitante sem conta vê só o pedido para entrar");
+  ok(/Entre na sua conta/.test(textoVis) && !/AntiBesties/i.test(textoVis) && !/Post para o link/.test(textoVis), "visitante sem conta vê só o pedido para entrar (sem o nome da área nem o conteúdo)");
   ok(pedidosAb.length === 0, "e o site nem pede a publicação ao banco para o visitante");
 
   // ── aba no painel principal ──
