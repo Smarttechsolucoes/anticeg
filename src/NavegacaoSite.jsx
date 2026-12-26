@@ -30,7 +30,7 @@ export function CabecalhoSite({ usuario, ehAdmin, onlineUsers = [], onSair, ativ
   const [listaAberta, setListaAberta] = useState(false);
   const visitante = !!usuario?.guest;
   const privadas = !usuario?.guest && !usuario?.pre_cadastro;
-  const antiBesties = useAntiBestiesLiberada(!!usuario && privadas);
+  const antiBesties = useAntiBestiesLiberada(!!usuario && privadas, ehAdmin);
   return (
     <>
       <div className="topbar" data-testid="site-topbar">
@@ -101,7 +101,7 @@ export function CabecalhoSite({ usuario, ehAdmin, onlineUsers = [], onSair, ativ
 export function BottomNav({ tab, setTab, isGuest, isAdmin }) {
   const isClaimPage = window.location.pathname === "/claim";
   const [maisOpen, setMaisOpen] = useState(false);
-  const antiBesties = useAntiBestiesLiberada(!isGuest);
+  const antiBesties = useAntiBestiesLiberada(!isGuest, isAdmin);
 
   const pinned = [
     { id:"masterlist", icon:"☰", label:"Lista" },
