@@ -14,6 +14,10 @@ const slug = t => t.toLowerCase().replace(/\./g, "").replace(/\s+/g, "-");
 // o id de cada opção vai gravado no pedido: não mudar depois que o formulário abrir
 const porTipo = (prefixo, preco) => TIPOS.map(t => ({ id: `${prefixo}-${slug(t)}`, label: t, preco }));
 
+// os dois avulsos aparecem juntos, com este título; os outros quatro ficam antes, sem título
+export const ITENS_SOLTOS = "ITENS SOLTOS";
+const SOLTOS = ITENS_SOLTOS;
+
 export const RUN_IT_SEOUL_PRODUTOS = [
   { id: "ris-long-sleeve", nome: "LONG SLEEVE", foto: "long-sleeve.jpg", opcoes: [
     { id: "ris-long-sleeve-branca", label: "Branca", preco: 260 },
@@ -24,8 +28,8 @@ export const RUN_IT_SEOUL_PRODUTOS = [
   ] },
   { id: "ris-image-picket", nome: "IMAGE PICKET", foto: "image-picket.jpg", opcoes: porTipo("ris-image-picket", 55) },
   { id: "ris-card-holder-keyring", nome: "CARD HOLDER KEYRING", foto: "holder-set.jpg", avisos: ["Holder keyring + photocard, juntos."], opcoes: porTipo("ris-card-holder-keyring", 130) },
-  { id: "ris-photocard", nome: "PHOTOCARD (sem o holder keyring)", foto: "holder-set.jpg", avisos: ["Quantidades limitadas."], opcoes: porTipo("ris-photocard", 80) },
-  { id: "ris-holder-keyring", nome: "HOLDER KEYRING (sem o photocard)", foto: "holder-set.jpg", avisos: ["Quantidades limitadas."], opcoes: porTipo("ris-holder-keyring", 50) },
+  { id: "ris-photocard", nome: "PHOTOCARD (sem o holder keyring)", foto: "holder-set.jpg", secao: SOLTOS, avisos: ["Quantidades limitadas."], opcoes: porTipo("ris-photocard", 80) },
+  { id: "ris-holder-keyring", nome: "HOLDER KEYRING (sem o photocard)", foto: "holder-set.jpg", secao: SOLTOS, avisos: ["Quantidades limitadas."], opcoes: porTipo("ris-holder-keyring", 50) },
 ];
 
 export const RUN_IT_SEOUL_CFG = {
@@ -38,7 +42,8 @@ export const RUN_IT_SEOUL_CFG = {
   fechaNoClique: true,             // tela aberta depois do prazo não envia
   cabecalho: true,
   dadosTravados: true,
-  colunas: 1,
+  colunas: 2,                      // dois produtos por linha; os tipos/cores de cada um abrem numa janela
+  secoesEmTitulos: true,           // título antes de cada grupo (só os avulsos têm: ITENS SOLTOS)
   fotoGrande: true, fotoQuadrada: false,
   resumoPedido: true,
   resumoNoSucesso: true,           // a tela de confirmação mostra o que foi pedido
@@ -47,7 +52,13 @@ export const RUN_IT_SEOUL_CFG = {
   cartaoComprovante: true,
   textoDepois: "Seu pedido será registrado sem pagamento agora. O prazo de pagamento é até **01 de janeiro**.",
   sucessoDepois: "Avisaremos como pagar. O pagamento precisa ser feito até 01 de janeiro.",
-  confirmacao: "Estou ciente: a compra é presencial na RUN IT SEOUL, não acompanha POB benefit, o item secret é aleatório (não dá para escolher), photocard e holder keyring avulsos têm quantidades limitadas e o envio internacional está previsto para fevereiro.",
+  confirmacao: "Estou ciente que:",
+  confirmacaoItens: [
+    "a compra é presencial na RUN IT SEOUL.",
+    "não acompanha POB benefit.",
+    "o item secret é aleatório (não dá para escolher).",
+    "photocard e holder keyring avulsos têm quantidades limitadas.",
+  ],
   avisos: [
     "Compra **presencial** na RUN IT SEOUL.",
     "Formulário aberto até **31 de dezembro** (horário de Brasília, 23h59).",

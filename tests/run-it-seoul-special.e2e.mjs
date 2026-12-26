@@ -51,9 +51,20 @@ const corpo = async page => (await page.locator("body").innerText()).replace(/\s
 const fotos = page => page.locator("img[src^='/run-it-seoul-special/']").count();
 const botao = page => page.getByRole("button", { name: /CONFIRMAR PEDIDO/ });
 // o card do produto (pela foto, que leva o nome no alt) e, dentro dele, a linha de uma opção (pelo rótulo)
-const card = (page, produto) => page.locator(`xpath=//img[@alt="${produto}"]/ancestor::div[.//button[@aria-label="aumentar"]][1]`);
-const linha = (page, produto, rotulo) => card(page, produto).getByText(rotulo, { exact: true }).first().locator(`xpath=ancestor::div[.//button[@aria-label="aumentar"]][1]`);
-const mais = (page, produto, rotulo) => linha(page, produto, rotulo).getByLabel("aumentar").click();
+const card = (page, produto) => page.locator(`xpath=//img[@alt="${produto}"]/ancestor::div[.//button[@aria-label="aumentar" or contains(., "ESCOLHER") or contains(., "no carrinho")]][1]`);
+// a janela de escolha (produtos com vários tipos ou cores) e o + de uma opção dentro dela
+const janela = page => page.getByRole("button", { name: /CONCLU/ }).locator("xpath=..");
+const linhaNaJanela = (page, rotulo) => janela(page).getByText(rotulo, { exact: true }).first().locator(`xpath=ancestor::div[.//button[@aria-label="aumentar"]][1]`);
+const abrir = (page, produto) => card(page, produto).getByRole("button", { name: /ESCOLHER|no carrinho/ }).click();
+const fechar = async page => { await janela(page).getByRole("button", { name: /CONCLU/ }).click(); await page.waitForTimeout(150); };
+// produto de uma opção só (o secret): o + está no próprio card; os outros: abre a janela, soma e fecha
+const mais = async (page, produto, rotulo) => {
+  const direto = card(page, produto).getByLabel("aumentar");
+  if (await direto.count() === 1) return direto.click();
+  await abrir(page, produto); await page.waitForTimeout(150);
+  await linhaNaJanela(page, rotulo).getByLabel("aumentar").click();
+  await fechar(page);
+};
 
 // ── celular: tela, carrinho, pedido ──
 {
@@ -70,7 +81,23 @@ const mais = (page, produto, rotulo) => linha(page, produto, rotulo).getByLabel(
   for (const nome of ["LONG SLEEVE", "SECRET ACRYLIC KEYRING", "IMAGE PICKET", "CARD HOLDER KEYRING", "PHOTOCARD (sem o holder keyring)", "HOLDER KEYRING (sem o photocard)"]) ok(await card(page, nome).count() === 1, `card: ${nome}`);
   ok(/R\$\s?260,00/.test(t) && /R\$\s?130,00/.test(t) && /R\$\s?80,00/.test(t) && /R\$\s?60,00/.test(t) && /R\$\s?55,00/.test(t) && /R\$\s?50,00/.test(t) && !/₩|KRW/.test(t), "preços só em reais");
   ok(/Aleatório: 1 de 16/.test(t) && (t.match(/Quantidades limitadas/g) || []).length >= 2, "secret aleatório e 'quantidades limitadas' nos dois avulsos");
-  ok(await card(page, "IMAGE PICKET").getByLabel("aumentar").count() === 8 && await card(page, "LONG SLEEVE").getByLabel("aumentar").count() === 2 && await card(page, "SECRET ACRYLIC KEYRING").getByLabel("aumentar").count() === 1, "opções: 8 tipos, 2 cores e 1 aleatório");
+  ok(await card(page, "SECRET ACRYLIC KEYRING").getByLabel("aumentar").count() === 1 && await card(page, "IMAGE PICKET").getByLabel("aumentar").count() === 0, "o secret tem o + no card; os de vários tipos abrem a janela de escolha");
+  await abrir(page, "IMAGE PICKET"); await page.waitForTimeout(200);
+  const tipos = (await janela(page).innerText()).replace(/\s+/g, " ");
+  ok(["Bang Chan", "Lee Know", "Changbin", "Hyunjin", "Han", "Felix", "Seungmin", "I.N"].every(n => tipos.includes(n)) && await janela(page).getByLabel("aumentar").count() === 8, "IMAGE PICKET: a janela lista os 8 tipos");
+  await fechar(page);
+  await abrir(page, "LONG SLEEVE"); await page.waitForTimeout(200);
+  ok(await janela(page).getByLabel("aumentar").count() === 2 && /Branca/.test(await janela(page).innerText()) && /Preta/.test(await janela(page).innerText()), "LONG SLEEVE: a janela lista Branca e Preta");
+  await fechar(page);
+  // dois por linha: o 1º e o 2º lado a lado, o 3º e o 4º embaixo; ITENS SOLTOS é o título dos dois últimos
+  const cx = async n => await card(page, n).boundingBox();
+  const [b1, b2, b3, b4, b5, b6] = [await cx("LONG SLEEVE"), await cx("SECRET ACRYLIC KEYRING"), await cx("IMAGE PICKET"), await cx("CARD HOLDER KEYRING"), await cx("PHOTOCARD (sem o holder keyring)"), await cx("HOLDER KEYRING (sem o photocard)")];
+  const mesmaLinha = (a, b) => Math.abs(a.y - b.y) < 3 && a.x < b.x;
+  ok(mesmaLinha(b1, b2) && mesmaLinha(b3, b4) && mesmaLinha(b5, b6), "dois produtos por linha (LONG SLEEVE + SECRET, IMAGE PICKET + CARD HOLDER, PHOTOCARD + HOLDER KEYRING)");
+  ok(b3.y > b1.y + 50 && b5.y > b3.y + 50, "as linhas vêm na ordem pedida");
+  const titulo = page.getByRole("heading", { name: "ITENS SOLTOS", exact: true });
+  ok(await titulo.count() === 1 && (await titulo.boundingBox()).y < b5.y && (await titulo.boundingBox()).y > b3.y, "ITENS SOLTOS: um título só, entre CARD HOLDER KEYRING e os dois avulsos");
+  ok(await page.getByRole("heading", { level: 2 }).count() === 1, "nenhum outro título de grupo (só ITENS SOLTOS)");
   const larg = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
   ok(larg[0] <= larg[1], `sem rolagem lateral no celular (${larg[0]} em ${larg[1]})`);
   if (TELAS) await page.screenshot({ path: `${TELAS}/ris-celular-topo.png` });
@@ -88,6 +115,9 @@ const mais = (page, produto, rotulo) => linha(page, produto, rotulo).getByLabel(
   ok(/prazo de pagamento é até 01 de janeiro/.test(await corpo(page)), "pagar depois: prazo 01 de janeiro");
   await botao(page).click(); await page.waitForTimeout(400);
   ok(/Marque a confirmação/.test(await corpo(page)) && reg.pedidos.length === 0, "sem o aceite o pedido não sai");
+  const caixa = (await page.locator("label").filter({ has: page.getByRole("checkbox") }).innerText()).split(/\n+/).map(s => s.trim()).filter(Boolean);
+  ok(JSON.stringify(caixa) === JSON.stringify(["Estou ciente que:", "☆", "a compra é presencial na RUN IT SEOUL.", "☆", "não acompanha POB benefit.", "☆", "o item secret é aleatório (não dá para escolher).", "☆", "photocard e holder keyring avulsos têm quantidades limitadas."]), "confirmação: 'Estou ciente que:' e 4 tópicos, cada um numa linha " + JSON.stringify(caixa));
+  ok(!/fevereiro/.test(caixa.join(" ")), "a caixa de confirmação não repete o envio de fevereiro (ele segue nos avisos do topo)");
   await page.getByRole("checkbox").check();
   if (TELAS) { await botao(page).scrollIntoViewIfNeeded(); await page.screenshot({ path: `${TELAS}/ris-celular-fim.png` }); }
   await botao(page).click(); await page.getByText("Pedido registrado!").waitFor({ timeout: 8000 }).catch(() => {});

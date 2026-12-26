@@ -70,7 +70,23 @@ test("prazos, avisos da dona e aceite; sem POB", () => {
   assert.match(texto, /Pagamento \*\*agora\*\* \(PIX ou cartão, com comprovante\) ou \*\*depois\*\*, até \*\*01 de janeiro\*\*/);
   assert.match(texto, /\*\*NÃO\*\* acompanha POB benefit!/);
   assert.match(texto, /Envio internacional previsto para \*\*fevereiro\*\*/);
-  assert.match(CFG.confirmacao, /presencial.*POB benefit.*aleatório.*limitadas.*fevereiro/);
+  assert.equal(CFG.confirmacao, "Estou ciente que:");
+  assert.deepEqual(CFG.confirmacaoItens, [
+    "a compra é presencial na RUN IT SEOUL.",
+    "não acompanha POB benefit.",
+    "o item secret é aleatório (não dá para escolher).",
+    "photocard e holder keyring avulsos têm quantidades limitadas.",
+  ]);
+  assert.match(texto, /Envio internacional previsto/, "o envio em fevereiro segue nos avisos do topo");
+});
+
+test("dois produtos por linha e os avulsos sob o título ITENS SOLTOS", () => {
+  assert.equal(CFG.colunas, 2);
+  assert.equal(CFG.secoesEmTitulos, true);
+  const comTitulo = P.filter(p => p.secao).map(p => [p.nome, p.secao]);
+  assert.deepEqual(comTitulo, [["PHOTOCARD (sem o holder keyring)", "ITENS SOLTOS"], ["HOLDER KEYRING (sem o photocard)", "ITENS SOLTOS"]]);
+  // os avulsos ficam juntos no fim: o título aparece uma vez só, antes deles
+  assert.deepEqual(P.map(p => !!p.secao), [false, false, false, false, true, true]);
 });
 
 test("aparece em 'Meus forms' e no SQL com a mesma tabela", () => {
