@@ -30,6 +30,7 @@ export const RUN_IT_SEOUL_PRODUTOS = [
 
 export const RUN_IT_SEOUL_CFG = {
   tabela: "pedidos_run_it_seoul_special", pasta: "run-it-seoul-special", produto: "RUN IT SEOUL SPECIAL",
+  grupoWhatsapp: "https://chat.whatsapp.com/Icmz2dqOODyCTeDKPdSocL",
   titulo: "RUN IT SEOUL SPECIAL", sub: "Compra presencial na RUN IT SEOUL",
   tema: { escuro: true, fundo: "linear-gradient(180deg,#34363b 0%,#1b1c1f 45%,#09090b 100%)", preco: "#e6e9ee", aviso: "#2a2c31" },
   // pedidos até 31/12 às 23h59 (horário de Brasília); quem escolher pagar depois tem até 01/01

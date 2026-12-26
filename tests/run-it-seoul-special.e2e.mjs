@@ -99,7 +99,7 @@ const mais = (page, produto, rotulo) => linha(page, produto, rotulo).getByLabel(
   ok(JSON.stringify(ids) === JSON.stringify(["ris-holder-keyring-han", "ris-image-picket-felix", "ris-long-sleeve-preta"]), "itens enviados com os ids do catálogo");
   const resumo = (await page.getByTestId("resumo-sucesso").innerText().catch(() => "")).replace(/\s+/g, " ");
   ok(/2× LONG SLEEVE · Preta R\$\s?520,00/.test(resumo) && /1× IMAGE PICKET · Felix/.test(resumo) && /Total · 4 un R\$\s?625,00/.test(resumo), "a confirmação mostra o resumo do pedido");
-  ok(/^https:\/\/chat\.whatsapp\.com\//.test(await page.getByRole("link", { name: /Entrar no grupo/ }).getAttribute("href")), "botão do grupo do WhatsApp");
+  ok(await page.getByRole("link", { name: /Entrar no grupo/ }).getAttribute("href") === "https://chat.whatsapp.com/Icmz2dqOODyCTeDKPdSocL", "o botão leva ao grupo do RUN IT SEOUL SPECIAL, não ao geral");
   if (TELAS) await page.screenshot({ path: `${TELAS}/ris-celular-sucesso.png` });
   ok(reg.escritas.filter(e => !/^PATCH joiners$/.test(e)).length === 0, "nenhuma outra escrita no banco");
   ok(!erros.length, "sem erro de página " + erros.join(" | "));
