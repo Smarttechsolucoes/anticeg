@@ -65,6 +65,8 @@ export const FORMS_PREVENDA = [
     linhas: p => lista(p.itens).map(i => itemQtd(i.produto, i.qtd, i.opcao)) },
   { chave: "pop-up-wave-maker", rotulo: "WAVE MAKER · COLEÇÃO OFICIAL", tabela: "pedidos_pop_up_wave_maker", dono: ["email", "social"],
     linhas: p => lista(p.itens).map(i => itemQtd(i.produto, i.qtd, i.opcao)) },
+  { chave: "run-it-seoul-special", rotulo: "RUN IT SEOUL SPECIAL", tabela: "pedidos_run_it_seoul_special", dono: ["email", "social"],
+    linhas: p => lista(p.itens).map(i => itemQtd(i.produto, i.qtd, i.opcao)) },
   // KNOW só entra no histórico quando os pedidos abrem (a tabela pedidos_know nasce com o SQL, que roda ANTES de tirar o EM BREVE): sem tabela, a tela do histórico mostraria "não foi possível carregar"
   ...(KNOW_EM_BREVE ? [] : [{ chave: "know", rotulo: "KNOW · LEE KNOW", tabela: "pedidos_know", dono: ["email", "social"],
     linhas: p => lista(p.itens).map(i => itemQtd(i.produto, i.qtd, i.opcao)) }]),
