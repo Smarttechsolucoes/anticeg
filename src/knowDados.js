@@ -153,6 +153,7 @@ export const KNOW_CFG = {
   fechaNoClique: true,
   cabecalho: true,
   dadosTravados: true,
+  avisarRepetido: true,            // pedido igual a um que a pessoa já fez: pede confirmação antes de enviar outro (src/pedidoRepetido.js)
   colunas: 2,                      // os álbuns lado a lado
   fotoGrande: true, fotoQuadrada: "#0b0b0d",
   precoDestaque: true,
