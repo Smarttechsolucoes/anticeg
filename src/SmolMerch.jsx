@@ -4,6 +4,7 @@ import AcessoConfirmado from "./AcessoConfirmado.jsx";
 import { enviarComprovante as enviarArquivoSeguro, abrirComprovante } from "./comprovantes.js";
 import { criarPedidoLoja, JOINERS_AUTH_ATIVO } from "./joinerAuth.js";
 import { tabelaQ4, tabelaPublica, meusIdsFechados } from "./pedidosFechados.js";
+import { acharPedidoRepetido, avisoPedidoRepetido, erroEhPedidoRepetido, MSG_PEDIDO_REPETIDO_SERVIDOR } from "./pedidoRepetido.js";
 import { SMOLMERCH_PRODUTOS, SMOLMERCH_OPCOES, SMOLMERCH_CFG, fmtReais, foto } from "./smolmerchDados.js";
 import { estiloDoTema, BARRA_DO_SITE } from "./temaForm.js";
 import Neve from "./Neve.jsx";
@@ -12,6 +13,15 @@ const mono = "'DM Mono',monospace";
 // opção travada (opcional): opção.trava = texto vermelho ("INDISPONÍVEL PARA COMPRA", "PREÇO EM BREVE"...). O item aparece, mas não dá para pedir
 // (o + fica desligado e o clique de enviar também recusa). Produto com etiquetaVermelha:true mostra a etiqueta em vermelho. Quem não usa não muda em nada.
 const travada = o => !!o?.trava;
+// cfg.avisarRepetido: antes de enviar, procura um pedido IGUAL (mesmos itens e quantidades, não cancelado) que a própria pessoa já fez nesta tabela.
+// Só a pessoa logada enxerga os próprios pedidos (a leitura da tabela é por e-mail); sem login, ou se a leitura falhar, não avisa e o servidor ainda barra o duplo clique.
+async function meuPedidoIgual(cfg, itens, email) {
+  try {
+    const { data, error } = await supabase.from(cfg.tabela).select("id, itens, qtd_total, valor_total, status, created_at").ilike("email", String(email || "").trim()).neq("status", "cancelado").limit(200);
+    if (error) return null;
+    return acharPedidoRepetido(data || [], itens);
+  } catch { return null; }
+}
 // o aviso da trava vira uma "pastilha" escura com texto claro: lê bem em qualquer fundo (o vermelho solto sumia no azul)
 const estiloTrava = { display: "inline-block", marginTop: 4, padding: "3px 8px", borderRadius: 4, background: "rgba(8,18,48,.62)", color: "#ffd6d6", fontFamily: mono, fontSize: 11, fontWeight: 700, letterSpacing: ".3px", lineHeight: 1.4 };
 
@@ -368,6 +378,7 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
   const [status,      setStatus]      = useState("idle");
   const [erro,        setErro]        = useState("");
   const [pedidoId,    setPedidoId]    = useState(null);
+  const [repetido,    setRepetido]    = useState(null);   // pedido igual que a pessoa já tem (cfg.avisarRepetido): pede confirmação antes de enviar outro
   const [lightbox,    setLightbox]    = useState(null);
   const [avisoAberto, setAvisoAberto] = useState(null);   // aviso expansível (objeto { texto, detalhe }) aberto
   const [ficha,        setFicha]       = useState(null);   // janela de detalhes aberta: { p, idx } (só com p.inclusos/brinde/fichas)
@@ -452,7 +463,7 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
   // cadastrada: os dados vieram do cadastro, então os campos de identificação não precisam aparecer
   const cadastrada = !!cfg.ocultarSeCadastrada && !!claim && cadastroCompleto && !!nome.trim() && !!email.trim();
 
-  async function handleSubmit(e) {
+  async function handleSubmit(e, confirmouRepetido = false) {
     e.preventDefault();
     if (cfg.bloqueado || aindaNaoAbriu) return;
     // cfg.fechaNoClique: a tela pode ter ficado aberta e o prazo ter passado
@@ -466,6 +477,11 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
     if (pagamento === "pix" && !comprovante && !soPre) { setErro("Anexe o comprovante do PIX."); return; }
     if (pagamento === "cartao" && cfg.cartaoComprovante && !comprovante && !soPre) { setErro("Pague no link do cartão e anexe o comprovante do pagamento."); return; }
     setStatus("enviando"); setErro("");
+    if (cfg.avisarRepetido && !confirmouRepetido) {
+      const igual = await meuPedidoIgual(cfg, escolhidos.map(o => ({ id: o.id, qtd: qtds[o.id] })), email);
+      if (igual) { setRepetido(igual); setStatus("idle"); return; }
+    }
+    setRepetido(null);
 
     // alguém pode ter pedido o último enquanto esta pessoa preenchia: confere o limite de novo antes de gravar
     if (temLimite) {
@@ -505,7 +521,7 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
       forma_pagamento: soPre ? "depois" : pagamento, comprovante_url: comprovanteUrl,
       status: soPre || pagamento === "depois" ? "pendente" : pagamento === "pix" ? "aguardando" : "cartao",
     });
-    if (error) { setStatus("idle"); setErro("Erro: " + (error.message || JSON.stringify(error))); return; }
+    if (error) { setStatus("idle"); setErro(erroEhPedidoRepetido(error) ? MSG_PEDIDO_REPETIDO_SERVIDOR : "Erro: " + (error.message || JSON.stringify(error))); return; }
     setPedidoId(id.slice(0, 8));
 
     if (pagamento === "cartao" && !soPre && !cfg.cartaoComprovante) window.open("https://linknabio.gg/anticeg-comu", "_blank");   // com cartaoComprovante a pessoa já pagou no link antes de enviar
@@ -978,6 +994,15 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
                 <input type="checkbox" checked={ciente} onChange={e => setCiente(e.target.checked)} style={{ marginTop: 3, width: 18, height: 18, accentColor: "var(--laranja)", flexShrink: 0 }} />
                 <span>{cfg.confirmacao}</span>
               </label>
+            )}
+            {repetido && (
+              <div role="alert" style={{ marginBottom: 16, padding: "14px 16px", borderRadius: 10, border: "1px solid var(--laranja)", background: "var(--sm-f06, rgba(245,240,232,.06))", fontFamily: mono, fontSize: 12, lineHeight: 1.6 }}>
+                <div style={{ marginBottom: 12 }}>{avisoPedidoRepetido(repetido, fmtReais)}</div>
+                <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                  <button type="button" onClick={() => setRepetido(null)} style={{ flex: "1 1 180px", padding: "11px 0", borderRadius: 8, border: "1px solid var(--laranja)", background: "var(--laranja)", color: "#fff", fontFamily: mono, fontSize: 11, fontWeight: 700, letterSpacing: 1, cursor: "pointer" }}>NÃO, MANTER O PEDIDO QUE JÁ FIZ</button>
+                  <button type="button" disabled={status === "enviando"} onClick={() => handleSubmit({ preventDefault() {} }, true)} style={{ flex: "1 1 180px", padding: "11px 0", borderRadius: 8, border: "1px solid var(--sm-t20, rgba(245,240,232,.2))", background: "transparent", color: "var(--offwhite)", fontFamily: mono, fontSize: 11, letterSpacing: 1, cursor: "pointer" }}>SIM, ENVIAR OUTRO IGUAL</button>
+                </div>
+              </div>
             )}
             {erro && <div style={{ color: "var(--sm-erro, #ff6b6b)", fontFamily: mono, fontSize: 11, marginBottom: 16 }}>{erro}{pagamento === "cartao" && cfg.cartaoComprovante && <div style={{ marginTop: 10 }}>{botaoLinkErro}</div>}</div>}
             <button type="submit" disabled={status === "enviando" || !qtdTotal || cfg.bloqueado || aindaNaoAbriu}
