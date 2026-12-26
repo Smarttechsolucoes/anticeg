@@ -379,6 +379,7 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
   // cfg.filtroMembro (opcional): [{ id, rotulo }] = botões que mostram só os produtos com p.membro igual ao id
   const [membro,      setMembro]      = useState("");
   // cfg.confirmacao (opcional): texto de uma caixa que precisa estar marcada para enviar o pedido
+  // cfg.confirmacaoItens (opcional): tópicos (☆) embaixo desse texto, um por linha
   const [ciente,      setCiente]      = useState(false);
   // cfg.observacoes (opcional): { rotulo, exemplo } = campo de texto livre, gravado na coluna "observacoes" do pedido
   const [obs,         setObs]         = useState("");
@@ -530,7 +531,7 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
   // produtos da aba escolhida (sem cfg.secoes: todos) e quantas unidades já estão marcadas em cada aba
   const visiveis = (cfg.secoes ? produtos.filter(p => p.secao === secao) : produtos).filter(p => !membro || p.membro === membro);
   // cfg.secoesEmTitulos (opcional): um título (p.secao) antes do primeiro produto de cada categoria
-  const tituloDaSecao = i => cfg.secoesEmTitulos && (i === 0 || visiveis[i - 1].secao !== visiveis[i].secao)
+  const tituloDaSecao = i => cfg.secoesEmTitulos && visiveis[i].secao && (i === 0 || visiveis[i - 1].secao !== visiveis[i].secao)
     ? <div role="heading" aria-level={2} style={{ gridColumn: "1 / -1", marginTop: i ? 14 : 0, fontFamily: mono, fontSize: 12, fontWeight: 700, letterSpacing: "2px", textTransform: "uppercase", color: "var(--offwhite)", borderBottom: "1px solid var(--sm-t15, rgba(245,240,232,.15))", paddingBottom: 6 }}>{visiveis[i].secao}</div>
     : null;
   const filtros = !cfg.filtroMembro ? null : (
@@ -976,7 +977,14 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
             {cfg.confirmacao && (
               <label style={{ display: "flex", alignItems: "flex-start", gap: 10, marginBottom: 16, padding: "12px 14px", borderRadius: 10, border: `1px solid ${ciente ? "var(--laranja)" : "var(--sm-t15, rgba(245,240,232,.15))"}`, background: ciente ? "rgba(255,92,26,.08)" : "var(--sm-t03, rgba(245,240,232,.03))", fontSize: 13, lineHeight: 1.5, cursor: "pointer" }}>
                 <input type="checkbox" checked={ciente} onChange={e => setCiente(e.target.checked)} style={{ marginTop: 3, width: 18, height: 18, accentColor: "var(--laranja)", flexShrink: 0 }} />
-                <span>{cfg.confirmacao}</span>
+                <span>
+                  {cfg.confirmacao}
+                  {cfg.confirmacaoItens?.length > 0 && (
+                    <span style={{ display: "block", marginTop: 6 }}>
+                      {cfg.confirmacaoItens.map((t, i) => <span key={i} style={{ display: "flex", gap: 8 }}><span aria-hidden="true">☆</span><span>{t}</span></span>)}
+                    </span>
+                  )}
+                </span>
               </label>
             )}
             {erro && <div style={{ color: "var(--sm-erro, #ff6b6b)", fontFamily: mono, fontSize: 11, marginBottom: 16 }}>{erro}{pagamento === "cartao" && cfg.cartaoComprovante && <div style={{ marginTop: 10 }}>{botaoLinkErro}</div>}</div>}
