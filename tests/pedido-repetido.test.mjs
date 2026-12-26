@@ -1,7 +1,7 @@
 // Testes do aviso de pedido repetido (sem rede, sem Supabase). Rodar:  node --test tests/pedido-repetido.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import { assinaturaItens, acharPedidoRepetido, avisoPedidoRepetido, erroEhPedidoRepetido, MSG_PEDIDO_REPETIDO_SERVIDOR } from "../src/pedidoRepetido.js";
+import { assinaturaItens, acharPedidoRepetido, avisoPedidoRepetido, erroEhPedidoRepetido, pedidoFeitoAgora, MSG_PEDIDO_REPETIDO_SERVIDOR } from "../src/pedidoRepetido.js";
 
 const I = (id, qtd = 1) => ({ id, produto: "x", opcao: "y", preco: 1, qtd });
 const P = (id, status, itens, created_at = "2026-01-10T10:00:00Z", valor_total = 100) => ({ id, status, itens, created_at, valor_total });
@@ -63,4 +63,14 @@ test("reconhece o erro do servidor, por texto simples ou objeto", () => {
   assert.equal(erroEhPedidoRepetido({ message: "pedidos_encerrados" }), false);
   assert.equal(erroEhPedidoRepetido(null), false);
   assert.ok(MSG_PEDIDO_REPETIDO_SERVIDOR.length > 20);
+});
+
+test("pedidoFeitoAgora: vale dentro dos 3 minutos da trava (+1 de folga) e não depois; data inválida ou do futuro distante não vale", () => {
+  const agora = Date.parse("2026-01-10T10:10:00Z");
+  assert.equal(pedidoFeitoAgora({ created_at: "2026-01-10T10:08:00Z" }, agora), true, "2 min atrás");
+  assert.equal(pedidoFeitoAgora({ created_at: "2026-01-10T10:06:30Z" }, agora), true, "3 min 30 s: ainda na folga");
+  assert.equal(pedidoFeitoAgora({ created_at: "2026-01-10T10:05:00Z" }, agora), false, "5 min atrás: a trava já não pega");
+  assert.equal(pedidoFeitoAgora({ created_at: "2026-01-10T14:30:00Z" }, agora), false, "relógio muito adiantado");
+  assert.equal(pedidoFeitoAgora({ created_at: "lixo" }, agora), false);
+  assert.equal(pedidoFeitoAgora(null, agora), false);
 });

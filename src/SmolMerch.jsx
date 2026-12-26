@@ -4,7 +4,7 @@ import AcessoConfirmado from "./AcessoConfirmado.jsx";
 import { enviarComprovante as enviarArquivoSeguro, abrirComprovante } from "./comprovantes.js";
 import { criarPedidoLoja, JOINERS_AUTH_ATIVO } from "./joinerAuth.js";
 import { tabelaQ4, tabelaPublica, meusIdsFechados } from "./pedidosFechados.js";
-import { acharPedidoRepetido, avisoPedidoRepetido, erroEhPedidoRepetido, MSG_PEDIDO_REPETIDO_SERVIDOR } from "./pedidoRepetido.js";
+import { acharPedidoRepetido, avisoPedidoRepetido, erroEhPedidoRepetido, pedidoFeitoAgora, MSG_PEDIDO_REPETIDO_SERVIDOR } from "./pedidoRepetido.js";
 import { SMOLMERCH_PRODUTOS, SMOLMERCH_OPCOES, SMOLMERCH_CFG, fmtReais, foto } from "./smolmerchDados.js";
 import { estiloDoTema, BARRA_DO_SITE } from "./temaForm.js";
 import Neve from "./Neve.jsx";
@@ -477,8 +477,9 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
     if (pagamento === "pix" && !comprovante && !soPre) { setErro("Anexe o comprovante do PIX."); return; }
     if (pagamento === "cartao" && cfg.cartaoComprovante && !comprovante && !soPre) { setErro("Pague no link do cartão e anexe o comprovante do pagamento."); return; }
     setStatus("enviando"); setErro("");
+    const itensConferidos = escolhidos.map(o => ({ id: o.id, qtd: qtds[o.id] }));
     if (cfg.avisarRepetido && !confirmouRepetido) {
-      const igual = await meuPedidoIgual(cfg, escolhidos.map(o => ({ id: o.id, qtd: qtds[o.id] })), email);
+      const igual = await meuPedidoIgual(cfg, itensConferidos, email);
       if (igual) { setRepetido(igual); setStatus("idle"); return; }
     }
     setRepetido(null);
@@ -516,12 +517,22 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
     const { error } = await criarPedidoLoja(cfg.tabela, {
       id, nome: nome.trim(), email: email.trim(), social: social.trim() || null,
       ...(cfg.observacoes && obs.trim() ? { observacoes: obs.trim().slice(0, 500) } : {}),
+      ...(confirmouRepetido ? { confirmou_repetido: true } : {}),   // só quem clicou em "SIM, ENVIAR OUTRO IGUAL": a trava de 3 minutos do servidor deixa passar
       itens: escolhidos.map(o => ({ id: o.id, produto: o.produto, opcao: o.label, preco: o.preco, qtd: qtds[o.id], ...(preDe(o, qtds[o.id]) > 0 ? { prereserva: preDe(o, qtds[o.id]) } : {}) })),
       qtd_total: qtdTotal, valor_total: total,
       forma_pagamento: soPre ? "depois" : pagamento, comprovante_url: comprovanteUrl,
       status: soPre || pagamento === "depois" ? "pendente" : pagamento === "pix" ? "aguardando" : "cartao",
     });
-    if (error) { setStatus("idle"); setErro(erroEhPedidoRepetido(error) ? MSG_PEDIDO_REPETIDO_SERVIDOR : "Erro: " + (error.message || JSON.stringify(error))); return; }
+    if (error) {
+      setStatus("idle");
+      let repetidoAgora = erroEhPedidoRepetido(error);
+      if (!repetidoAgora && cfg.avisarRepetido && !confirmouRepetido) {   // a trava barrou, mas a função do servidor só devolve "não foi possível registrar": confere se o pedido igual entrou agora há pouco
+        const igual = await meuPedidoIgual(cfg, itensConferidos, email);
+        repetidoAgora = !!igual && pedidoFeitoAgora(igual);
+      }
+      setErro(repetidoAgora ? MSG_PEDIDO_REPETIDO_SERVIDOR : "Erro: " + (error.message || JSON.stringify(error)));
+      return;
+    }
     setPedidoId(id.slice(0, 8));
 
     if (pagamento === "cartao" && !soPre && !cfg.cartaoComprovante) window.open("https://linknabio.gg/anticeg-comu", "_blank");   // com cartaoComprovante a pessoa já pagou no link antes de enviar

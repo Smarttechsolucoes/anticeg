@@ -45,4 +45,12 @@ export function avisoPedidoRepetido(p, fmtReais = v => "R$ " + Number(v).toFixed
 // Mensagem quando o servidor barra o duplo clique (o mesmo pedido chegando duas vezes em poucos minutos).
 export const MSG_PEDIDO_REPETIDO_SERVIDOR = "Seu pedido já foi enviado agora há pouco, então não precisa enviar de novo. Confira em \"meus pedidos\"; se não aparecer, fale com a gente no grupo.";
 
+// Para quem está logada, o pedido passa por uma função do servidor que devolve só "não foi possível registrar" (o motivo exato do gatilho se perde).
+// Então, depois de um erro, o site olha se o pedido igual JÁ entrou há instantes (janela da trava + 1 minuto de folga) e, se sim, mostra a mensagem certa.
+export const JANELA_TRAVA_MS = 3 * 60 * 1000;
+export function pedidoFeitoAgora(p, agoraMs = Date.now(), folgaMs = 60 * 1000) {
+  const t = Date.parse(p?.created_at);
+  return Number.isFinite(t) && agoraMs - t <= JANELA_TRAVA_MS + folgaMs && agoraMs - t > -folgaMs;
+}
+
 export const erroEhPedidoRepetido = erro => /pedido_repetido/.test(String(erro?.message || erro || ""));
