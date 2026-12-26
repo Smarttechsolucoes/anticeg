@@ -29715,7 +29715,7 @@ function AppPrincipal() {
     } catch { return visitanteDeClaim(); }
   });
   const [itens, setItens] = useState([]);
-  const temAntiBesties = useAntiBestiesLiberada(!!user && !user.guest && !user.pre_cadastro, isAdminUser(user));
+  const temAntiBesties = useAntiBestiesLiberada(!!user && !user.guest && !user.pre_cadastro);
   useEffect(() => { if (PUSH_DESLIGADO) desligarPushNesteAparelho(); }, []);
   const TAB_SLUGS = ["masterlist","cegs","calendario","perfil","regras","envio","admin","mercari","disponiveis","prevenda","wave-maker","run-it-vol-2","paper-tales","odd-fresh","promo-13","odd-fresh-popup","suiatsu","suiatsu-popup"];
   const parseUrlParts = () => {

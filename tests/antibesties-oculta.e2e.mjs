@@ -1,4 +1,4 @@
-// Teste de navegador da AntiBesties ESCONDIDA: só a administração abre /antibesties (e os links das publicações) e vê a aba; as demais pessoas voltam para o início do site,
+// Teste de navegador da AntiBesties ESCONDIDA: só a administração abre /antibesties (e os links das publicações), só pelo endereço (a aba não aparece em menu nenhum); as demais pessoas voltam para o início do site,
 // sem ver nome, título, "em breve" nem pedido de login com o nome da área. API SIMULADA (Playwright): NÃO toca no Supabase real.
 // O banco simulado diz "pode entrar" para todo mundo (ab_pode_entrar = true) de propósito: prova que a tela esconde mesmo se o banco estivesse aberto.
 // Roda SEM VITE_ANTIBESTIES_ABERTA (como em produção). Uso: node tests/antibesties-oculta.e2e.mjs [pasta-para-capturas-de-tela]
@@ -60,6 +60,7 @@ async function abrir(caminho, { usuario = {}, logada = true, admin = false, tela
 const corpo = async page => (await page.locator("body").innerText()).replace(/\s+/g, " ");
 const SEM_RASTRO = /AntiBesties|Em breve ☆|ainda não está aberta/i;
 const abas = page => page.getByRole("button", { name: /AntiBesties/ }).count();
+const naBarra = page => page.locator(".tabs-bar").getByText(/AntiBesties/).count();   // a barra de abas do topo (no painel e nas páginas soltas)
 
 // ── pessoa comum com conta ativa: volta para o início, sem rastro, também nos links das publicações ──
 for (const caminho of ["/antibesties", "/antibesties/", "/antibesties/123", "/AntiBesties"]) {
@@ -84,19 +85,29 @@ for (const caminho of ["/antibesties", "/antibesties/", "/antibesties/123", "/An
   await ctx.close();
 }
 
-// ── administração: abre a área e vê a aba ──
+// ── administração: abre a área pelo endereço, mas a aba não existe em menu nenhum ──
 {
   const { ctx, page, erros } = await abrir("/antibesties", { usuario: { twitter: "@nandaverseo_c", cog: "nandaverseo_c" }, admin: true, esperar: null });
   await page.locator("main.ab, [data-testid^='ab-']").first().waitFor({ timeout: 20000 }).catch(() => {});
   ok(new URL(page.url()).pathname === "/antibesties", "administração: fica em /antibesties (não é mandada para o início)");
   ok(await page.locator("main.ab, [data-testid^='ab-']").count() > 0 && /BESTIES/i.test(await corpo(page)), "administração: a tela da AntiBesties abre (o conteúdo depende do banco; aqui o banco simulado só responde vazio)");
   ok(!erros.length, "sem erro de página (administração)" + (erros.length ? ": " + erros.join(" | ") : ""));
+  ok(await naBarra(page) === 0, 'administração, dentro da AntiBesties: a barra de abas não tem "AntiBesties"');
+  ok(await page.locator(".tabs-bar .tab-btn").count() >= 5, "e a barra de abas segue com as outras abas (Masterlist, Pré-vendas, Claims, Regras...)");
   if (TELAS) await page.screenshot({ path: `${TELAS}/antibesties-admin.png` });
   await ctx.close();
   const h = await abrir("/", { usuario: { twitter: "@nandaverseo_c", cog: "nandaverseo_c" }, admin: true, esperar: null });
   await h.page.waitForTimeout(1500);
-  ok(await abas(h.page) > 0, 'administração: a aba "✧ AntiBesties" aparece no menu do início');
+  ok(await abas(h.page) === 0 && await naBarra(h.page) === 0, 'administração: a aba "✧ AntiBesties" NÃO aparece no menu do início');
+  ok(await h.page.locator(".tabs-bar .tab-btn", { hasText: "Regras" }).count() === 1 && await h.page.locator(".tabs-bar .tab-btn", { hasText: "Claims" }).count() === 1, "administração: as abas vizinhas (Claims, Regras) continuam lá");
   await h.ctx.close();
+  // celular: nem o menu "Mais" da barra de baixo tem a aba
+  const m = await abrir("/", { usuario: { twitter: "@nandaverseo_c", cog: "nandaverseo_c" }, admin: true, esperar: null, tela: { width: 390, height: 844 } });
+  await m.page.waitForTimeout(1500);
+  await m.page.getByRole("button", { name: /Mais/ }).last().click().catch(() => {});
+  await m.page.waitForTimeout(300);
+  ok(await m.page.locator(".bottom-nav-mais-item").count() > 0 && await m.page.locator(".bottom-nav-mais-item", { hasText: "AntiBesties" }).count() === 0, 'administração, no celular: o menu "Mais" abre e não tem "AntiBesties"');
+  await m.ctx.close();
 }
 
 // ── celular ──
