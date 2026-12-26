@@ -379,8 +379,11 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
   // cfg.filtroMembro (opcional): [{ id, rotulo }] = botões que mostram só os produtos com p.membro igual ao id
   const [membro,      setMembro]      = useState("");
   // cfg.confirmacao (opcional): texto de uma caixa que precisa estar marcada para enviar o pedido
-  // cfg.confirmacaoItens (opcional): tópicos (☆) embaixo desse texto, um por linha
+  // cfg.confirmacaoItens (opcional): em vez de uma caixa só, UMA CAIXINHA PARA CADA TÓPICO (cfg.confirmacao vira o título); o pedido só sai com todas marcadas
   const [ciente,      setCiente]      = useState(false);
+  const [cienteItens, setCienteItens] = useState([]);
+  const itensCiente = cfg.confirmacaoItens?.length ? cfg.confirmacaoItens : null;
+  const cienteOk = itensCiente ? itensCiente.every((_, i) => !!cienteItens[i]) : ciente;
   // cfg.observacoes (opcional): { rotulo, exemplo } = campo de texto livre, gravado na coluna "observacoes" do pedido
   const [obs,         setObs]         = useState("");
   // cfg.dadosTravados: quem está logada vê os dados do cadastro travados, com o botão "Editar" (vale só para este pedido), como no DICON
@@ -461,7 +464,7 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
     if (!qtdTotal || !nome.trim() || !email.trim()) { setErro("Preencha nome, e-mail e escolha ao menos 1 item."); return; }
     const travado = escolhidos.find(travada);
     if (travado) { setErro(`${travado.produto} — ${travado.label}: ${String(travado.trava).toLowerCase()}. Tire esse item do pedido.`); return; }
-    if (cfg.confirmacao && !ciente) { setErro("Marque a confirmação no fim do formulário para enviar o pedido."); return; }
+    if (cfg.confirmacao && !cienteOk) { setErro(itensCiente ? "Marque todas as confirmações no fim do formulário para enviar o pedido." : "Marque a confirmação no fim do formulário para enviar o pedido."); return; }
     // a página pode ter ficado aberta e o imediato ter encerrado nesse meio tempo: confere a hora no clique, não a da última tela
     if (cfg.imediatoAte && new Date() > cfg.imediatoAte && pagamento !== "depois" && !soPre) {setPagamento("depois"); setErro(cfg.erroImediatoEncerrado || "O pagamento imediato encerrou. Confira e envie de novo."); return; }
     if (pagamento === "pix" && !comprovante && !soPre) { setErro("Anexe o comprovante do PIX."); return; }
@@ -752,7 +755,7 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
               Entrar no grupo de atualizações
             </a>
             <div>
-              <button type="button" onClick={() => { setStatus("idle"); setQtds({}); setComprovante(null); setErro(""); setPedidoId(null); setCiente(false); setObs(""); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+              <button type="button" onClick={() => { setStatus("idle"); setQtds({}); setComprovante(null); setErro(""); setPedidoId(null); setCiente(false); setCienteItens([]); setObs(""); window.scrollTo({ top: 0, behavior: "smooth" }); }}
                 style={{ marginTop: 14, padding: "12px 24px", borderRadius: 10, background: "transparent", border: "1px solid var(--laranja)", color: "var(--laranja)", fontFamily: mono, fontSize: 12, fontWeight: 700, letterSpacing: "0.5px", cursor: "pointer" }}>
                 + Comprar novamente
               </button>
@@ -974,17 +977,23 @@ export function SmolMerchFormPage({ pixKey, cfg = SMOLMERCH_CFG, produtos = SMOL
               </div>
             )}
 
-            {cfg.confirmacao && (
+            {cfg.confirmacao && itensCiente && (
+              <div role="group" aria-label={cfg.confirmacao} style={{ marginBottom: 16 }}>
+                <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>{cfg.confirmacao}</div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  {itensCiente.map((t, i) => (
+                    <label key={i} style={{ display: "flex", alignItems: "flex-start", gap: 10, padding: "10px 14px", borderRadius: 10, border: `1px solid ${cienteItens[i] ? "var(--laranja)" : "var(--sm-t15, rgba(245,240,232,.15))"}`, background: cienteItens[i] ? "rgba(255,92,26,.08)" : "var(--sm-t03, rgba(245,240,232,.03))", fontSize: 13, lineHeight: 1.5, cursor: "pointer" }}>
+                      <input type="checkbox" checked={!!cienteItens[i]} onChange={e => { const n = [...cienteItens]; n[i] = e.target.checked; setCienteItens(n); if (itensCiente.every((_, k) => !!n[k])) setErro(m => /^Marque todas as confirmações/.test(m) ? "" : m); }} style={{ marginTop: 3, width: 18, height: 18, accentColor: "var(--laranja)", flexShrink: 0 }} />
+                      <span>{t}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
+            {cfg.confirmacao && !itensCiente && (
               <label style={{ display: "flex", alignItems: "flex-start", gap: 10, marginBottom: 16, padding: "12px 14px", borderRadius: 10, border: `1px solid ${ciente ? "var(--laranja)" : "var(--sm-t15, rgba(245,240,232,.15))"}`, background: ciente ? "rgba(255,92,26,.08)" : "var(--sm-t03, rgba(245,240,232,.03))", fontSize: 13, lineHeight: 1.5, cursor: "pointer" }}>
                 <input type="checkbox" checked={ciente} onChange={e => setCiente(e.target.checked)} style={{ marginTop: 3, width: 18, height: 18, accentColor: "var(--laranja)", flexShrink: 0 }} />
-                <span>
-                  {cfg.confirmacao}
-                  {cfg.confirmacaoItens?.length > 0 && (
-                    <span style={{ display: "block", marginTop: 6 }}>
-                      {cfg.confirmacaoItens.map((t, i) => <span key={i} style={{ display: "flex", gap: 8 }}><span aria-hidden="true">☆</span><span>{t}</span></span>)}
-                    </span>
-                  )}
-                </span>
+                <span>{cfg.confirmacao}</span>
               </label>
             )}
             {erro && <div style={{ color: "var(--sm-erro, #ff6b6b)", fontFamily: mono, fontSize: 11, marginBottom: 16 }}>{erro}{pagamento === "cartao" && cfg.cartaoComprovante && <div style={{ marginTop: 10 }}>{botaoLinkErro}</div>}</div>}

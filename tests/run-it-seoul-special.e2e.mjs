@@ -58,6 +58,7 @@ const linhaNaJanela = (page, rotulo) => janela(page).getByText(rotulo, { exact: 
 const abrir = (page, produto) => card(page, produto).getByRole("button", { name: /ESCOLHER|no carrinho/ }).click();
 const fechar = async page => { await janela(page).getByRole("button", { name: /CONCLU/ }).click(); await page.waitForTimeout(150); };
 // produto de uma opção só (o secret): o + está no próprio card; os outros: abre a janela, soma e fecha
+const aceitar = async page => { for (const c of await page.getByRole("checkbox").all()) await c.check(); };   // marca as 4 caixinhas da confirmação
 const mais = async (page, produto, rotulo) => {
   const direto = card(page, produto).getByLabel("aumentar");
   if (await direto.count() === 1) return direto.click();
@@ -114,11 +115,23 @@ const mais = async (page, produto, rotulo) => {
   await page.getByRole("button", { name: "Pagar depois" }).click(); await page.waitForTimeout(200);
   ok(/prazo de pagamento é até 01 de janeiro/.test(await corpo(page)), "pagar depois: prazo 01 de janeiro");
   await botao(page).click(); await page.waitForTimeout(400);
-  ok(/Marque a confirmação/.test(await corpo(page)) && reg.pedidos.length === 0, "sem o aceite o pedido não sai");
-  const caixa = (await page.locator("label").filter({ has: page.getByRole("checkbox") }).innerText()).split(/\n+/).map(s => s.trim()).filter(Boolean);
-  ok(JSON.stringify(caixa) === JSON.stringify(["Estou ciente que:", "☆", "a compra é presencial na RUN IT SEOUL.", "☆", "não acompanha POB benefit.", "☆", "o item secret é aleatório (não dá para escolher).", "☆", "photocard e holder keyring avulsos têm quantidades limitadas."]), "confirmação: 'Estou ciente que:' e 4 tópicos, cada um numa linha " + JSON.stringify(caixa));
+  ok(/Marque todas as confirmações/.test(await corpo(page)) && reg.pedidos.length === 0, "sem o aceite o pedido não sai");
+  // confirmação: título "Estou ciente que:" e UMA CAIXINHA PARA CADA TÓPICO
+  const grupo = page.getByRole("group", { name: "Estou ciente que:" });
+  ok(await grupo.isVisible() && await grupo.getByRole("checkbox").count() === 4, "confirmação: 'Estou ciente que:' com 4 caixinhas, uma por tópico");
+  const caixa = (await grupo.locator("label").allInnerTexts()).map(s => s.trim());
+  ok(JSON.stringify(caixa) === JSON.stringify(["a compra é presencial na RUN IT SEOUL.", "não acompanha POB benefit.", "o item secret é aleatório (não dá para escolher).", "photocard e holder keyring avulsos têm quantidades limitadas."]), "os 4 tópicos, cada um na sua caixinha " + JSON.stringify(caixa));
+  const caixas = grupo.getByRole("checkbox");
+  for (const i of [0, 1, 2]) await caixas.nth(i).check();   // 3 de 4: ainda não sai
+  await botao(page).click(); await page.waitForTimeout(400);
+  ok(/Marque todas as confirmações/.test(await corpo(page)) && reg.pedidos.length === 0, "com só 3 das 4 caixinhas marcadas o pedido não sai");
+  await caixas.nth(2).uncheck(); await caixas.nth(3).check();   // outra combinação de 3: também não sai
+  await botao(page).click(); await page.waitForTimeout(300);
+  ok(reg.pedidos.length === 0, "outra combinação de 3 marcadas: não sai");
+  await caixas.nth(2).check();
   ok(!/fevereiro/.test(caixa.join(" ")), "a caixa de confirmação não repete o envio de fevereiro (ele segue nos avisos do topo)");
-  await page.getByRole("checkbox").check();
+  ok(await caixas.evaluateAll(l => l.every(c => c.checked)), "as 4 marcadas");
+  ok(!/Marque todas as confirmações/.test(await corpo(page)), "ao marcar a última caixinha o aviso vermelho some");
   if (TELAS) { await botao(page).scrollIntoViewIfNeeded(); await page.screenshot({ path: `${TELAS}/ris-celular-fim.png` }); }
   await botao(page).click(); await page.getByText("Pedido registrado!").waitFor({ timeout: 8000 }).catch(() => {});
   const env = reg.pedidos[0];
@@ -140,7 +153,7 @@ const mais = async (page, produto, rotulo) => {
 {
   const { ctx, page, reg } = await nova();
   await mais(page, "SECRET ACRYLIC KEYRING", "Aleatório (1 de 16)");
-  await page.getByRole("checkbox").check();
+  await aceitar(page);
   await botao(page).click(); await page.waitForTimeout(400);
   ok(/Anexe o comprovante do PIX/.test(await corpo(page)) && reg.pedidos.length === 0, "PIX sem comprovante não sai");
   await ctx.close();
@@ -150,7 +163,7 @@ const mais = async (page, produto, rotulo) => {
 {
   const { ctx, page, reg } = await nova({ agora: new Date("2026-12-31T23:58:00-03:00") });
   await mais(page, "SECRET ACRYLIC KEYRING", "Aleatório (1 de 16)");
-  await page.getByRole("button", { name: "Pagar depois" }).click(); await page.getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Pagar depois" }).click(); await aceitar(page);
   await page.clock.setSystemTime(ENCERRADO);
   await botao(page).click(); await page.waitForTimeout(400);
   const depois = await corpo(page);
