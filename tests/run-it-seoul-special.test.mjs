@@ -63,6 +63,7 @@ test("prazos, avisos da dona e aceite; sem POB", () => {
   assert.equal(CFG.pagarAte, "01 de janeiro");
   assert.equal(CFG.fechaNoClique, true);
   assert.equal(CFG.pagamentoAgora, true);
+  assert.equal(CFG.grupoWhatsapp, "https://chat.whatsapp.com/Icmz2dqOODyCTeDKPdSocL", "grupo do evento, não o geral");
   assert.equal(CFG.cartaoComprovante, true);
   const texto = CFG.avisos.join(" ");
   assert.match(texto, /Compra \*\*presencial\*\* na RUN IT SEOUL/);
