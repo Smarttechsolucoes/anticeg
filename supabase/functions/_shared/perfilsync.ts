@@ -17,6 +17,8 @@ export interface DepsPerfilSync {
   /** Tarefas de cadastro: lê o estado atual (nome/e-mail) no banco. Opcional para a fila antiga de e-mail. */
   estado?: (tarefaId: number) => Promise<EstadoCadastro | null>;
 }
+/** Motivos devolvidos pelo Apps Script que valem nova tentativa mais tarde (mesmo vindo como "definitivo"). */
+export const MOTIVOS_TENTAR_DE_NOVO = new Set(["linha_nao_encontrada"]);
 const ORIGENS_PADRAO = "https://anticeg.vercel.app,http://localhost:5173,http://localhost:5199,http://localhost:5197";
 
 /** Devolve só CONTAGENS (nunca o token, a URL ou dados pessoais). */
@@ -37,9 +39,13 @@ export async function processarFila(deps: DepsPerfilSync, limite = 10): Promise<
         const j = (r.json ?? {}) as Record<string, unknown>;
         if (r.status >= 200 && r.status < 300 && j.ok === true) { await deps.marcar(it.id, true, null, false); enviados++; seguidas = 0; continue; }
         const texto = (typeof j.erro === "string" ? j.erro : `resposta inesperada (HTTP ${r.status})`).replaceAll(segredo, "[oculto]");
-        const definitivo = j.definitivo === true && typeof j.motivo === "string";   // só o Apps Script, que leu a planilha, decide que não adianta tentar de novo
-        await deps.marcar(it.id, false, definitivo ? `${String(j.motivo).replace(/[^a-z0-9_]/gi, "").slice(0, 60)}: ${texto}` : texto, definitivo);
-        falharam++; if (!definitivo) seguidas++;                       // falha definitiva é do item, não da planilha: não conta para "planilha fora do ar"
+        const motivo = typeof j.motivo === "string" ? String(j.motivo).replace(/[^a-z0-9_]/gi, "").slice(0, 60) : "";
+        // "linha não encontrada" NÃO é definitiva: a linha da pessoa em Dados pode ser criada depois (já aconteceu: a tarefa rodou antes da linha existir e ficou "falhou" para sempre).
+        // O banco espera mais entre as tentativas desse motivo (perfil_sync_proximos, E2b) e só pede atenção quando as tentativas acabam.
+        const retentavel = motivo !== "" && MOTIVOS_TENTAR_DE_NOVO.has(motivo);
+        const definitivo = j.definitivo === true && motivo !== "" && !retentavel;   // só o Apps Script, que leu a planilha, decide que não adianta tentar de novo
+        await deps.marcar(it.id, false, definitivo || retentavel ? `${motivo}: ${texto}` : texto, definitivo);
+        falharam++; if (!definitivo && !retentavel) seguidas++;        // falha do item (definitiva ou "linha ainda não existe") não conta para "planilha fora do ar"
         continue;
       }
       if (it.tipo !== "email" || !it.dados?.twitter || !it.dados?.email_novo) throw new Error("item inválido");
